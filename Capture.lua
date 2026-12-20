@@ -40,8 +40,10 @@ local greed = matcher(LOOT_ROLL_ROLLED_GREED)
 local function isPlayer(name)
     if not name then return false end
     name = name:match("|Hplayer:([^:|]+)") or name
-    local player = UnitName("player")
-    return name == player or name == YOU or name == player .. "-" .. GetNormalizedRealmName()
+    -- Forever's second UnitName result is a surname, not a realm.
+    local first, surname = UnitName("player")
+    if name == YOU or name == GetUnitName("player", true) then return true end
+    return surname and surname ~= "" and name == first .. " " .. surname
 end
 
 local function parse(event, text)

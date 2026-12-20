@@ -1,4 +1,4 @@
-local player = UnitName("player")
+local player = GetUnitName("player", true)
 local item = "|Hitem:123|h[Test Sword]|h"
 
 local function status()
@@ -32,6 +32,22 @@ test("manual rolls require local player and exact 1-100 bounds", function()
     roll(player, 101, 1, 100)
     roll("SomeoneElse", 20, 1, 100)
     roll(player .. "-OtherRealm", 20, 1, 100)
+end)
+
+test("matches the full Forever name for system and loot rolls", function()
+    local original = UnitName
+    UnitName = function(unit)
+        if unit == "player" then return "Lucy", "On" end
+        return original(unit)
+    end
+    local ok, err = pcall(function()
+        check("CHAT_MSG_SYSTEM", "Lucy On rolls 88 (1-100)", "Manual 88")
+        check("CHAT_MSG_SYSTEM", "Lucy Off rolls 29 (1-100)")
+        check("CHAT_MSG_SYSTEM", "Lucy rolls 99 (1-100)")
+        check("CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(31, 61, item, "Lucy On"), "Need 61")
+    end)
+    UnitName = original
+    assert(ok, err)
 end)
 
 test("loot results count once per history ID, not per item or value", function()
