@@ -98,7 +98,7 @@ function addon.syncCommand(arg)
         end
         return "No matching cached player."
     elseif arg ~= "" then
-        return "Usage: /rollgod sync [on|off|forget Full Name]"
+        return "Usage: /rollgod sync [on, off, forget Full Name]"
     end
     if RollGodDB.sharing == false then return "Guild sync off. Previously shared stats may remain cached." end
     if not registered then return "Guild sync unavailable: prefix registration failed." end

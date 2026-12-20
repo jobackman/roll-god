@@ -40,7 +40,10 @@ local function command(message)
         local scope = arg == "" and "all" or arg
         if labels[scope] then return showStats(scope) end
     end
-    if cmd ~= "" then print(prefix .. "Usage: /rollgod stats|top [today|week|all] or /rollgod sync [on|off]"); return end
+    if cmd ~= "" then
+        print(prefix .. "Usage: /rollgod stats [today, week, all], /rollgod top [today, week, all] or /rollgod sync [on, off]")
+        return
+    end
     local status = "Rolls this session: " .. count
     if last then
         status = status .. ". Last: " .. last.kind .. " " .. last.value
