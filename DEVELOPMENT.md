@@ -12,3 +12,9 @@ From the repository root:
 Each launch links this checkout as `RollGod` in a temporary AddOns directory and uses a disposable WTF directory. SavedVariables loading is disabled, so these tests check initialization, not persistence across sessions. The launcher permits mismatches with the simulator's pinned UI; the smoke test explicitly checks Forever interface 16001.
 
 `RollGod.toc` lists runtime files in load order. Keep simulator tests out of the TOC. `Core.lua` initializes the per-character `RollGodDB` on `ADDON_LOADED` and registers the status command. See [PLAN.md](PLAN.md) for upcoming features.
+
+## Checking capture
+
+Run `/roll`, then `/rollgod` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session. Capture currently works without guild membership for testing; nothing is shared.
+
+`tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.

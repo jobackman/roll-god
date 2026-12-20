@@ -1,0 +1,53 @@
+local player = UnitName("player")
+local item = "|Hitem:123|h[Test Sword]|h"
+
+local function status()
+    local previous, output = print
+    print = function(line) output = line end
+    local ok, err = pcall(SlashCmdList.ROLLGOD, "")
+    print = previous
+    assert(ok, err)
+    return tonumber(output:match("session: (%d+)")), output
+end
+
+local function check(event, message, expected)
+    local before = status()
+    -- Target our listener only: the simulator lacks Blizzard's Discord chat enums.
+    assert(RollGodEventFrame:IsEventRegistered(event))
+    RollGodEventFrame:GetScript("OnEvent")(RollGodEventFrame, event, message)
+    local after, output = status()
+    assertEquals(before + (expected and 1 or 0), after)
+    if expected then assert(output:find(expected, 1, true), output) end
+end
+
+test("manual rolls require local player and exact 1-100 bounds", function()
+    local function roll(name, value, low, high, expected)
+        check("CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(name, value, low, high), expected)
+    end
+    roll(player, 1, 1, 100, "Manual 1")
+    roll(player, 100, 1, 100, "Manual 100")
+    roll(player, 100, 1, 100, "Manual 100")
+    roll(player, 20, 0, 100)
+    roll(player, 20, 1, 99)
+    roll(player, 101, 1, 100)
+    roll("SomeoneElse", 20, 1, 100)
+    roll(player .. "-OtherRealm", 20, 1, 100)
+end)
+
+test("loot results count once per history ID, not per item or value", function()
+    local function loot(id, who, expected)
+        check("CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(id, 42, item, who), expected)
+    end
+    loot(15, "SomeoneElse")
+    loot(15, player, "Need 42 for " .. item)
+    loot(15, player)
+    loot(16, YOU, "Need 42 for " .. item)
+    check("CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(17, 7, item, player), "Greed 7")
+    check("CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED_ROLE_BONUS:format(83, item, player), "Need 83")
+end)
+
+test("choices and winner announcements are not additional results", function()
+    check("CHAT_MSG_LOOT", LOOT_ROLL_NEED_SELF:format(20, item))
+    check("CHAT_MSG_LOOT", LOOT_ROLL_YOU_WON_NO_SPAM_NEED:format(20, 93, item))
+    check("CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(21, 0, item, player))
+end)
