@@ -5,16 +5,18 @@ Use the Forever build of [wow-ui-sim](https://github.com/Osso/wow-ui-sim). Confi
 From the repository root:
 
 ```sh
-./scripts/test.sh       # Run tests/*.lua in the simulator
+./scripts/test.sh       # Requires lua5.1 for spec/stats.lua, then runs simulator tests
 ./scripts/simulate.sh   # Interactive session; try /rollgod in chat
 ```
 
-Each launch links this checkout as `RollGod` in a temporary AddOns directory and uses a disposable WTF directory. SavedVariables loading is disabled, so these tests check initialization, not persistence across sessions. The launcher permits mismatches with the simulator's pinned UI; the smoke test explicitly checks Forever interface 16001.
+Each launch links this checkout as `RollGod` in a temporary AddOns directory and uses a disposable WTF directory. Simulator SavedVariables loading is disabled. The standalone Lua test serializes and reloads a fixture to verify history and lifetime totals independently of client disk writes. The launcher permits mismatches with the simulator's pinned UI; the smoke test explicitly checks Forever interface 16001.
 
 `RollGod.toc` lists runtime files in load order. Keep simulator tests out of the TOC. `Core.lua` initializes the per-character `RollGodDB` on `ADDON_LOADED` and registers the status command. See [PLAN.md](PLAN.md) for upcoming features.
 
 ## Checking capture
 
-Run `/roll`, then `/rollgod` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session. Capture currently works without guild membership for testing; nothing is shared.
+Run `/roll`, then `/rollgod` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, Monday week start). Loot combines Need and Greed only. Streaks are consecutive results within each category.
+
+Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Nothing is shared yet. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
 
 `tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.

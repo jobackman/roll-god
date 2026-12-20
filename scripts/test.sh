@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-exec "$(dirname "$0")/simulate.sh" run-tests RollGod
+cd "$(dirname "$0")/.."
+lua5.1 spec/stats.lua
+exec ./scripts/simulate.sh run-tests RollGod
