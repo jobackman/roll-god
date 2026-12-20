@@ -20,3 +20,21 @@ Run `/roll`, then `/rollgod` to see the session count and latest result. `/roll 
 Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Nothing is shared yet. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
 
 `tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.
+
+## Releases
+
+Run `./scripts/test.sh` locally before tagging. With a GitHub remote named
+`origin` configured, push the release commit and a new version tag, for example:
+
+```sh
+git push origin main
+git tag -a v0.1.0 -m "Initial release"
+git push origin v0.1.0
+```
+
+Only tags matching `vMAJOR.MINOR.PATCH` trigger `.github/workflows/release.yml`.
+BigWigs Packager targets Forever (`-g forever`), replaces the TOC version
+token and publishes the ZIP to GitHub Releases using the built-in GitHub
+token. No custom secrets are required. The ZIP should contain a single
+`RollGod/` folder with the TOC and runtime Lua files. Keep development-only
+paths in the `.pkgmeta` ignore list.

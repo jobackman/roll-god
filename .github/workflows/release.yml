@@ -1,0 +1,25 @@
+name: Package and release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Package WoW Forever addon and publish GitHub Release
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -g forever
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

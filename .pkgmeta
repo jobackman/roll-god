@@ -1,0 +1,12 @@
+package-as: RollGod
+
+ignore:
+  - .github
+  - README.md
+  - DEVELOPMENT.md
+  - PLAN.md
+  - AGENTS.md
+  - scripts
+  - spec
+  - tests
+  - screenshots
