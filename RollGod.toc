@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Roll God
+## Notes: Loot roll statistics and friendly guild competition for WoW Forever.
+## Version: 0.1.0
+## SavedVariablesPerCharacter: RollGodDB
+
+Core.lua
