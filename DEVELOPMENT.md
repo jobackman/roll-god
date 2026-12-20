@@ -5,7 +5,7 @@ Use the Forever build of [wow-ui-sim](https://github.com/Osso/wow-ui-sim). Confi
 From the repository root:
 
 ```sh
-./scripts/test.sh       # Requires lua5.1 for spec/stats.lua, then runs simulator tests
+./scripts/test.sh       # Runs Lua 5.1 specs, then simulator tests
 ./scripts/simulate.sh   # Interactive session; try /rollgod in chat
 ```
 
@@ -17,9 +17,35 @@ Each launch links this checkout as `RollGod` in a temporary AddOns directory and
 
 Run `/roll`, then `/rollgod` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, Monday week start). Loot combines Need and Greed only. Streaks are consecutive results within each category.
 
-Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Nothing is shared yet. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
+Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Only confirmed guild records are shared. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
 
 `tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.
+
+## Guild competition
+
+Guild sync defaults to on. Use `/rollgod sync` for status and the cached guildmate
+count, or `/rollgod sync off` to stop sending and receiving. This does not erase
+data already shared. `/rollgod sync on` requests fresh snapshots.
+
+`/rollgod top` shows all-time standings; append `today` or `week` for the
+same UTC windows as personal stats. Need and Greed count together. At 20
+loot rolls the score is (sum + 1010) / (count + 20); manual rolls never
+affect it. Tied leaders share the crown. Offline members can appear from
+cache; players who never overlap online do not exchange data.
+
+For a live check, have two guildmates enable sync and wait 15 seconds.
+Each should see the other in `/rollgod top`. Try a manual roll and check
+the other player's sync status for a fresh snapshot without a score change.
+Check a numeric loot roll separately for a change in qualification progress.
+
+The RollGod1 guild protocol sends only the local character's counts and sums
+for Need, Greed and manual rolls across all three scopes. No items, individual
+rolls or third-party records are sent. A login hello includes a snapshot and
+requests one reply. Updates coalesce with a 10-second minimum send interval.
+Snapshots replace older revisions, never add to them. If a member loses their
+save, use `/rollgod sync forget Full Name` on each receiving client to clear
+their stale revision, then have the member request sync again. Data is
+self-reported, not cheat-proof.
 
 ## Releases
 

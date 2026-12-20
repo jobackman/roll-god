@@ -1,0 +1,25 @@
+test("Forever guild events populate the leaderboard without changing personal rolls", function()
+    local frame = RollGodEventFrame
+    assert(frame:IsEventRegistered("CHAT_MSG_ADDON"))
+    assert(C_ChatInfo.IsAddonMessagePrefixRegistered("RollGod1"))
+    local sender = GetGuildRosterInfo(2)
+    local key = GetRealmName() .. ":" .. GetGuildInfo("player")
+    local originalPeers, originalPrint = RollGodDB.peers, print
+    RollGodDB.peers = {}
+    local lines = {}
+    print = function(line) lines[#lines + 1] = line end
+    local ok, err = pcall(function()
+        local day = math.floor(GetServerTime() / 86400)
+        local text = "S:" .. day .. ":20" .. (":20:1300:0:0:0:0"):rep(3)
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod1", text, "GUILD", sender)
+        assertEquals(20, RollGodDB.peers[key][sender].revision)
+        SlashCmdList.ROLLGOD("top week")
+        assert(table.concat(lines, "\n"):find(sender .. ": 57.75 score", 1, true))
+        SlashCmdList.ROLLGOD("sync off")
+        assertEquals(false, RollGodDB.sharing)
+        SlashCmdList.ROLLGOD("sync on")
+        assertEquals(true, RollGodDB.sharing)
+    end)
+    RollGodDB.peers, print = originalPeers, originalPrint
+    assert(ok, err)
+end)

@@ -6,4 +6,6 @@
 
 Capture.lua
 Stats.lua
+Competition.lua
+Sync.lua
 Core.lua

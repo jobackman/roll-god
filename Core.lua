@@ -7,7 +7,7 @@ local function now()
     return math.floor(GetServerTime())
 end
 
-local function identity()
+function addon.identity()
     local guild = GetGuildInfo("player")
     if guild and guild ~= "" then return GetRealmName() .. ":" .. guild, guild end
     if IsInGuild() then return "unknown", "Guild not yet known" end
@@ -16,7 +16,7 @@ end
 
 local labels = { all = "All time", today = "Today (UTC)", week = "This week (Monday UTC)" }
 local function showStats(scope)
-    local key, label = identity()
+    local key, label = addon.identity()
     local totals = addon.stats(RollGodDB, key, scope, now())
     print(prefix .. labels[scope] .. " — " .. label)
     if not next(totals) then print("No rolls recorded for this period."); return end
@@ -31,11 +31,16 @@ end
 
 local function command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd == "sync" then print(prefix .. addon.syncCommand(arg)); return end
+    if cmd == "top" then
+        local scope = arg == "" and "all" or arg
+        if labels[scope] then return addon.top(scope, labels[scope]) end
+    end
     if cmd == "stats" then
         local scope = arg == "" and "all" or arg
         if labels[scope] then return showStats(scope) end
     end
-    if cmd ~= "" then print(prefix .. "Usage: /rollgod stats [today|week|all]"); return end
+    if cmd ~= "" then print(prefix .. "Usage: /rollgod stats|top [today|week|all] or /rollgod sync [on|off]"); return end
     local status = "Rolls this session: " .. count
     if last then
         status = status .. ". Last: " .. last.kind .. " " .. last.value
@@ -45,7 +50,7 @@ local function command(message)
 end
 
 frame:RegisterEvent("ADDON_LOADED")
-frame:SetScript("OnEvent", function(self, event, message)
+frame:SetScript("OnEvent", function(self, event, message, ...)
     if event == "ADDON_LOADED" then
         if message ~= addonName then return end
         self:UnregisterEvent(event)
@@ -55,6 +60,18 @@ frame:SetScript("OnEvent", function(self, event, message)
         SlashCmdList.ROLLGOD = command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
         self:RegisterEvent("CHAT_MSG_LOOT")
+        self:RegisterEvent("PLAYER_LOGIN")
+        return
+    elseif event == "PLAYER_LOGIN" then
+        self:RegisterEvent("CHAT_MSG_ADDON")
+        self:RegisterEvent("GUILD_ROSTER_UPDATE")
+        self:RegisterEvent("PLAYER_GUILD_UPDATE")
+        return addon.startSync()
+    elseif event == "CHAT_MSG_ADDON" then
+        return addon.receive(message, ...)
+    elseif event == "PLAYER_GUILD_UPDATE" or event == "GUILD_ROSTER_UPDATE" then
+        addon.refreshGuild()
+        if event == "PLAYER_GUILD_UPDATE" and IsInGuild() then C_GuildInfo.GuildRoster() end
         return
     end
 
@@ -66,7 +83,9 @@ frame:SetScript("OnEvent", function(self, event, message)
         if kind and kind ~= "none" then
             roll.instance, roll.instanceType, roll.instanceID = instance, kind, id
         end
-        addon.record(RollGodDB, identity(), roll)
+        local key = addon.identity()
+        addon.record(RollGodDB, key, roll)
+        addon.changed(key)
         count = count + 1
         last = roll
     end
