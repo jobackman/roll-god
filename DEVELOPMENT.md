@@ -38,7 +38,7 @@ Each should see the other in `/rollgod top`. Try a manual roll and check
 the other player's sync status for a fresh snapshot without a score change.
 Check a numeric loot roll separately for a change in qualification progress.
 
-The RollGod1 guild protocol sends only the local character's counts and sums
+The RollGod1 standings packet sends only the local character's counts and sums
 for Need, Greed and manual rolls across all three scopes. No items, individual
 rolls or third-party records are sent. A login hello includes a snapshot and
 requests one reply. Updates coalesce with a 10-second minimum send interval.
@@ -46,6 +46,30 @@ Snapshots replace older revisions, never add to them. If a member loses their
 save, use `/rollgod sync forget Full Name` on each receiving client to clear
 their stale revision, then have the member request sync again. Data is
 self-reported, not cheat-proof.
+
+## Dungeon and raid recaps
+
+- `/rollgod run` shows the current or most recent visit. `/rollgod runs`
+  lists recent visits, newest first. Use `/rollgod run 2` for the previous one.
+- `/rollgod run end` stops recording this visit until you leave or restart.
+  `/rollgod run start` starts fresh inside a dungeon or raid. Both are local:
+  ask guildmates to start fresh too if a reset went undetected.
+- The last 30 visits per character retain summaries and personal best/worst
+  loot items. A reload resumes the visit. Absences of 10 minutes for dungeons
+  or 30 minutes for raids close it. A matching dungeon reset success message
+  ends it sooner. Times in the list use the client's local clock.
+- With sync enabled, grouped players also send a compact run packet to the
+  guild channel with map, difficulty, visit ID, timestamps, Need/Greed totals,
+  extremes, streaks and counts of 1s/100s. No item links are sent. Only current
+  group members on the guild roster in matching visits are counted. The sender's
+  visit ID is bound to one local visit, even across consecutive runs. Late
+  joiners can receive earlier totals for the same visit.
+- The participant list is based on received summaries, not the entire roster.
+  Results are last known, not guaranteed final: a disconnect or leaving before
+  a scheduled update can miss the last roll. Map IDs are not unique instance
+  identifiers. Verify reset messages and matching with two live guildmates.
+  If Forever doesn't emit a reset, re-entering the same dungeon during grace
+  resumes it. Use the manual controls to split it.
 
 ## Releases
 

@@ -64,10 +64,14 @@ function addon.checkRun(action)
     local key = addon.identity()
     if key == "unknown" then return end
     local before = current(RollGodDB)
+    local returning = before and before.outside
     local zone = location()
     if action == "start" and not zone then return end
     local run = addon.visit(RollGodDB, key, math.floor(GetServerTime()), zone, action)
-    if run and before ~= run then addon.changed(key) end
+    if run and (before ~= run or returning) then
+        run.request = true
+        addon.changed(key)
+    end
     return run
 end
 
@@ -97,10 +101,14 @@ local function recap(run)
             print("Worst loot roll: " .. run.low.value .. " " .. run.low.kind .. " " .. (run.low.item or ""))
         end
     end
-    if addon.runHighlights then addon.runHighlights(run) end
+    addon.runHighlights(run)
 end
 
 function addon.runCommand(cmd, arg)
+    if cmd == "run" and arg ~= "" and arg ~= "start" and arg ~= "end" and not arg:match("^%d+$") then
+        print("Usage: /rollgod run [number, start, end]")
+        return
+    end
     if cmd == "run" and arg == "end" then
         if not current(RollGodDB) then print("No active run."); return end
         addon.checkRun("end")

@@ -23,11 +23,22 @@ local function schedule(state, delay)
     C_Timer.After(delay, function()
         state.pending = false
         if active ~= state or guildKey() ~= state.key or RollGodDB.sharing == false then return end
-        local text = addon.encode(RollGodDB, state.key, math.floor(GetServerTime()), state.hello)
+        local now = math.floor(GetServerTime())
+        local text = addon.encode(RollGodDB, state.key, now, state.hello)
         state.nextSend = GetTime() + 10
         local result = C_ChatInfo.SendAddonMessage(prefix, text, "GUILD")
         if result == Enum.SendAddonMessageResult.Success then
-            state.hello, state.failed = false, false
+            local packet = addon.runPacket(state.key, now, state.hello)
+            state.hello = false
+            if packet then
+                result = C_ChatInfo.SendAddonMessage(prefix, packet, "GUILD")
+                if result == Enum.SendAddonMessageResult.Success then
+                    addon.currentRun(RollGodDB).request = nil
+                end
+            end
+        end
+        if result == Enum.SendAddonMessageResult.Success then
+            state.failed = false
         elseif not state.failed then
             state.failed = true
             schedule(state, 10)
@@ -72,7 +83,12 @@ function addon.receive(channelPrefix, text, channel, sender)
         or RollGodDB.sharing == false or active.key ~= guildKey() then return end
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
-    local snapshot, hello = addon.decode(text, math.floor(GetServerTime()))
+    local now = math.floor(GetServerTime())
+    if type(text) == "string" and text:match("^[QR]:") then
+        if addon.receiveRun(active.key, name, text, now) then schedule(active, 1 + math.random() * 4) end
+        return
+    end
+    local snapshot, hello = addon.decode(text, now)
     if not snapshot then return end
     local peers = RollGodDB.peers[active.key] or {}
     RollGodDB.peers[active.key] = peers

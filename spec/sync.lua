@@ -7,7 +7,10 @@ local function client(index)
         RollGodDB = c.db,
         GetServerTime = function() return now end,
         GetTime = function() return now end,
-        GetUnitName = function() return c.name end,
+        GetUnitName = function(unit) return unit == "player" and c.name or names[3 - index] end,
+        IsInGroup = function() return c.group end,
+        IsInRaid = function() return false end,
+        GetNumSubgroupMembers = function() return c.group and 1 or 0 end,
         GetNormalizedRealmName = function() return "Realm" end,
         GetNumGuildMembers = function() return #c.roster end,
         GetGuildRosterInfo = function(i) return c.roster[i] end,
@@ -25,7 +28,7 @@ local function client(index)
         },
     }, { __index = _G })
     local addon = { identity = function() return c.guild end }
-    for _, file in ipairs({ "Stats.lua", "Competition.lua", "Sync.lua" }) do
+    for _, file in ipairs({ "Stats.lua", "Runs.lua", "RunSync.lua", "Competition.lua", "Sync.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
     c.addon = addon
@@ -107,3 +110,46 @@ local fresh = b:flush()
 assert(b.addon.decode(fresh, now).revision == 0)
 assert(#b:rows("all") == 1)
 print("Two-client guild sync and standings checks passed")
+
+local left, right = client(1), client(2)
+local zone = { name = "Stratholme", kind = "party", signature = "D329.1" }
+local function enter(c)
+    c.group = true
+    local run = c.addon.visit(c.db, c.guild, now, zone, "start")
+    run.request = true
+    c.addon.changed(c.guild)
+    return run
+end
+local first = enter(left)
+left:roll("Need", 100)
+left:roll("Manual", 1)
+left:flush()
+local late = enter(right)
+right:roll("Greed", 12)
+local hello = right:flush()
+assert(hello:sub(1, 2) == "Q:")
+left.group = false
+deliver(left, hello, right.name)
+assert(not next(first.peers))
+left.group = true
+deliver(left, (hello:gsub("D329", "D111")), right.name)
+deliver(left, hello .. ":1", right.name)
+assert(not next(first.peers))
+deliver(left, hello, right.name)
+assert(first.peers[right.name].low == 12)
+local reply = left:flush()
+deliver(right, reply, left.name)
+assert(late.peers[left.name].hundreds == 1 and late.peers[left.name].count == 1)
+left:roll("Greed", 2)
+local updated = left:flush()
+deliver(right, updated, left.name)
+deliver(right, reply, left.name)
+assert(late.peers[left.name].count == 2)
+local new = enter(right)
+deliver(right, updated, left.name)
+assert(not next(new.peers))
+enter(left)
+left:roll("Need", 1)
+deliver(right, left:flush(), left.name)
+assert(new.peers[left.name].ones == 1 and new.peers[left.name].count == 1)
+print("Run sharing, late joins, separate groups and repeat visits passed")
