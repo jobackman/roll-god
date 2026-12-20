@@ -89,6 +89,9 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         return
     end
 
+    -- Forever can protect unrelated chat during combat. Even comparing a
+    -- secret message with a reset notice or indexing a string method can fail.
+    if issecretvalue(message) or type(message) ~= "string" then return end
     if event == "CHAT_MSG_SYSTEM" then addon.resetNotice(message) end
     local roll = addon.capture(event, message)
     if roll then

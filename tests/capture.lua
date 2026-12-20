@@ -20,6 +20,22 @@ local function check(event, message, expected)
     if expected then assert(output:find(expected, 1, true), output) end
 end
 
+test("skips protected chat and still captures readable rolls", function()
+    local original = issecretvalue
+    local system = RANDOM_ROLL_RESULT:format(player, 37, 1, 100)
+    local loot = LOOT_ROLL_ROLLED_NEED:format(991, 37, item, player)
+    issecretvalue = function(value)
+        return value == system or value == loot or original(value)
+    end
+    local ok, err = pcall(function()
+        check("CHAT_MSG_SYSTEM", system)
+        check("CHAT_MSG_LOOT", loot)
+        check("CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(player, 38, 1, 100), "Manual 38")
+    end)
+    issecretvalue = original
+    assert(ok, err)
+end)
+
 test("manual rolls require local player and exact 1-100 bounds", function()
     local function roll(name, value, low, high, expected)
         check("CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(name, value, low, high), expected)

@@ -5,6 +5,7 @@ local function client(index)
     local c = { name = names[index], guild = "Realm:Guild", db = {}, queue = {}, sent = {}, roster = names }
     local env = setmetatable({
         RollGodDB = c.db,
+        issecretvalue = function(value) return c.protected ~= nil and value == c.protected end,
         GetServerTime = function() return now end,
         GetTime = function() return now end,
         GetUnitName = function(unit) return unit == "player" and c.name or names[3 - index] end,
@@ -67,6 +68,9 @@ end
 b.addon.receive("RollGod1", helloA, "PARTY", a.name)
 b.addon.receive("Other", helloA, "GUILD", a.name)
 deliver(b, helloA, "Stranger")
+b.protected = helloA
+deliver(b, helloA, a.name)
+b.protected = nil
 deliver(b, helloA, a.name .. "-Elsewhere")
 deliver(b, helloB, b.name)
 assert(not next(b.db.peers))

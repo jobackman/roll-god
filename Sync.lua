@@ -79,6 +79,7 @@ function addon.changed(key)
 end
 
 function addon.receive(channelPrefix, text, channel, sender)
+    if issecretvalue(channelPrefix) or issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender) then return end
     if not registered or channelPrefix ~= prefix or channel ~= "GUILD" or not active
         or RollGodDB.sharing == false or active.key ~= guildKey() then return end
     local name = canonical(sender)
