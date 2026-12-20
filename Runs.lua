@@ -1,0 +1,126 @@
+local _, addon = ...
+local limit = 30
+
+local function current(db)
+    local run = db.runs and db.runs[1]
+    if run and not run.ended then return run end
+end
+addon.currentRun = current
+
+local function finish(run)
+    run.ended = run.seen
+    run.outside = nil
+end
+
+-- A map ID identifies a dungeon, not a particular visit. Keep an explicit
+-- visit ID through reloads and brief exits; never use the lockout as a run.
+function addon.visit(db, key, now, zone, action)
+    db.runs = db.runs or {}
+    local run = current(db)
+    if run then
+        local grace = run.kind == "raid" and 1800 or 600
+        if run.key ~= key or now - (run.outside or run.seen) >= grace then
+            finish(run)
+            run = nil
+        end
+    end
+    if action == "end" or action == "reset" then
+        if run then run.seen = run.outside or now; finish(run) end
+        db.stopped = action == "end" and zone and zone.signature or nil
+        return
+    end
+    if not zone then
+        db.stopped = nil
+        if run and not run.outside then run.outside, run.seen = now, now end
+        return
+    end
+    if db.stopped == zone.signature and action ~= "start" then return end
+    db.stopped = nil
+    if run and (run.signature ~= zone.signature or action == "start") then
+        run.seen = run.outside or now
+        finish(run)
+        run = nil
+    end
+    if not run then
+        db.visit = (db.visit or 0) + 1
+        run = { key = key, id = db.visit, started = now, signature = zone.signature,
+            name = zone.name, kind = zone.kind, difficulty = zone.difficulty,
+            totals = {}, peers = {} }
+        table.insert(db.runs, 1, run)
+        db.runs[limit + 1] = nil
+    end
+    run.seen, run.outside = now, nil
+    return run
+end
+
+local function location()
+    local name, kind, difficulty, label, _, _, _, map = GetInstanceInfo()
+    if (kind ~= "party" and kind ~= "raid") or not name or name == "" then return end
+    return { name = name, kind = kind, difficulty = label,
+        signature = (kind == "raid" and "R" or "D") .. (map or 0) .. "." .. (difficulty or 0) }
+end
+
+function addon.checkRun(action)
+    local key = addon.identity()
+    if key == "unknown" then return end
+    local before = current(RollGodDB)
+    local zone = location()
+    if action == "start" and not zone then return end
+    local run = addon.visit(RollGodDB, key, math.floor(GetServerTime()), zone, action)
+    if run and before ~= run then addon.changed(key) end
+    return run
+end
+
+function addon.resetNotice(message)
+    local run = current(RollGodDB)
+    if run and run.kind == "party" and INSTANCE_RESET_SUCCESS
+        and message == INSTANCE_RESET_SUCCESS:format(run.name) then addon.checkRun("reset") end
+end
+
+local function heading(run)
+    local difficulty = run.difficulty and run.difficulty ~= "" and " (" .. run.difficulty .. ")" or ""
+    local ending = run.ended and date("%H:%M", run.ended) or (run.outside and "outside" or "active")
+    return run.name .. difficulty .. "  " .. date("%b %d %H:%M", run.started) .. " - " .. ending
+end
+
+local function recap(run)
+    print("|cffffd100Roll God|r " .. heading(run))
+    local stats = run.totals
+    if not next(stats) then print("No personal rolls this run.") end
+    for _, kind in ipairs({ "Loot", "Need", "Greed", "Manual" }) do
+        local s = stats[kind]
+        if s then print(("%s: %d rolls, avg %.1f, range %d-%d"):format(kind, s.count, s.sum / s.count, s.min, s.max)) end
+    end
+    if run.high then
+        print("Best loot roll: " .. run.high.value .. " " .. run.high.kind .. " " .. (run.high.item or ""))
+        if run.low.value ~= run.high.value then
+            print("Worst loot roll: " .. run.low.value .. " " .. run.low.kind .. " " .. (run.low.item or ""))
+        end
+    end
+    if addon.runHighlights then addon.runHighlights(run) end
+end
+
+function addon.runCommand(cmd, arg)
+    if cmd == "run" and arg == "end" then
+        if not current(RollGodDB) then print("No active run."); return end
+        addon.checkRun("end")
+    elseif cmd == "run" and arg == "start" then
+        if not addon.checkRun("start") then print("Enter a dungeon or raid first."); return end
+    else
+        addon.checkRun()
+    end
+    local key = addon.identity()
+    local index = 0
+    for _, run in ipairs(RollGodDB.runs or {}) do
+        if run.key == key then
+            index = index + 1
+            if cmd == "runs" then
+                print(index .. ". " .. heading(run))
+            elseif index == (tonumber(arg) or 1) then
+                return recap(run)
+            end
+        end
+    end
+    if index == 0 then print("No runs recorded yet.")
+    elseif cmd == "run" then print("Run not found. Try /rollgod runs.") end
+end

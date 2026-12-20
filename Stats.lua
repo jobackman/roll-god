@@ -61,6 +61,16 @@ function addon.record(db, key, roll)
     if previous and previous.at < cutoff("today", roll.at) then prune(record, roll.at) end
     record.history[#record.history + 1] = roll
     accumulate(record.totals, roll)
+    local run = db.runs and db.runs[1]
+    if run and not run.ended and not run.outside and run.key == key then
+        roll.runID = run.id
+        accumulate(run.totals, roll)
+        if roll.kind ~= "Manual" then
+            local highlight = { kind = roll.kind, value = roll.value, item = roll.item }
+            if not run.high or roll.value > run.high.value then run.high = highlight end
+            if not run.low or roll.value < run.low.value then run.low = highlight end
+        end
+    end
     record.revision = record.revision + 1
 end
 

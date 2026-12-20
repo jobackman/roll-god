@@ -31,6 +31,7 @@ end
 
 local function command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd == "runs" or cmd == "run" then return addon.runCommand(cmd, arg) end
     if cmd == "sync" then print(prefix .. addon.syncCommand(arg)); return end
     if cmd == "top" then
         local scope = arg == "" and "all" or arg
@@ -41,7 +42,7 @@ local function command(message)
         if labels[scope] then return showStats(scope) end
     end
     if cmd ~= "" then
-        print(prefix .. "Usage: /rollgod stats [today, week, all], /rollgod top [today, week, all] or /rollgod sync [on, off]")
+        print(prefix .. "Usage: /rollgod stats [today, week, all], /rollgod top [today, week, all], /rollgod sync [on, off], /rollgod runs or /rollgod run [number, start, end]")
         return
     end
     local status = "Rolls this session: " .. count
@@ -69,7 +70,17 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         self:RegisterEvent("CHAT_MSG_ADDON")
         self:RegisterEvent("GUILD_ROSTER_UPDATE")
         self:RegisterEvent("PLAYER_GUILD_UPDATE")
+        self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+        self:RegisterEvent("PLAYER_LOGOUT")
+        C_Timer.NewTicker(60, function() addon.checkRun() end)
         return addon.startSync()
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        return addon.checkRun()
+    elseif event == "PLAYER_LOGOUT" then
+        local run = addon.currentRun(RollGodDB)
+        if run and not run.outside then run.seen = now() end
+        return
     elseif event == "CHAT_MSG_ADDON" then
         return addon.receive(message, ...)
     elseif event == "PLAYER_GUILD_UPDATE" or event == "GUILD_ROSTER_UPDATE" then
@@ -78,6 +89,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         return
     end
 
+    if event == "CHAT_MSG_SYSTEM" then addon.resetNotice(message) end
     local roll = addon.capture(event, message)
     if roll then
         roll.at = now()
@@ -87,6 +99,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             roll.instance, roll.instanceType, roll.instanceID = instance, kind, id
         end
         local key = addon.identity()
+        addon.checkRun()
         addon.record(RollGodDB, key, roll)
         addon.changed(key)
         count = count + 1
