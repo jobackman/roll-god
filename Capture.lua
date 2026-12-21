@@ -37,7 +37,7 @@ local need = matcher(LOOT_ROLL_ROLLED_NEED)
 local bonus = matcher(LOOT_ROLL_ROLLED_NEED_ROLE_BONUS)
 local greed = matcher(LOOT_ROLL_ROLLED_GREED)
 
-local function isPlayer(name)
+function addon.isPlayer(name)
     if not name then return false end
     name = name:match("|Hplayer:([^:|]+)") or name
     -- Forever's second UnitName result is a surname, not a realm.
@@ -54,7 +54,7 @@ end
 local function parse(event, text)
     if event == "CHAT_MSG_SYSTEM" then
         local name, value, low, high = addon.manualRoll(text)
-        if low == "1" and high == "100" and isPlayer(name) then
+        if low == "1" and high == "100" and addon.isPlayer(name) then
             return "Manual", tonumber(value)
         end
         return
@@ -69,7 +69,7 @@ local function parse(event, text)
         kind = "Greed"
         value, item, name = greed(text)
     end
-    if isPlayer(name) then return kind, tonumber(value), item end
+    if addon.isPlayer(name) then return kind, tonumber(value), item end
 end
 
 local recent = {}

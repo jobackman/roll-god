@@ -3,6 +3,7 @@ test("Gargul roll-off and award reach the SR trace", function()
     local gl = assert(Gargul, "Gargul did not load")
     local link = "|cffa335ee|Hitem:28830::::::::60:::::::::|h[Dragonspine Trophy]|h|r"
     local cmd = SlashCmdList.ROLLGOD
+    local me = GetUnitName("player", true)
     cmd("trace sr")
     local rows = RollGodTraceDB.events
     assertEquals(4, #rows[1].listeners)
@@ -15,7 +16,7 @@ test("Gargul roll-off and award reach the SR trace", function()
     end
     gl.User.groupMembers = function()
         return {{name = "Bob", fqn = "Bob", class = "warrior"},
-                {name = "Steve", fqn = "Steve", class = "mage"}}
+                {name = me, fqn = me, class = "mage"}}
     end
     gl.Settings:set("Rolling.showRollOffWindow", false)
     gl.RollOff:start({
@@ -30,9 +31,10 @@ test("Gargul roll-off and award reach the SR trace", function()
         local text = RANDOM_ROLL_RESULT:format(name, amount, 1, 100)
         RollGodTraceFrame:GetScript("OnEvent")(RollGodTraceFrame, "CHAT_MSG_SYSTEM", text)
         gl.Events:fire("CHAT_MSG_SYSTEM", text)
+        RollGodEventFrame:GetScript("OnEvent")(RollGodEventFrame, "CHAT_MSG_SYSTEM", text)
     end
     roll("Bob", 87)
-    roll("Steve", 42)
+    roll(me, 42)
     for i = 3, 5, 2 do
         local raw, accepted = rows[i], rows[i+1]
         assertEquals("CHAT_MSG_SYSTEM", raw.event)
@@ -49,10 +51,31 @@ test("Gargul roll-off and award reach the SR trace", function()
     assertEquals("Outsider", rows[7].player)
     gl.RollOff:stop()
     assertEquals("GL.ROLLOFF_STOPPED", rows[8].event)
+    local _, record = next(RollGodDB.records)
+    assertEquals(1, #record.history)
+    local association = assert(record.history[1].rollOff, "no local association for " .. me)
+    assertEquals("Gargul", association.source)
+    assertEquals(link, association.item)
+    assert(not association.winner)
     gl.AwardedLoot:addWinner({winner = "Bob", itemLink = link, announce = false,
+        Rolls = gl.RollOff.CurrentRollOff.Rolls,
         broadcast = false, automaticallyAwarded = true})
     assertEquals("GL.ITEM_AWARDED", rows[9].event)
     assertEquals(link, rows[9].item)
     assert(gl:playerNamesMatch(rows[9].winner, "Bob"))
+    assertEquals("Bob", association.winner)
     cmd("trace off")
+
+    -- The production listener must work without the checkout tracer.
+    gl.RollOff:start({
+        Sender = {id = "master", fqn = "Master", isSelf = false},
+        content = {item = link, time = 20, SupportedRolls = {{"SR", 1, 100}}},
+    })
+    roll(me, 12)
+    gl.RollOff:stop()
+    assertEquals(9, #rows)
+    assertEquals(2, #record.history)
+    assertEquals(link, record.history[2].rollOff.item)
+    assert(not record.history[2].rollOff.winner)
+    assertEquals(2, record.totals.Manual.count)
 end)

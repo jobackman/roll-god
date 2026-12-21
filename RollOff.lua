@@ -1,0 +1,137 @@
+local _, addon = ...
+
+-- Adapters register a connector at file load. Only the connector sees its
+-- source-bound event sink. No adapter reads history or writes statistics.
+local connectors, sources = {}, {}
+local Source = {}
+Source.__index = Source
+
+function addon.registerRollOffSource(name, connect)
+    assert(type(name) == "string" and name ~= "" and not connectors[name])
+    connectors[name] = connect
+end
+
+function addon.initRollOffs()
+    for name, connect in pairs(connectors) do
+        local source = setmetatable({name = name, recent = {}}, Source)
+        local ok, connected = pcall(connect, source)
+        if ok and connected then sources[#sources+1] = source end
+    end
+end
+
+function Source:stop(id)
+    local current = self.current
+    if current and current.id == id then
+        current.unmatched = nil
+        self.current = nil
+    end
+end
+
+local function active(source, now)
+    local current = source.current
+    if current and now >= current.deadline then source:stop(current.id) end
+    return source.current
+end
+
+-- Only one open request per source. Independent sources cannot safely claim
+-- the same system message. Suppress association while their windows overlap.
+local function exclusive(source, now)
+    for _, other in ipairs(sources) do
+        if source ~= other and active(other, now) then return false end
+    end
+    return true
+end
+
+function Source:start(request)
+    local now = GetTime()
+    if self.current then self:stop(self.current.id) end
+    if type(request.item) ~= "string" or not addon.itemID(request.item) then return end
+    local duration = request.duration
+    if type(duration) ~= "number" or not (duration > 0) then duration = 30 end
+    local contest = {source = self.name, id = request.id, item = request.item,
+        deadline = now + duration, dice = {}, links = {}}
+    self.current = contest
+    local recent = self.recent
+    recent[#recent+1] = contest
+    if #recent > 64 then table.remove(recent, 1) end
+end
+
+-- The two CHAT_MSG_SYSTEM listeners can run in either order. Join only local
+-- 1-100 results within the same frame and consume each observation once.
+local function pair(contest, value, side, observation)
+    if not contest.unmatched then
+        contest.unmatched = {}
+        C_Timer.After(0, function() contest.unmatched = nil end)
+    end
+    local pending = contest.unmatched[value]
+    if not pending or pending.side == side then
+        pending = pending or {side = side}
+        pending[#pending+1] = observation
+        contest.unmatched[value] = pending
+        return
+    end
+    local other = table.remove(pending, 1)
+    if #pending == 0 then contest.unmatched[value] = nil end
+    local manual = side == "manual" and observation or other
+    local index = side == "accepted" and observation or other
+    contest.first = contest.first or manual.revision
+    local link = {source = contest.source, item = contest.item, first = contest.first, index = index}
+    manual.row.rollOff, manual.roll.rollOff = link, link
+    contest.links[#contest.links+1] = link
+end
+
+-- Only Core calls this, after recording the original local Manual result.
+function addon.associateManual(roll, record)
+    local now = GetTime()
+    for _, source in ipairs(sources) do
+        local contest = active(source, now)
+        if contest and exclusive(source, now) then
+            pair(contest, roll.value, "manual", {roll = roll,
+                row = record.history[#record.history], revision = record.revision})
+            return
+        end
+    end
+end
+
+function Source:accept(die)
+    local now = GetTime()
+    local contest = active(self, now)
+    if not contest or contest.id ~= die.id or contest.item ~= die.item then return end
+    local dice = contest.dice
+    if #dice >= 400 then return self:stop(contest.id) end
+    dice[#dice+1] = die
+    if die.mine and die.low == 1 and die.high == 100 and exclusive(self, now) then
+        pair(contest, die.value, "accepted", #dice)
+    end
+end
+
+-- Require a stable contest ID or a complete ordered snapshot including times.
+-- An item, a receipt or a high roll alone doesn't identify an award. Keep
+-- resolved candidates in the search so replay cannot resolve a second copy.
+local function matches(contest, award)
+    if award.item ~= contest.item or award.id ~= contest.id then return false end
+    if award.id ~= nil then return true end
+    local dice = award.dice
+    if not dice or #dice == 0 or #dice ~= #contest.dice then return false end
+    for i, d in ipairs(dice) do
+        local old = contest.dice[i]
+        if not d.time or d.time ~= old.time or d.player ~= old.player or d.value ~= old.value
+            or d.low ~= old.low or d.high ~= old.high then return false end
+    end
+    return true
+end
+
+function Source:award(award)
+    if type(award.winner) ~= "string" or award.winner == "" then return end
+    local now, found = GetTime()
+    for _, contest in ipairs(self.recent) do
+        if now <= contest.deadline + 3600 and matches(contest, award) then
+            if found then return end
+            found = contest
+        end
+    end
+    if not found or found.winner then return end
+    if self.current == found then self:stop(found.id) end
+    found.winner = award.winner
+    for _, link in ipairs(found.links) do link.winner = award.winner end
+end

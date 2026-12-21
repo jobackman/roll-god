@@ -1,12 +1,12 @@
 # Master loot and soft reserve roll-offs
 
-**Status:** The [Gargul simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) verifies start, accepted rolls, stop and local award callbacks with Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Contest attribution and statistics are still proposed.
+**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Other adapters, reroll grouping and SR statistics are still proposed.
 
 ## Goal
 
 Show what a manual roll was for, who competed and whether the player won. Support soft reserve (SR), main spec before off spec (MS > OS) and open master loot rolls. Ideally, a raid member can use Roll God without installing the organizer's loot addon.
 
-Today, `Capture.lua` records only the local player's manual 1–100 rolls. Unlike Blizzard Need/Greed results, these rolls have no loot history ID. Keep the ID-based matching in `Contests.lua` intact. A reservation establishes eligibility, not that a contest has started.
+`Capture.lua` counts only the local player's manual 1–100 rolls. Unlike Blizzard Need/Greed results, these rolls have no loot history ID. Keep the ID-based matching in `Contests.lua` intact. A reservation establishes eligibility, not that a contest has started.
 
 ## First milestone: observe real raids
 

@@ -53,6 +53,11 @@ function addon.command(message)
     if last then
         status = status .. ". Last: " .. last.kind .. " " .. last.value
         if last.item then status = status .. " for " .. last.item end
+        if last.rollOff then
+            local link = last.rollOff
+            status = status .. " for " .. link.item .. " (" .. link.source .. ")"
+            if link.winner then status = status .. " — awarded to " .. link.winner end
+        end
     end
     print(prefix .. status)
 end
@@ -86,6 +91,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             if addon.currentRun(RollGodDB) then addon.invalidateWindow() end
             addon.checkRun()
         end)
+        addon.initRollOffs()
         addon.initLaunchers()
         return addon.startSync()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
@@ -128,6 +134,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         local recorded = addon.record(RollGodDB, key, roll)
         if recorded then addon.invalidateWindow() end
         if recorded == "new" then
+            if roll.kind == "Manual" then addon.associateManual(roll, RollGodDB.records[key]) end
             addon.changed(key)
             count = count + 1
             last = roll

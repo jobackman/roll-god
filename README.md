@@ -12,6 +12,8 @@ A **WoW Forever** addon that tracks your Need, Greed and standard 1–100 `/roll
 
 Extract the `RollGod` folder from the release ZIP into `_forever_/Interface/AddOns/`. Tracking starts automatically. Click the **minimap die** or type `/rollgod` to open the window. Roll God works solo; guildmates need their own copy to appear in shared standings.
 
+**Experimental Gargul support:** If you have Gargul loaded, `/rollgod session` can show the item for your latest accepted 1–100 roll and the recipient when an award matches. These details stay local. The roll still counts once as Manual, not as Need or Greed.
+
 ## Who gets the crown?
 
 Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**. Today starts at midnight UTC; This Week starts on Monday UTC. The **Overview** opens on This Week, with the crown and up to two clickable guild awards. If no guild awards have been earned, the **Personal Spotlight** shows your loot average and best roll.

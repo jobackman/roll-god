@@ -13,6 +13,8 @@
 Capture.lua
 Contests.lua
 Storage.lua
+RollOff.lua
+Integrations/Gargul.lua
 Stats.lua
 Runs.lua
 RunSync.lua

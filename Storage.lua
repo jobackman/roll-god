@@ -62,6 +62,7 @@ function addon.appendRoll(record, roll)
         item = intern(record.items, roll.item)
     end
     local row = {roll.at, kindID[roll.kind], roll.value, location, item, roll.runID}
+    row.rollOff = roll.rollOff
     addon.setResult(row, roll)
     record.history[#record.history+1] = row
 end
@@ -75,7 +76,7 @@ function addon.readRoll(record, row)
     local place = record.places and record.places[row[4]]
     local roll = {at = at, kind = kind, value = value, runID = row[6] ~= 0 and row[6] or nil,
         item = addon.rowItem(record, row), handle = row[7], outcome = outcomes[row[8]], winning = row[9],
-        competitors = row[10], tied = row[11] == 1, runner = row[12], players = row[13]}
+        competitors = row[10], tied = row[11] == 1, runner = row[12], players = row[13], rollOff = row.rollOff}
     if place then
         if place[1] ~= "" then roll.instance = place[1] end
         if place[2] ~= "" then roll.instanceType = place[2] end

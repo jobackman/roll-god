@@ -33,6 +33,21 @@ Forever's `LootHistoryDocumentation.lua` and `Blizzard_FrameXML/Mainline/LootHis
 
 Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` roll ID and loot handle, chat history links and `LOOT_ROLLS_COMPLETE` handle. Do not assume IDs are interchangeable or join by item alone. A leader, missing winner, cancellation, receipt or absent message does not establish a loss. The trace does not alter production capture, standings or sync.
 
+### Roll-off adapter API
+
+Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Register a connector at file load with `addon.registerRollOffSource("Name", function(sink) ... end)`. At player login the connector subscribes to its addon's notifications and returns true if connected. Missing addons should return without subscribing. Each connector gets its own sink. No external globals are exported.
+
+| Input | Meaning |
+| --- | --- |
+| `sink:start({item, duration, id})` | Open an exact item link for this source. Duration in seconds defaults to 30. A new start closes the previous window. |
+| `sink:accept({item, id, player, mine, value, low, high, time})` | One accepted die, including other players and custom ranges. Supply a fresh named-field table, not a mutable addon object. `mine` is a boolean; `time` is the original roll timestamp. |
+| `sink:stop(id)` | Close rolling, not awarding. |
+| `sink:award({item, id, winner, dice})` | Confirm a recipient. Without an ID supply all original dice in order with player, bounds, value and timestamp. |
+
+The table entries above are **field names**, e.g. `sink:start({item = link, duration = 20})`. An optional ID must identify a contest, not an item or award. Pass it consistently or omit it throughout. Adapters validate source fields, reject protected values and suppress duplicate notifications. Never emit an acceptance from an unverified candidate or infer a winner from a receipt.
+
+`RollOff.lua` joins local accepted 1–100 dice to existing manual rows in either callback order until the next frame. Concurrent sources suppress attribution while overlapping. The tracker considers up to 64 contests per source for delayed awards, until one hour after each deadline or reload. The optional private `row.rollOff` stores source, item, first linked revision, accepted die index and confirmed winner if known. This is separate from Blizzard handles and outcomes. No participant list is persisted or synced by the tracker. See `spec/roll-off.lua` for two independent example sources.
+
 ### Gargul simulator integration (optional)
 
 Run either command from the repo root (requires Python 3.9+):
@@ -44,7 +59,7 @@ Run either command from the repo root (requires Python 3.9+):
 
 The launcher stages a disposable copy alongside Roll God. It adjusts multiline Lua syntax, guards the missing `IsMasterLooter` API and normalizes numeric capture replacements for the Forever simulator's `gsub`. Neither the source addon nor your real SavedVariables are edited.
 
-`scripts/gargul.lua` supplies item data, a roster, a decoded start request and synthetic system chat to the two listeners. Gargul itself processes the rolls, rejects an outsider, stops the roll-off and records a local award. The test checks the resulting trace rows, not server delivery, SR eligibility rules or receipt of another player's award. Run this separately from `scripts/test.sh`; normal tests don't download addons.
+`scripts/gargul.lua` supplies item data, a roster, a decoded start request and synthetic system chat to the two listeners. Gargul itself processes the rolls, rejects an outsider, stops the roll-off and records a local award. The test checks trace rows, local history association and continued capture with tracing off. It doesn't verify server delivery, SR eligibility rules or receipt of another player's award. Run this separately from `scripts/test.sh`; normal tests don't download addons.
 
 ### Soft reserve trace (development checkout only)
 

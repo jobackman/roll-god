@@ -1,0 +1,77 @@
+local _, addon = ...
+local events = {"GL.ROLLOFF_STARTED", "GL.ROLLOFF_ROLL_ACCEPTED", "GL.ROLLOFF_STOPPED", "GL.ITEM_AWARDED"}
+
+-- Keep optional addon failures outside the normal capture path. The checkout
+-- tracer subscribes separately so turning it off never stops live tracking.
+function addon.observeGargul(prefix, callback, listeners, registered)
+    local bus = Gargul and Gargul.Events
+    if not bus or not bus.register or not bus.unregister then return end
+    local connected = false
+    for _, event in ipairs(events) do
+        local id = prefix..event
+        local ok, success = pcall(bus.register, bus, id, event, function(...)
+            pcall(callback, ...)
+        end)
+        if ok and success then
+            connected = true
+            if listeners then listeners[id] = bus end
+            if registered then registered[#registered+1] = event end
+        end
+    end
+    return connected
+end
+
+local function text(value)
+    if not issecretvalue(value) and type(value) == "string" and value ~= "" then return value end
+end
+
+local function number(value)
+    if not issecretvalue(value) and type(value) == "number" then return value end
+end
+
+-- Copy scalars only. Gargul can mutate and reuse its roll table on a reroll.
+local function snapshot(roll)
+    if issecretvalue(roll) or type(roll) ~= "table" then return end
+    local player, value = text(roll.player), number(roll.amount)
+    local low, high = number(roll.min), number(roll.max)
+    if player and low and high and value and value >= low and value <= high then
+        return {player = player, value = value, low = low, high = high, time = number(roll.time)}
+    end
+end
+
+local function award(sink, entry)
+    local item, winner = text(entry.itemLink), text(entry.awardedTo)
+    if not item or not winner or type(entry.Rolls) ~= "table" then return end
+    local dice, recipient = {}
+    for i, roll in ipairs(entry.Rolls) do
+        local die = snapshot(roll)
+        if not die then return end
+        dice[i] = die
+        if Gargul:playerNamesMatch(winner, die.player) then recipient = die.player end
+    end
+    if recipient then sink:award({item = item, winner = recipient, dice = dice}) end
+end
+
+addon.registerRollOffSource("Gargul", function(sink)
+    if not Gargul or not Gargul.RollOff then return end
+    local source, previous
+    return addon.observeGargul("RollGod.", function(event, entry)
+        if event == "GL.ITEM_AWARDED" then return award(sink, entry) end
+        if event == "GL.ROLLOFF_STOPPED" then return sink:stop() end
+        local current = Gargul.RollOff.CurrentRollOff
+        if event == "GL.ROLLOFF_STARTED" then
+            sink:stop()
+            source, previous = current, nil
+            sink:start({item = text(current.itemLink), duration = number(current.time)})
+        elseif current == source and current.Rolls then
+            local raw = current.Rolls[#current.Rolls]
+            if raw == previous then return end
+            previous = raw
+            local die = snapshot(raw)
+            if die then
+                die.item, die.mine = text(current.itemLink), addon.isPlayer(die.player)
+                sink:accept(die)
+            end
+        end
+    end)
+end)

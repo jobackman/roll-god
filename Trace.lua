@@ -165,18 +165,7 @@ local function srContext(row)
         if ok then row.versions[name] = scalar(version) end
     end
     if not pcall(groupContext, row) then row.groupUnavailable = true end
-    local bus = Gargul and Gargul.Events
-    if not bus or not bus.register or not bus.unregister then return end
-    for _, event in ipairs({"GL.ROLLOFF_STARTED", "GL.ROLLOFF_ROLL_ACCEPTED", "GL.ROLLOFF_STOPPED", "GL.ITEM_AWARDED"}) do
-        local id = "RollGodTrace."..event
-        local ok, registered = pcall(bus.register, bus, id, event, function(...)
-            pcall(gargulEvent, ...)
-        end)
-        if ok and registered then
-            listeners[id] = bus
-            row.listeners[#row.listeners+1] = event
-        end
-    end
+    addon.observeGargul("RollGodTrace.", gargulEvent, listeners, row.listeners)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
