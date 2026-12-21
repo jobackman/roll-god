@@ -269,25 +269,7 @@ function addon.buildLuck(parent, panel, label, divider, refresh, openContest)
     distribution:SetAllPoints()
     view.competition = buildCompetition(view, panel, label, divider, openContest, refresh)
     view.loot = buildLoot(view, panel, label, divider, openContest)
-    local function tab(title, x, width)
-        local b = CreateFrame("Button", nil, view)
-        b:SetSize(width, 30)
-        b:SetPoint("TOPLEFT", x, -44)
-        b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-        local text = label(b, "GameFontHighlight", 0, 8, width, "CENTER")
-        local line = b:CreateTexture(nil, "ARTWORK")
-        line:SetAtlas("RecipeList-Divider")
-        line:SetPoint("BOTTOM", 0, 0)
-        line:SetSize(width, 5)
-        text:SetText(title)
-        function b:update()
-            local active = view.section == title
-            line:SetShown(active)
-            if active then text:SetTextColor(1, .82, .35) else text:SetTextColor(1, 1, 1) end
-        end
-        b:SetScript("OnClick", function() view.section = title; refresh() end)
-        return b
-    end
+    local tab = addon.sectionTabs(view, label, refresh)
     view.section = "Distribution"
     view.distributionTab = tab("Distribution", 124, 101)
     view.competitionTab = tab("Competition", 227, 105)

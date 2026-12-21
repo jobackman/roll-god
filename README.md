@@ -20,7 +20,7 @@ The score weights your average as if you started with 20 rolls of 50.5. This kee
 
 - **Guild** lets you sort the standings and select a player to see their Need and Greed averages, qualification progress and latest report.
 - **My Luck** shows your averages, distribution and streaks. Switch to **Competition** for close calls, ties and rivals, or **Loot** for averages and contested win rates by item quality. All Time keeps lifetime counts, with highlights and loot stories from the last 30 days.
-- **Adventures** keeps your last 30 dungeon and raid visits. Select a visit to see the highest and lowest rolls, participant stats and your own loot highlights.
+- **Adventures** keeps your last 30 dungeon and raid visits. See group stats and awards, or open **My Loot** for confirmed wins and close Need rolls from the last 30 days.
 - **Roll History** keeps 30 days of results. Search by item name or ID, or filter by choice, quality and result. Click a row with a gold result to see who rolled, passed, and won. A Greed attempt blocked by Need has no numeric roll and never lowers your average.
 
 Right-click an item in **Roll History** to ignore it. Use **Show ignored** to bring it back, or manage the list under **Settings → Ignored items**. Frayed Abomination Stitching and Corruptor's Scourgestone are excluded by default. Personal changes never affect guild standings or shared run results.

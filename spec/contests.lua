@@ -5,7 +5,7 @@ end
 issecretvalue = function(v) return v == "protected" end
 local now, db = 21004*86400+30, {}
 addon.open(db, now)
-local run = {id = 1, key = "guild", totals = {}}
+local run = {id = 1, key = "guild", started = now, totals = {}}
 db.runs = {run}
 local examples = dofile("spec/stratholme.lua")
 local outcomes = {}
@@ -42,6 +42,16 @@ assert(outcomes.win == 7 and outcomes.solo == 1 and outcomes.loss == 10 and outc
 assert(r.byItem[12735].win == 3 and r.byItem[12735].quality == 2)
 assert(r.byItem[12808].longest == 2 and r.byItem[12843].priority == 1)
 assert(run.totals.Loot.count == 12)
+local recap = addon.runLoot(db, run, now)
+assert(recap.Need.attempts == 1 and recap.Need.wins == 1 and #recap.won == 3)
+assert(recap.won[1].outcome == "solo" and recap.won[1].row == r.history[23])
+assert(not recap.close and not recap.narrow) -- Greed margins and solo wins aren't Need contests.
+assert(recap.Greed.attempts == 15 and recap.Greed.losses == 9 and recap.Greed.blocked == 4)
+addon.filter(db, 12843, false)
+local included = addon.runLoot(db, run, now)
+assert(included.narrow.gap == 26 and included.close.gap == 66 and #included.won == 5)
+assert(included.Greed.blocked == 5 and run.totals.Loot.count == 12)
+addon.filter(db, 12843, true)
 local packet = addon.encode(db, "guild", now)
 assert(addon.decode(packet, now).revision == 12)
 local function check(n, at, scope)

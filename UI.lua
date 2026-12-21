@@ -27,6 +27,28 @@ local function button(parent, title, x, y, width, click)
     return b
 end
 
+function addon.sectionTabs(view, label, refresh)
+    return function(title, x, width)
+        local b = CreateFrame("Button", nil, view)
+        b:SetSize(width, 30)
+        b:SetPoint("TOPLEFT", x, -44)
+        b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+        local text = label(b, "GameFontHighlight", 0, 8, width, "CENTER")
+        local line = b:CreateTexture(nil, "ARTWORK")
+        line:SetAtlas("RecipeList-Divider")
+        line:SetPoint("BOTTOM", 0, 0)
+        line:SetSize(width, 5)
+        text:SetText(title)
+        function b:update()
+            local active = view.section == title
+            line:SetShown(active)
+            if active then text:SetTextColor(1, .82, .35) else text:SetTextColor(1, 1, 1) end
+        end
+        b:SetScript("OnClick", function() view.section = title; refresh() end)
+        return b
+    end
+end
+
 local function tooltip(self)
     if not self.tip then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -245,7 +267,7 @@ local function refresh()
     f.heading:SetText(page == 1 and guild or pages[page][1])
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
     -- A highlight opens its exact retained row, independently of History filters.
-    local detail = page == 3 and f.list.fromLuck
+    local detail = page == f.list.origin
     if detail then
         local found = false
         for _, row in ipairs(db.records[key] and db.records[key].history or {}) do
@@ -253,15 +275,15 @@ local function refresh()
         end
         detail = found
     end
-    if f.list.fromLuck and not detail then f.list.fromLuck, f.list.selected = nil, nil end
+    if f.list.origin and not detail then f.list.origin, f.list.selected = nil, nil end
     f.period:SetShown(page <= 3 and not detail)
     f.overview:SetShown(page == 1)
     f.luck:SetShown(page == 3 and not detail)
-    f.adventures:SetShown(page == 4)
+    f.adventures:SetShown(page == 4 and not detail)
     f.guild:SetShown(page == 2)
     f.list:SetShown(detail or page >= 5)
     if detail then
-        f.list:render(db, db.records[key], true)
+        f.list:render(db, db.records[key], pages[page][1])
     elseif page == 1 then
         overview(f.overview, rows, stats, key)
     elseif page == 2 then
@@ -303,12 +325,13 @@ local function build()
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
     f.overview = buildOverview(f)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
-    f.luck = addon.buildLuck(f, panel, label, divider, refresh, function(b)
+    local function openContest(b)
         GameTooltip:Hide()
-        f.list.fromLuck, f.list.selected, f.list.first = true, b.row, 0
+        f.list.origin, f.list.selected, f.list.first = page, b.row, 0
         refresh()
-    end)
-    f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh)
+    end
+    f.luck = addon.buildLuck(f, panel, label, divider, refresh, openContest)
+    f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh, openContest)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)
     f.period = CreateFrame("Frame", nil, f, "TabSystemTemplate")
     f.period:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 22, 2)

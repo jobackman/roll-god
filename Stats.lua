@@ -249,6 +249,50 @@ local function runRoll(run, roll)
     if not run.low or h.value < run.low.value then run.low = h end
 end
 
+-- Only retained outcomes can tell us what was won. Never infer a loss from
+-- an unmatched roll or carry player details into a shared run report.
+function addon.runLoot(db, run, now)
+    local function counts()
+        return {attempts = 0, wins = 0, losses = 0, blocked = 0, unknown = 0}
+    end
+    local s = {Need = counts(), Greed = counts(), won = {}}
+    local since = now - 30*day
+    s.partial = run.started < since
+    s.expired = run.ended and run.ended < since
+    local record = db.records[run.key]
+    local rows = record and record.history or {}
+    for i = #rows, 1, -1 do
+        local row = rows[i]
+        local at, kind, value, outcome = addon.rollFields(row)
+        local c = s[kind]
+        if at >= since and row[6] == run.id and c and not addon.ignored(db, addon.itemID(addon.rowItem(record, row))) then
+            local roll = addon.readRoll(record, row)
+            roll.row = row
+            c.attempts = c.attempts + 1
+            if outcome == "win" or outcome == "solo" then
+                c.wins = c.wins + 1
+                s.won[#s.won+1] = roll
+            elseif outcome == "loss" then
+                c.losses = c.losses + 1
+            elseif outcome == "priority" then
+                c.blocked = c.blocked + 1
+            else
+                c.unknown = c.unknown + 1
+            end
+            if kind == "Need" then
+                local lost = outcome == "loss"
+                local other = lost and roll.winning or outcome == "win" and roll.runner
+                if other and other > 0 then
+                    local key = lost and "close" or "narrow"
+                    roll.gap = math.abs(value - other)
+                    if not s[key] or roll.gap < s[key].gap then s[key] = roll end
+                end
+            end
+        end
+    end
+    return s
+end
+
 function addon.personalRun(db, run)
     if not run.dice then return run.totals, run.high, run.low end
     local totals, high, low = {Manual = run.totals.Manual}

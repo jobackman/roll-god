@@ -71,6 +71,26 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals(9, #f.adventures.runs)
         local raid = f.adventures.current
         assert(raid.ended - raid.started == 8100 and f.adventures.more:IsShown())
+        local a = f.adventures
+        a.lootTab:Click()
+        assertEquals("1", a.loot.Greed.blocked:GetText())
+        assertEquals("4", a.loot.Need.wins:GetText())
+        a.loot.more:Click()
+        local win = a.loot.items[1].row
+        a.loot.items[1]:Click()
+        assert(win and f.list.selected == win and f.list.detail:IsVisible())
+        assertEquals("Back to Adventures", f.list.back:GetText())
+        f.list.back:Click()
+        assert(a.loot:IsVisible() and a.loot.first == 4 and a.current == raid)
+        a.loot.close:Click()
+        assert(f.list.selected == a.loot.close.row and f.list.detail:IsVisible())
+        f.list.back:Click()
+        a.visits[2]:Click()
+        assert(a.current ~= raid and a.loot.first == 1)
+        a.awardsTab:Click()
+        assert(a.awards.rows[1]:IsVisible() and not a.loot:IsVisible())
+        a.summaryTab:Click()
+        a.visits[1]:Click()
         tab(5)
         assert(f.list.last > 10)
         local list, bar = f.list, f.list.bar

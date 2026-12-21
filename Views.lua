@@ -333,9 +333,9 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     button(controls, "Ignore ID", 210, 0, 100, add)
     button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
     button(controls, "Back", 510, 0, 110, function() list.manage, list.offset = false, 0; refresh() end)
-    function list:render(db, record, fromLuck)
-        local journal = fromLuck or currentPage() == 5
-        self.back:SetText(fromLuck and "Back to My Luck" or "Back to history")
+    function list:render(db, record, origin)
+        local journal = origin ~= nil or currentPage() == 5
+        self.back:SetText(origin and "Back to " .. origin or "Back to history")
         if journal then self.manage = false end
         self.db, self.record = db, record
         local editing = self.manage == true
@@ -345,7 +345,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         heading:SetShown(not general)
         heading:SetText(journal and "Personal rolls  •  Last 30 days" or "Ignored items  •  Personal only")
         if general then settings:update() end
-        local rows = fromLuck and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {}
+        local rows = origin and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {}
         local perPage = editing and size-1 or historySize
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
@@ -393,11 +393,11 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
                 b.hasDetails = roll.players ~= nil
                 b.tip = describe(record, roll, b.id)
                 if b.hasDetails then
-                    b.tip = b.tip .. (fromLuck and "\nClick to return to My Luck." or selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
+                    b.tip = b.tip .. (origin and "\nClick to return to " .. origin .. "." or selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
                 end
                 local ignored = addon.ignored(db, b.id)
                 if ignored then b:SetAlpha(.5) end
-                if b.id and not fromLuck then
+                if b.id and not origin then
                     b.tip = b.tip .. (ignored and "\nRight-click to include this item." or "\nRight-click to ignore this item.")
                 end
                 cells = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind,
