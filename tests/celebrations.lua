@@ -2,6 +2,7 @@ test("settings previews roll banners without recording or sharing", function()
     SlashCmdList.ROLLGOD("settings")
     local window = RollGodFrame
     local settings = window.list.settings
+    settings.scroll:SetVerticalScroll(settings.scroll:GetVerticalScrollRange())
     local send = C_ChatInfo.SendAddonMessage
     local records = RollGodDB.records
     local trap = setmetatable({}, {
@@ -129,6 +130,7 @@ test("optional personal cues play once at impact or reveal and never for guild p
     SlashCmdList.ROLLGOD("settings")
     local window = RollGodFrame
     local settings = window.list.settings
+    settings.scroll:SetVerticalScroll(settings.scroll:GetVerticalScrollRange())
     local opt = RollGodDB.celebrationSounds
     local playFile, playSound = PlaySoundFile, PlaySound
     local ok, err = pcall(function()

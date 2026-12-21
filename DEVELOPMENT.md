@@ -58,7 +58,7 @@ CurseForge logo (`screenshots/RollGod.png`).
 ### Celebration previews (development checkout only)
 
 The six preview buttons and their assets are excluded from packaged releases.
-In a checkout, open `/rollgod settings` to try them. Enable **Personal sounds**, then preview **Natural 1**
+In a checkout, open `/rollgod settings` and scroll down to **Celebration previews**. Enable **Personal sounds**, then preview **Natural 1**
 or **Tie loss**. Natural 1 uses the human male `/cry`; Tie loss uses WoW’s
 quest-abandon cue. Both play on the reveal and use the game’s **Sound Effects**
 volume, even in Static mode. Guild previews stay silent. No downloads needed.

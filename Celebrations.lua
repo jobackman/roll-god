@@ -257,36 +257,39 @@ local function previewCelebration(kind, still)
 end
 
 -- This module and its asset are excluded from release packages.
-function addon.buildCelebrationPreviews(f, label, button)
-    local sounds = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
+    divider(content, y, 598)
+    label(content, "GameFontNormalLarge", 20, y+18, 430):SetText("Celebration previews")
+    label(content, "GameFontHighlightSmall", 25, y+44, 594):SetText("Development only. Previews never record a roll or send a guild message.")
+    local sounds = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
     sounds:SetSize(24, 24)
-    sounds:SetPoint("TOPLEFT", 510, -351)
+    sounds:SetPoint("TOPLEFT", 24, -(y+103))
     sounds:SetHitRectInsets(0, -104, 0, 0)
     label(sounds, "GameFontHighlight", 27, 5, 107):SetText("Personal sounds")
     sounds:SetScript("OnClick", function(self)
         RollGodDB.celebrationSounds = self:GetChecked() and true or nil
     end)
     f.previewSounds = sounds
-    label(f, "GameFontNormal", 29, 387, 74):SetText("Preview:")
-    local still = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    still:SetPoint("TOPLEFT", 571, -377)
-    still:SetHitRectInsets(0, -50, 0, 0)
-    label(still, "GameFontHighlight", 32, 9, 55):SetText("Static")
+    local still = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+    still:SetSize(24, 24)
+    still:SetPoint("TOPLEFT", 213, -(y+103))
+    still:SetHitRectInsets(0, -102, 0, 0)
+    label(still, "GameFontHighlight", 27, 5, 110):SetText("Static previews")
     f.previewStatic, f.previews = still, {}
-    local previews = {{"one", "Natural 1", 73}, {"guildOne", "Guildmate 1", 78}, {"hundred", "Natural 100", 78},
-        {"win", "Tie win", 64}, {"loss", "Tie loss", 64}, {"showdown", "Showdown", 85}}
-    local x = 102
+    local previews = {{"one", "Natural 1", 88}, {"guildOne", "Guildmate 1", 99}, {"hundred", "Natural 100", 102},
+        {"win", "Tie win", 77}, {"loss", "Tie loss", 77}, {"showdown", "Showdown", 96}}
+    local x = 24
     for _, preview in ipairs(previews) do
         local kind, text, width = unpack(preview)
-        f.previews[kind] = button(f, text, x, 378, width, function()
+        f.previews[kind] = button(content, text, x, y+68, width, function()
             previewCelebration(kind, still:GetChecked())
         end)
-        x = x + width + 4
+        x = x + width + 6
     end
     f:HookScript("OnHide", function()
         if banner then banner:Hide() end
     end)
     return function()
         sounds:SetChecked(RollGodDB.celebrationSounds == true)
-    end
+    end, y+145
 end

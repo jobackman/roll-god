@@ -110,17 +110,19 @@ end
 local function buildSettings(list, label, button, divider, refresh)
     local f = CreateFrame("Frame", nil, list)
     f:SetAllPoints()
+    local scroll, content, bar = addon.scrollRegion(f, 4, 8, 638, 390, 46)
+    f.scroll, f.scrollBar = scroll, bar
     local function title(y, text)
-        label(f, "GameFontNormalLarge", 24, y, 420):SetText(text)
+        label(content, "GameFontNormalLarge", 20, y, 420):SetText(text)
     end
     local function note(y, text)
-        local line = label(f, "GameFontHighlightSmall", 29, y, 604)
+        local line = label(content, "GameFontHighlightSmall", 25, y, 594)
         line:SetText(text)
         return line
     end
     local function check(y, text, action)
-        local box = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-        box:SetPoint("TOPLEFT", 23, -y)
+        local box = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+        box:SetPoint("TOPLEFT", 19, -y)
         label(box, "GameFontHighlight", 32, 9, 370):SetText(text)
         box:SetHitRectInsets(0, -200, 0, 0)
         box:SetScript("OnClick", function(self)
@@ -129,37 +131,38 @@ local function buildSettings(list, label, button, divider, refresh)
         end)
         return box
     end
-    title(17, "Minimap")
-    f.icon = check(41, "Show minimap icon", addon.minimapCommand)
-    f.reset = button(f, "Reset icon", 491, 45, 147, function() addon.minimapCommand("reset"); refresh() end)
-    note(78, "Drag to move the die. Left-click to open Roll God or right-click for settings.")
-    divider(f, 101, 620)
+    title(12, "Minimap")
+    f.icon = check(38, "Show minimap icon", addon.minimapCommand)
+    f.reset = button(content, "Reset icon", 470, 42, 147, function() addon.minimapCommand("reset"); refresh() end)
+    note(77, "Drag to move the die. Left-click to open Roll God or right-click for settings.")
+    divider(content, 104, 598)
 
-    title(117, "Guild sharing")
-    f.sharing = check(140, "Share roll and adventure summaries", addon.syncCommand)
-    note(176, "Item links and opponent lists stay private. Turning sharing off stops sending and receiving.")
-    f.status = note(196, "")
+    title(122, "Guild sharing")
+    f.sharing = check(148, "Share roll and adventure summaries", addon.syncCommand)
+    note(187, "Item links and opponent lists stay private. Turning sharing off stops sending and receiving.")
+    f.status = note(208, "")
     f.status:SetTextColor(.88, .75, .53)
-    divider(f, 221, 620)
+    divider(content, 235, 598)
 
-    title(236, "Personal data")
-    note(265, "Keep 30 days of rolls, the last 30 visits and lifetime totals.")
-    list.manageButton = button(f, "Ignored items", 491, 253, 147, function()
+    title(253, "Personal data")
+    note(283, "Keep 30 days of rolls, the last 30 visits and lifetime totals.")
+    list.manageButton = button(content, "Ignored items", 470, 273, 147, function()
         list.manage, list.offset = true, 0
         refresh()
     end)
-    note(285, "Your ignored items never change guild standings or shared recaps.")
-    divider(f, 310, 620)
+    note(304, "Your ignored items never change guild standings or shared recaps.")
+    divider(content, 331, 598)
 
-    local name = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    title(349, "Cached guild reports")
+    local name = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
     name:SetSize(213, 24)
-    name:SetPoint("TOPLEFT", 264, -327)
+    name:SetPoint("TOPLEFT", 242, -378)
     name:SetAutoFocus(false)
     name:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    label(f, "GameFontNormal", 29, 333, 224):SetText("Guildmate’s full name")
+    label(content, "GameFontNormal", 25, 384, 206):SetText("Guildmate’s full name")
     local help = "Forget one cached guild report on this character. Future reports can replace it."
-    local feedback = note(365, help)
-    f.forget = button(f, "Forget report", 491, 327, 147, function()
+    local feedback = note(415, help)
+    f.forget = button(content, "Forget report", 470, 378, 147, function()
         local player = name:GetText():match("^%s*(.-)%s*$")
         if player == "" then return end
         local message = addon.syncCommand("forget " .. player:lower())
@@ -179,7 +182,11 @@ local function buildSettings(list, label, button, divider, refresh)
         name:SetText("")
         feedback:SetText(help)
     end)
-    local updatePreviews = addon.buildCelebrationPreviews and addon.buildCelebrationPreviews(f, label, button)
+    local updatePreviews, height
+    if addon.buildCelebrationPreviews then
+        updatePreviews, height = addon.buildCelebrationPreviews(f, content, label, button, divider, 442)
+    end
+    scroll:setContentHeight(height or 442)
     function f:update()
         self.icon:SetChecked(not RollGodDB.hideMinimap)
         self.sharing:SetChecked(RollGodDB.sharing ~= false)
@@ -280,7 +287,15 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     local prev = button(list, "Previous", 21, 364, 95, function() move(-1) end)
     local nextPage = button(list, "Next", 548, 364, 95, function() move(1) end)
     list:EnableMouseWheel(true)
-    list:SetScript("OnMouseWheel", function(_, delta) move(delta > 0 and -1 or 1) end)
+    list:SetScript("OnMouseWheel", function(self, delta)
+        local settings = self.settings
+        if settings and settings:IsShown() then
+            local scroll = settings.scroll
+            scroll:GetScript("OnMouseWheel")(scroll, delta)
+        else
+            move(delta > 0 and -1 or 1)
+        end
+    end)
     local function change(id)
         addon.filter(list.db, id, not addon.ignored(list.db, id))
         GameTooltip:Hide()

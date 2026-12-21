@@ -50,6 +50,34 @@ test("settings control the live minimap and sharing and forget only one cached r
     assert(ok, err)
 end)
 
+test("settings scroll independently of history and keep their position on refresh", function()
+    SlashCmdList.ROLLGOD("settings")
+    local window = RollGodFrame
+    local list, settings = window.list, window.list.settings
+    local scroll = settings.scroll
+    assert(settings.scrollBar:IsShown() and scroll:GetVerticalScrollRange() > 0)
+    scroll:SetVerticalScroll(0)
+    scroll:GetScript("OnMouseWheel")(scroll, -1)
+    local first = scroll:GetVerticalScroll()
+    assert(first > 0)
+    list:GetScript("OnMouseWheel")(list, -1)
+    local offset = scroll:GetVerticalScroll()
+    assert(offset > first or offset == scroll:GetVerticalScrollRange())
+    assertEquals(0, list.offset)
+    SlashCmdList.ROLLGOD("settings")
+    assertEquals(offset, scroll:GetVerticalScroll())
+
+    window.tabs[5]:OnMouseUp("LeftButton", true)
+    assert(not settings:IsShown())
+    list:GetScript("OnMouseWheel")(list, -1)
+    assertEquals(offset, scroll:GetVerticalScroll())
+    SlashCmdList.ROLLGOD("settings")
+    assert(settings:IsShown())
+    assertEquals(offset, scroll:GetVerticalScroll())
+    scroll:SetVerticalScroll(0)
+    window:Hide()
+end)
+
 test("minimap drag stops when hidden and reset restores position and visibility", function()
     local button = RollGodMinimapButton
     local angle = RollGodDB.minimapAngle
