@@ -78,7 +78,7 @@ end
 function addon.resetNotice(message)
     local run = current(RollGodDB)
     if run and run.kind == "party" and INSTANCE_RESET_SUCCESS
-        and message == INSTANCE_RESET_SUCCESS:format(run.name) then addon.checkRun("reset") end
+        and message == INSTANCE_RESET_SUCCESS:format(run.name) then addon.checkRun("reset"); return true end
 end
 
 local function heading(run)

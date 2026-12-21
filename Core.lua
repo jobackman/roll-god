@@ -77,7 +77,10 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
         self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
         self:RegisterEvent("PLAYER_LOGOUT")
-        C_Timer.NewTicker(60, function() addon.checkRun() end)
+        C_Timer.NewTicker(60, function()
+            if addon.currentRun(RollGodDB) then addon.invalidateWindow() end
+            addon.checkRun()
+        end)
         addon.initLaunchers()
         return addon.startSync()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
@@ -100,7 +103,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
     -- Forever can protect unrelated chat during combat. Even comparing a
     -- secret message with a reset notice or indexing a string method can fail.
     if issecretvalue(message) or type(message) ~= "string" then return end
-    if event == "CHAT_MSG_SYSTEM" then addon.resetNotice(message) end
+    if event == "CHAT_MSG_SYSTEM" and addon.resetNotice(message) then addon.invalidateWindow() end
     local roll = addon.capture(event, message)
     if roll then
         roll.at = now()

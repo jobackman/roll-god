@@ -70,8 +70,9 @@ function addon.receiveRun(key, name, text, now)
             if old.key == key and peer and peer.started == s.started and peer.id == s.id then return end
         end
     end
-    if not previous or s.count > previous.count then run.peers[name] = s end
-    return request
+    local changed = not previous or s.count > previous.count
+    if changed then run.peers[name] = s end
+    return request, changed
 end
 
 local awards = {
@@ -82,16 +83,16 @@ local awards = {
     { "Greed over Need", "gap" },
 }
 
-function addon.runHighlights(run)
+function addon.runBreakdown(run)
     local players = { [GetUnitName("player", true)] = summary(run) }
     for name, peer in pairs(run.peers) do
         local copy = {}
         for k, v in pairs(peer) do copy[k] = v end
         players[name] = copy
     end
-    local participants, rollers = {}, 0
+    local participants, rollers, highlights = {}, 0, {}
     for name, s in pairs(players) do
-        participants[#participants + 1] = name .. " (" .. s.count .. ")"
+        participants[#participants + 1] = name
         if s.count > 0 then
             rollers = rollers + 1
             s.average = s.sum / s.count
@@ -99,7 +100,6 @@ function addon.runHighlights(run)
         end
     end
     table.sort(participants)
-    print("Participants (loot rolls): " .. table.concat(participants, ", "))
     for _, award in ipairs(awards) do
         local label, field, lowest = unpack(award)
         local best, names = nil, {}
@@ -114,7 +114,18 @@ function addon.runHighlights(run)
         end
         if best and (#names < rollers or field ~= "average") then
             table.sort(names)
-            print(label .. ": " .. table.concat(names, ", ") .. " (" .. ("%.1f"):format(best) .. ")")
+            highlights[#highlights + 1] = {label = label, field = field, names = names, value = best}
         end
+    end
+    return players, participants, highlights
+end
+
+function addon.runHighlights(run)
+    local players, participants, highlights = addon.runBreakdown(run)
+    local labels = {}
+    for i, name in ipairs(participants) do labels[i] = name .. " (" .. players[name].count .. ")" end
+    print("Participants (loot rolls): " .. table.concat(labels, ", "))
+    for _, h in ipairs(highlights) do
+        print(h.label .. ": " .. table.concat(h.names, ", ") .. " (" .. ("%.1f"):format(h.value) .. ")")
     end
 end

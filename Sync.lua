@@ -86,8 +86,9 @@ function addon.receive(channelPrefix, text, channel, sender)
     if not active.roster[name] or name == active.player then return end
     local now = math.floor(GetServerTime())
     if type(text) == "string" and text:match("^[QR]:") then
-        if addon.receiveRun(active.key, name, text, now) then schedule(active, 1 + math.random() * 4) end
-        return
+        local request, changed = addon.receiveRun(active.key, name, text, now)
+        if request then schedule(active, 1 + math.random() * 4) end
+        return changed
     end
     local snapshot, hello = addon.decode(text, now)
     if not snapshot then return end
