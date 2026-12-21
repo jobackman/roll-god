@@ -1,6 +1,6 @@
 # Master loot and soft reserve roll-offs
 
-**Status:** Proposed. First step: collect live Forever traces.
+**Status:** The [Gargul simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) verifies start, accepted rolls, stop and local award callbacks with Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Contest attribution and statistics are still proposed.
 
 ## Goal
 
@@ -10,7 +10,7 @@ Today, `Capture.lua` records only the local player's manual 1–100 rolls. Unlik
 
 ## First milestone: observe real raids
 
-Extend the development-only recorder in `Trace.lua` with an opt-in SR mode (proposed command: `/rollgod trace sr`). Follow the existing [live trace workflow](../DEVELOPMENT.md#live-loot-trace-development-checkout-only). Don't change production stats or sync.
+Use the development-only recorder in `Trace.lua` with [`/rollgod trace sr`](../DEVELOPMENT.md#soft-reserve-trace-development-checkout-only). Don't change production stats or sync.
 
 - Record timestamps, visible system rolls from all players with bounds, relevant raid warnings and group announcements with senders, item links and loot receipts.
 - Record loot addon versions, available lifecycle callbacks, relevant addon message prefixes and narrowly scoped payloads. Note leader and master looter identities where available.

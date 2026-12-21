@@ -78,28 +78,149 @@ local function append(row)
     end
 end
 
+-- SR tracing observes only messages already delivered to this client. Don't
+-- register third-party prefixes or decode arbitrary addon traffic.
+local srEvents = {"CHAT_MSG_SYSTEM", "CHAT_MSG_LOOT", "CHAT_MSG_ADDON",
+    "CHAT_MSG_RAID_WARNING", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
+    "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER"}
+local channels = {RAID = true, PARTY = true, INSTANCE_CHAT = true}
+local function srMessage(event, message, sender, channel, author)
+    if issecretvalue(message) or type(message) ~= "string" then return end
+    if event == "CHAT_MSG_SYSTEM" then
+        local name, value, low, high = addon.manualRoll(message)
+        if not name then return end
+        return {event = event, message = message, player = name,
+            value = tonumber(value), low = tonumber(low), high = tonumber(high)}
+    elseif event == "CHAT_MSG_ADDON" then
+        local prefix, payload = message, sender
+        if not channels[scalar(channel)] or (prefix ~= "GargulComm2" and prefix ~= "LootReserve")
+            or issecretvalue(payload) or type(payload) ~= "string" then return end
+        local row = {event = event, prefix = prefix, channel = channel, sender = scalar(author), bytes = #payload}
+        -- LootReserve request, pass and deletion only. Never save compressed data.
+        if prefix == "LootReserve" then
+            local opcode, length, body = payload:match("^(1[234])|(-?%d+)|(.+)$")
+            if not opcode then return end
+            row.opcode = tonumber(opcode)
+            if #body <= 20 and tonumber(length) == -#body then row.body = body end
+        end
+        return row
+    elseif event ~= "CHAT_MSG_LOOT" then
+        local text = message:lower()
+        -- Ignore keywords inside the item name itself.
+        local words, links = text:gsub("|hitem:[^|]*|h.-|h", " ")
+        local roll = words:find("%f[%a]rolls?%f[%A]") or words:find("%f[%a]reroll%f[%A]")
+            or words:find("%f[%a]rolling%f[%A]")
+        local award = words:find("%f[%a]wins?%f[%A]") or words:find("awarded")
+            or words:find("%f[%a]won%f[%A]") or words:find("reserv") or words:find("%f[%a]sr%f[%A]")
+        local countdown = words:find("%d+ seconds? to roll") or words:find("stop your rolls!")
+        if not countdown and not (links > 0 and (roll or award)) and not (event == "CHAT_MSG_RAID_WARNING"
+            and (roll or words:match("^%s*%d+%s*%.%.%.$") or words:find("seconds left"))) then return end
+    end
+    return {event = event, message = message, sender = scalar(sender)}
+end
+
+local listeners = {}
+local function gargulEvent(event, award)
+    if active ~= "sr" then return end
+    local row = {event = event}
+    if event == "GL.ITEM_AWARDED" then
+        row.item, row.winner = scalar(award.itemLink), scalar(award.awardedTo)
+    else
+        local current = Gargul.RollOff.CurrentRollOff
+        row.item, row.duration, row.initiator = scalar(current.itemLink), scalar(current.time), scalar(current.initiator)
+        if event == "GL.ROLLOFF_ROLL_ACCEPTED" and current.Rolls then
+            local roll = current.Rolls[#current.Rolls]
+            if roll then
+                row.player, row.value = scalar(roll.player), scalar(roll.amount)
+                row.low, row.high = scalar(roll.min), scalar(roll.max)
+            end
+        end
+    end
+    append(row)
+end
+
+local function groupContext(row)
+    if GetLootMethod then
+        local method, party, raid = GetLootMethod()
+        row.method = scalar(method)
+        if row.method == "master" then
+            local unit = raid and "raid"..raid or (party == 0 and "player" or party and "party"..party)
+            if unit then row.master = scalar(GetUnitName(unit, true)) end
+        end
+    end
+    if UnitIsGroupLeader then
+        local raid = IsInRaid()
+        for i = 0, GetNumGroupMembers() do
+            local unit = i == 0 and "player" or (raid and "raid" or "party")..i
+            if UnitIsGroupLeader(unit) then row.leader = scalar(GetUnitName(unit, true)); break end
+        end
+    end
+end
+
+local function srContext(row)
+    row.versions, row.listeners = {}, {}
+    local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    for _, name in ipairs({"Gargul", "LootReserve", "SoftRes", "WeakAuras"}) do
+        local ok, version = pcall(metadata, name, "Version")
+        if ok then row.versions[name] = scalar(version) end
+    end
+    if not pcall(groupContext, row) then row.groupUnavailable = true end
+    local bus = Gargul and Gargul.Events
+    if not bus or not bus.register or not bus.unregister then return end
+    for _, event in ipairs({"GL.ROLLOFF_STARTED", "GL.ROLLOFF_ROLL_ACCEPTED", "GL.ROLLOFF_STOPPED", "GL.ITEM_AWARDED"}) do
+        local id = "RollGodTrace."..event
+        local ok, registered = pcall(bus.register, bus, id, event, function(...)
+            pcall(gargulEvent, ...)
+        end)
+        if ok and registered then
+            listeners[id] = bus
+            row.listeners[#row.listeners+1] = event
+        end
+    end
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
     if not active then return end
+    if active == "sr" then
+        local ok, row = pcall(srMessage, event, ...)
+        if ok and row then append(row) end
+        return
+    end
     local row = {event = event}
     for i, key in ipairs(fields[event] or {}) do row[key] = scalar(select(i, ...)) end
     if not pcall(inspect, row) then row.inspectFailed = true end
     append(row)
 end)
 
-local function start()
+local function stop()
+    active = false
+    frame:UnregisterAllEvents()
+    for id, bus in pairs(listeners) do
+        pcall(bus.unregister, bus, id)
+        listeners[id] = nil
+    end
+end
+
+local function start(mode)
+    stop()
     RollGodTraceDB = RollGodTraceDB or {events = {}, discarded = 0}
     local db = RollGodTraceDB
+    -- Don't discard an SR session just because the user switches back to loot.
+    if mode == "sr" then db.expanded = true end
+    limit = db.expanded and 2000 or 400
     db.unsupported = {}
-    for _, event in ipairs(events) do
+    for _, event in ipairs(mode == "sr" and srEvents or events) do
         if not pcall(frame.RegisterEvent, frame, event) or not frame:IsEventRegistered(event) then
             db.unsupported[#db.unsupported+1] = event
         end
     end
-    active = true
+    active = mode
     local version, build = GetBuildInfo()
-    append({event = "TRACE_START", version = version, build = build, locale = GetLocale(),
+    local row = {event = "TRACE_START", mode = mode, version = version, build = build, locale = GetLocale(),
         player = scalar(GetUnitName("player", true)), history = type(C_LootHistory and C_LootHistory.GetSortedInfoForDrop),
-        itemInfo = type(GetLootRollItemInfo), itemLink = type(GetLootRollItemLink)})
+        itemInfo = type(GetLootRollItemInfo), itemLink = type(GetLootRollItemLink)}
+    if mode == "sr" and not pcall(srContext, row) then row.contextFailed = true end
+    append(row)
 end
 
 local function tracedResult(d)
@@ -222,17 +343,17 @@ function addon.command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd ~= "trace" then return command(message) end
     if arg == "recover" then return recover() end
-    if arg == "on" then
-        if not active then start() end
+    if arg == "on" or arg == "sr" then
+        if active ~= arg then start(arg) end
     elseif arg == "off" or arg == "clear" then
-        active = false
-        frame:UnregisterAllEvents()
+        stop()
         if arg == "clear" then RollGodTraceDB = nil end
     elseif arg ~= "" and arg ~= "status" then
-        return print("Roll God: /rollgod trace [on, off, status, recover, clear]")
+        return print("Roll God: /rollgod trace [on, sr, off, status, recover, clear]")
     end
     local db = RollGodTraceDB
-    print(("Roll God: loot trace %s. %d entries, %d discarded. %s"):format(active and "on" or "off",
+    print(("Roll God: loot trace %s. %d entries, %d discarded. %s"):format(active or "off",
         db and #db.events or 0, db and db.discarded or 0,
-        active and "Local only; includes player names. Stops on reload." or "Reload to save."))
+        active == "sr" and "Local only; includes names and filtered group chat. Stops on reload."
+            or active and "Local only; includes player names. Stops on reload." or "Reload to save."))
 end

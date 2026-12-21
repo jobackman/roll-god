@@ -46,15 +46,21 @@ local function isPlayer(name)
     return surname and surname ~= "" and name == first .. " " .. surname
 end
 
+-- The checkout tracer also needs other players and nonstandard ranges.
+function addon.manualRoll(message)
+    return manual(clean(message))
+end
+
 local function parse(event, text)
     if event == "CHAT_MSG_SYSTEM" then
-        local name, value, low, high = manual(text)
+        local name, value, low, high = addon.manualRoll(text)
         if low == "1" and high == "100" and isPlayer(name) then
             return "Manual", tonumber(value)
         end
         return
     end
 
+    text = clean(text)
     local kind = "Need"
     -- Match the longer role-bonus suffix before the generic player field.
     local value, item, name = bonus(text)
@@ -68,7 +74,7 @@ end
 
 local recent = {}
 function addon.capture(event, message)
-    local kind, value, item = parse(event, clean(message))
+    local kind, value, item = parse(event, message)
     if not value or value < 1 or value > 100 then return end
 
     -- One local result per history ID. Equal rolls without IDs are legitimate.

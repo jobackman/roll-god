@@ -27,11 +27,34 @@ Each character has separate records per realm/guild, plus a private unguilded bu
 2. Note the item and observed outcome for a contested win and loss, an uncontested roll, and Greed beaten by Need. Two copies of the same item, passes and ties are also useful. `/rollgod trace status` reports the number retained and discarded.
 3. `/rollgod trace off`, then `/reload` to flush `RollGodTraceDB` to the character's `SavedVariables/RollGod.lua`. Recording stops on reload. `on` appends to existing evidence; `clear` stops and deletes it on the next save. Keep a copy before clearing.
 
-The trace retains the latest 400 entries, including raw `CHAT_MSG_LOOT` text, names and item links. It never sends them. Keep it private or redact names consistently before sharing. Only the trace table is needed, not `RollGodDB`. Protected values are marked, never treated as readable results. The debug TOC and `.pkgmeta` exclude the recorder and its SavedVariables declaration from packages.
+By default the trace retains the latest 400 entries, including raw `CHAT_MSG_LOOT` text, names and item links. It never sends them. Keep it private or redact names consistently before sharing. Only the trace table is needed, not `RollGodDB`. Protected values are marked, never treated as readable results. The debug TOC and `.pkgmeta` exclude the recorder and its SavedVariables declaration from packages.
 
 Forever's `LootHistoryDocumentation.lua` and `Blizzard_FrameXML/Mainline/LootHistory.lua` use `LOOT_HISTORY_UPDATE_DROP` with `C_LootHistory.GetSortedInfoForDrop(encounterID, lootListKey)` and `LOOT_HISTORY_UPDATE_ENCOUNTER` with `GetSortedDropsForEncounter`. The former `LOOT_HISTORY_ROLL_COMPLETE` and `LOOT_HISTORY_ROLL_CHANGED` names are not in these docs. A drop can expose `winner`, `currentLeader`, `isTied`, `allPassed` and `rollInfos` (0 main-spec Need, 1 off-spec Need, 2 transmog, 3 Greed, 4 no roll, 5 pass). The trace samples up to 10 drops per encounter update and 40 participants per drop. `GroupLootFrame.lua` reads quality from the fourth result of `GetLootRollItemInfo`.
 
 Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` roll ID and loot handle, chat history links and `LOOT_ROLLS_COMPLETE` handle. Do not assume IDs are interchangeable or join by item alone. A leader, missing winner, cancellation, receipt or absent message does not establish a loss. The trace does not alter production capture, standings or sync.
+
+### Gargul simulator integration (optional)
+
+Run either command from the repo root (requires Python 3.9+):
+
+```sh
+./scripts/test-gargul.sh --fetch           # download and run pinned Gargul 8.1.7 with curl + tar
+./scripts/test-gargul.sh /path/to/Gargul   # use a local folder containing Gargul.toc
+```
+
+The launcher stages a disposable copy alongside Roll God. It adjusts multiline Lua syntax, guards the missing `IsMasterLooter` API and normalizes numeric capture replacements for the Forever simulator's `gsub`. Neither the source addon nor your real SavedVariables are edited.
+
+`scripts/gargul.lua` supplies item data, a roster, a decoded start request and synthetic system chat to the two listeners. Gargul itself processes the rolls, rejects an outsider, stops the roll-off and records a local award. The test checks the resulting trace rows, not server delivery, SR eligibility rules or receipt of another player's award. Run this separately from `scripts/test.sh`; normal tests don't download addons.
+
+### Soft reserve trace (development checkout only)
+
+1. Save any previous evidence before clearing. After joining the group and loading loot addons, run `/rollgod trace clear` and `/rollgod trace sr`. Check `/rollgod trace status`. This replaces ordinary loot tracing and expands the shared buffer to 2,000 entries until cleared.
+2. Observe a roll-off. Note the loot addon, whether you're the organizer or a member, the eligible players, the rolls actually accepted and the award. Try a reroll or delayed handout. A member without the organizer's addon is a useful comparison.
+3. Run `/rollgod trace off`, then `/reload`. Copy only `RollGodTraceDB` as described above. Review it privately and consistently redact names and sensitive text before sharing. Clear the trace after saving.
+
+SR mode records visible localized system rolls (all players and bounds), loot chat, and group messages matching English loot keywords, countdowns or roll warnings. These filters can miss announcements or include unrelated text. The start row samples addon versions, group roles and Gargul listener registrations where available. Registration alone doesn't prove an event fires. Look for actual `GL.*` rows.
+
+Only already-delivered group addon messages are observed: GargulComm2 metadata and LootReserve opcodes 12–14 (including short uncompressed bodies). No new prefixes are registered, so clients without the loot addon may see nothing on that channel. No whispers or compressed payloads are saved. This is diagnostic only: SR rows aren't converted to contest results by `trace recover`.
 
 ## Window and simulator previews
 
