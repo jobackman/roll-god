@@ -157,7 +157,8 @@ self-reported, not cheat-proof.
   `/rollgod run start` starts fresh inside a dungeon or raid. Both are local:
   ask guildmates to start fresh too if a reset went undetected.
 - The last 30 visits per character retain summaries and personal best/worst
-  loot items. A reload resumes the visit. Absences of 10 minutes for dungeons
+  loot items. Tracking starts after portal entry once the map and difficulty
+  are known. A reload resumes the visit. Absences of 10 minutes for dungeons
   or 30 minutes for raids close it. A matching dungeon reset success message
   ends it sooner. Times in the list use the client's local clock.
 - With sync enabled, grouped players also send a compact run packet to the

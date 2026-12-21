@@ -53,11 +53,36 @@ function addon.visit(db, key, now, zone, action)
     return run
 end
 
+-- Older versions could create a difficulty-0 visit on the way in. Remove
+-- it only when it is empty and immediately followed by the confirmed visit.
+function addon.pruneVisitPlaceholders(db)
+    local runs = db.runs or {}
+    for i = #runs, 2, -1 do
+        local old, confirmed = runs[i], runs[i - 1]
+        local base = old.signature:match("^([RD]%d+)%.0$")
+        if base and confirmed.signature:match("^([RD]%d+)%.[1-9]%d*$") == base
+            and old.key == confirmed.key and old.ended == confirmed.started and old.ended - old.started < 60
+            and not next(old.totals) and not next(old.peers) and not old.dice then
+            local record = db.records[old.key]
+            local hasRoll
+            for _, row in ipairs(record and record.history or {}) do
+                if row[6] == old.id then hasRoll = true; break end
+            end
+            if not hasRoll then table.remove(runs, i) end
+        end
+    end
+end
+
 local function location()
-    local name, kind, difficulty, label, _, _, _, map = GetInstanceInfo()
-    if (kind ~= "party" and kind ~= "raid") or not name or name == "" then return end
+    local inside, kind = IsInInstance()
+    if not inside or (kind ~= "party" and kind ~= "raid") then return end
+    local name, infoKind, difficulty, label, _, _, _, map = GetInstanceInfo()
+    -- During portal entry or reload the instance API can report the map
+    -- before its difficulty. That is neither a new visit nor an exit.
+    if infoKind ~= kind or not name or name == "" or not map or map <= 0
+        or not difficulty or difficulty <= 0 then return nil, true end
     return { name = name, kind = kind, difficulty = label,
-        signature = (kind == "raid" and "R" or "D") .. (map or 0) .. "." .. (difficulty or 0) }
+        signature = (kind == "raid" and "R" or "D") .. map .. "." .. difficulty }
 end
 
 function addon.checkRun(action)
@@ -65,8 +90,8 @@ function addon.checkRun(action)
     if key == "unknown" then return end
     local before = current(RollGodDB)
     local returning = before and before.outside
-    local zone = location()
-    if action == "start" and not zone then return end
+    local zone, pending = location()
+    if (pending and not action) or (action == "start" and not zone) then return end
     local run = addon.visit(RollGodDB, key, math.floor(GetServerTime()), zone, action)
     if run and (before ~= run or returning) then
         run.request = true

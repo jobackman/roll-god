@@ -39,4 +39,17 @@ assert(enter(88404, raid, "start") ~= fresh)
 assert(addon.visit(db, "Realm:Other", 88405, raid).key == "Realm:Other")
 for i = 1, 40 do enter(88500 + i, dungeon, "start") end
 assert(#db.runs == 30)
+local confirmed = {id = 4, key = guild, signature = "R249.9", started = 116}
+local placeholder = {id = 3, key = guild, signature = "R249.0", started = 100, ended = 116, totals = {}, peers = {}}
+local other = {id = 2, key = guild, signature = "R249.9", started = 90, ended = 95}
+local saved = {visit = 4, runs = {confirmed, placeholder, other}, records = {[guild] = {history = {{105, 1, 0, 0, 0, 3}}}}}
+addon.pruneVisitPlaceholders(saved)
+assert(#saved.runs == 3) -- preserve even priority-only rolls that do not affect totals
+saved.records[guild].history = {}
+placeholder.ended = 115
+addon.pruneVisitPlaceholders(saved)
+assert(#saved.runs == 3) -- not the direct predecessor
+placeholder.ended = 116
+addon.pruneVisitPlaceholders(saved)
+assert(#saved.runs == 2 and saved.runs[1] == confirmed and saved.runs[2] == other and saved.visit == 4)
 print("Run boundaries, reloads, resets, controls and history checks passed")

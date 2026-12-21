@@ -67,6 +67,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             print(prefix .. "Newer saved data detected. Update Roll God to continue.")
             return
         end
+        addon.pruneVisitPlaceholders(RollGodDB)
         SLASH_ROLLGOD1 = "/rollgod"
         SlashCmdList.ROLLGOD = addon.command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
