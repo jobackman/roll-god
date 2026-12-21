@@ -40,9 +40,9 @@ Escape closes it. Right-click the die, use `/rollgod settings`, or choose
 Options → AddOns → Roll God → Open Settings to open the same Settings tab.
 Drag the die to move it. Position and visibility are saved per character.
 Use `/rollgod minimap [on, off, reset]` to restore, hide or reposition it. See [DESIGN.md](DESIGN.md)
-for visual guidance. The Overview opens on This Week. Guild Need and Greed
-highlights require 10 results of that type, independent of crown qualification.
-Natural 100s, 1s and the streak are personal loot statistics.
+for visual guidance. The Overview opens on This Week. The Guild Spotlight features earned awards
+independent of crown qualification. If none are available, it shows personal
+loot highlights instead. Natural 100s, 1s and the streak are personal loot statistics.
 
 Run `./scripts/screenshot.sh` to generate `screenshots/preview.png` with
 a simulator-only guild and rolls. To inspect another tab (1–6):
@@ -50,6 +50,10 @@ a simulator-only guild and rolls. To inspect another tab (1–6):
 ```sh
 ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/screenshot.sh
 ```
+
+Run `./scripts/readme-screenshots.sh` to refresh the eight cropped README images
+in `screenshots/` using the checkout-only full demo. This does not replace the
+CurseForge logo (`screenshots/RollGod.png`).
 
 ## SavedVariables and migration
 
