@@ -65,6 +65,9 @@ The two natural-1 banners share the human male `/cry`; **Tie win** and
 **Showdown** share the victory cue; **Tie loss** uses the quest-abandon cue.
 Both switches default to on. The cues play at the reveal, use WoW’s **Sound Effects**
 volume, and need no extra downloads.
+Right-click a banner to dismiss it and stop its cue. Hover to keep the completed
+reveal on screen; hover or click the **Bonescraper** subtitle to inspect the
+fixture item. Move away to resume the countdown.
 
 ## SavedVariables and migration
 

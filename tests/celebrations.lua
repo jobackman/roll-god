@@ -1,3 +1,7 @@
+local fixtureID, fixtureName = 13368, "Bonescraper"
+local fixtureRef = "item:" .. fixtureID
+local fixtureLink = "|cff0070dd|H" .. fixtureRef .. "|h[" .. fixtureName .. "]|h|r"
+
 test("settings previews roll banners without recording or sharing", function()
     SlashCmdList.ROLLGOD("settings")
     local window = RollGodFrame
@@ -17,7 +21,7 @@ test("settings previews roll banners without recording or sharing", function()
             {"showdown", "JOHAN WINS", "right"}}) do
             settings.previews[example[1]]:Click()
             local f = RollGodCelebrationBanner
-            assert(f:IsShown() and not f:IsMouseEnabled())
+            assert(f:IsShown() and f:IsMouseEnabled())
             local point, parent, relativePoint, x, y = f:GetPoint()
             assertEquals("TOP", point)
             assertEquals(UIParent, parent)
@@ -28,7 +32,8 @@ test("settings previews roll banners without recording or sharing", function()
             local tied = loserSide ~= nil
             assertEquals(tied and "100 VS 100" or example[2], f.title:GetText())
             local subtitle = f.subtitle:GetText()
-            assert(subtitle:find("Foo", 1, true))
+            assert(subtitle:find(fixtureLink, 1, true))
+            assert(not f.itemButton:IsShown())
             assert(not f.left.mark:IsShown() and not f.right.mark:IsShown())
             assertEquals(tied, f.leftName:IsShown())
             assertEquals(tied, f.rightName:IsShown())
@@ -44,9 +49,9 @@ test("settings previews roll banners without recording or sharing", function()
             elseif example[1] == "one" or example[1] == "guildOne" then
                 if example[1] == "guildOne" then
                     assertEquals("PRESS F FOR", f.pressF:GetText())
-                    assertEquals("Needed on |cffa335eeFoo|r  •  rolled 1", subtitle)
+                    assertEquals("Needed on " .. fixtureLink .. "  •  rolled 1", subtitle)
                 else
-                    assertEquals("Johan needed on |cffa335eeFoo|r  •  rolled 1", subtitle)
+                    assertEquals("Johan needed on " .. fixtureLink .. "  •  rolled 1", subtitle)
                 end
                 assert(not f.left:IsShown() and not f.right:IsShown())
             end
@@ -115,6 +120,107 @@ test("settings previews roll banners without recording or sharing", function()
     end)
     RollGodDB.records = records
     C_ChatInfo.SendAddonMessage = send
+    window:Hide()
+    assert(ok, err)
+end)
+
+test("hover holds the fully revealed banner and exposes its item link; right-click dismisses it", function()
+    SlashCmdList.ROLLGOD("settings")
+    local window = RollGodFrame
+    local settings = window.list.settings
+    settings.scroll:SetVerticalScroll(settings.scroll:GetVerticalScrollRange())
+    local playFile, playSound, stopSound = PlaySoundFile, PlaySound, StopSound
+    local setItemRef, setHyperlink = SetItemRef, GameTooltip.SetHyperlink
+    local getItemInfo, requestItem = C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID
+    local mine, guild = RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds
+    local f, wasMouseOver
+    local ok, err = pcall(function()
+        local hovering, played, stopped = true, 0, 0
+        RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds = true, true
+        local function play()
+            played = played + 1
+            return true, played
+        end
+        PlaySoundFile, PlaySound = play, play
+        StopSound = function(handle) assertEquals(stopped + 1, handle); stopped = stopped + 1 end
+        settings.previews.one:Click()
+        f = RollGodCelebrationBanner
+        wasMouseOver = f.IsMouseOver
+        f.IsMouseOver = function() return hovering end
+        f:GetScript("OnMouseDown")(f, "RightButton")
+        assert(not f:IsShown() and not f:GetScript("OnUpdate"))
+        assertEquals(0, played)
+
+        settings.previews.showdown:Click()
+        local tick = f:GetScript("OnUpdate")
+        tick(f, .8)
+        assertEquals("100 VS 100", f.title:GetText())
+        assert(not f.itemButton:IsShown())
+        tick(f, 1.1)
+        tick(f, 10)
+        assert(f:IsShown() and f.itemButton:IsShown())
+        assertEquals("JOHAN WINS", f.title:GetText())
+        assertEquals(1, f:GetAlpha())
+        assertEquals(1, played)
+
+        local tooltipItem, openedItem, itemLoaded, requested
+        local resolvedRef = fixtureRef .. "::::::::60:1486::1:::::::"
+        local resolvedLink = "|cnIQ3:|H" .. resolvedRef .. "|h[" .. fixtureName .. "]|h|r"
+        C_Item.GetItemInfo = function(id)
+            assertEquals(fixtureID, id)
+            if itemLoaded then return fixtureName, resolvedLink end
+        end
+        C_Item.RequestLoadItemDataByID = function(id) requested = id end
+        GameTooltip.SetHyperlink = function(_, ref) tooltipItem = ref end
+        SetItemRef = function(ref, link, mouse)
+            assertEquals(resolvedLink, link)
+            assertEquals("LeftButton", mouse)
+            openedItem = ref
+        end
+        local link = f.itemButton
+        link:GetScript("OnEnter")(link)
+        assertEquals(fixtureID, requested)
+        assert(link:IsEventRegistered("ITEM_DATA_LOAD_RESULT") and not tooltipItem)
+        link:GetScript("OnLeave")(link)
+        assert(not link:IsEventRegistered("ITEM_DATA_LOAD_RESULT"))
+        link:GetScript("OnEnter")(link)
+        local onEvent = link:GetScript("OnEvent")
+        onEvent(link, "ITEM_DATA_LOAD_RESULT", 999, true)
+        assert(link:IsEventRegistered("ITEM_DATA_LOAD_RESULT") and not tooltipItem)
+        itemLoaded = true
+        onEvent(link, "ITEM_DATA_LOAD_RESULT", fixtureID, true)
+        assert(not link:IsEventRegistered("ITEM_DATA_LOAD_RESULT"))
+        assertEquals(resolvedRef, tooltipItem)
+        link:Click("LeftButton")
+        assertEquals(resolvedRef, openedItem)
+        link:Click("RightButton", true)
+        assert(not f:IsShown() and not GameTooltip:IsShown())
+        assertEquals(1, stopped)
+
+        hovering = false
+        settings.previews.one:Click()
+        tick = f:GetScript("OnUpdate")
+        tick(f, 3.2)
+        assert(f:GetAlpha() < 1 and f.itemButton:IsShown())
+        hovering = true
+        tick(f, 2)
+        assert(f:IsShown())
+        assertEquals(1, f:GetAlpha())
+        hovering = false
+        tick(f, .5)
+        assert(f:IsShown() and f:GetAlpha() < 1)
+        tick(f, .5)
+        assert(not f:IsShown() and not f.itemButton:IsShown())
+        assertEquals(2, stopped)
+    end)
+    if f then
+        f:Hide()
+        f.IsMouseOver = wasMouseOver
+    end
+    PlaySoundFile, PlaySound, StopSound = playFile, playSound, stopSound
+    SetItemRef, GameTooltip.SetHyperlink = setItemRef, setHyperlink
+    C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID = getItemInfo, requestItem
+    RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds = mine, guild
     window:Hide()
     assert(ok, err)
 end)

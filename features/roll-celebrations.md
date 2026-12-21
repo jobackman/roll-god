@@ -8,8 +8,8 @@ Make an exceptional roll a brief guild moment. Single-roll previews run just und
 
 | Trigger | Banner | Motion |
 | --- | --- | --- |
-| Your natural **1** | **YOU DIED** | The red headline slowly fades in over the vignette, followed by “Johan needed on Foo · rolled 1.” |
-| A guildmate’s natural **1** | **PRESS F FOR** / **Johan** | A small prompt sits above the roller’s name, which slowly fades in as the headline. “Needed on Foo · rolled 1” follows. The addon doesn’t post in chat or bind a key. |
+| Your natural **1** | **YOU DIED** | The red headline slowly fades in over the vignette, followed by “Johan needed on Bonescraper · rolled 1.” |
+| A guildmate’s natural **1** | **PRESS F FOR** / **Johan** | A small prompt sits above the roller’s name, which slowly fades in as the headline. “Needed on Bonescraper · rolled 1” follows. The addon doesn’t post in chat or bind a key. |
 | Natural **100**, no confirmed tie | **NOT EVEN CLOSE** | A gold die slams into place on `100`, overshoots, then settles. The subtitle says “rolled 100,” not “won,” unless the win is confirmed. |
 | Won a Need tie at **100** | **100 VS 100 → NEVER IN DOUBT** | Your die lights up gold; the other die turns red with an **F**. |
 | Lost a Need tie at **100** | **100 VS 100 → 100 WASN’T ENOUGH** | Your die turns red with an **F**; the winner stays lit in gold. Both rolls remain visible. |
@@ -17,7 +17,7 @@ Make an exceptional roll a brief guild moment. Single-roll previews run just und
 
 Both local and guild versions name the roller and show the quality-colored item. For a tie, put the roller at the left die and the other roller at the right die; highlight the confirmed winner. For larger ties, show “3-way tie at 100” (etc.) only when the count is verified. Don't invent an opponent name if it's unavailable. Keep the joke about the dice, not the player. A 1 is a bad roll, not necessarily a loss.
 
-Start with these designs, then consider variants after a guild night. Use original layouts with the client’s built-in Need dice icon and fonts; don’t bundle Blizzard artwork or third-party audio. Anchor the banner near the top center with some padding, let clicks pass through, and avoid full-screen flashes. Personal and guild celebration sounds have separate toggles, both on by default. Use built-in WoW cues at the reveal: a human male cry for either natural 1, the same victory cue for a personal tie win and the guild showdown, and the quest-abandon cue for a personal tie loss. No custom clips or downloads. Offer **Guild + me**, **Me only**, and **Off** for display. Display settings don't control what you publish; the existing guild sharing switch does. Preview all six locally from settings without recording rolls or sending messages.
+Start with these designs, then consider variants after a guild night. Use original layouts with the client’s built-in Need dice icon and fonts; don’t bundle Blizzard artwork or third-party audio. Anchor the banner near the top center with some padding and avoid full-screen flashes. Right-click dismisses it and stops its sound; other clicks pass through except on the item-link subtitle. Hovering holds the fully revealed banner so the item can be inspected; leaving resumes the countdown. Personal and guild celebration sounds have separate toggles, both on by default. Use built-in WoW cues at the reveal: a human male cry for either natural 1, the same victory cue for a personal tie win and the guild showdown, and the quest-abandon cue for a personal tie loss. No custom clips or downloads. Offer **Guild + me**, **Me only**, and **Off** for display. Display settings don't control what you publish; the existing guild sharing switch does. Preview all six locally from settings without recording rolls or sending messages.
 
 ## Capture and timing
 
