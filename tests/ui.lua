@@ -9,13 +9,63 @@ test("all six tabs reuse the same window and show the appropriate period control
     for i = 1, 6 do
         f.tabs[i]:OnMouseUp("LeftButton", true)
         assertEquals(i == 1, f.overview:IsShown())
-        assertEquals(i ~= 1, f.list:IsShown())
+        assertEquals(i == 3, f.luck:IsShown())
+        assertEquals(i ~= 1 and i ~= 3, f.list:IsShown())
         assertEquals(i <= 3, f.period:IsShown())
     end
     SlashCmdList.ROLLGOD("")
     assert(not f:IsShown())
     assertEquals(f, openOverview())
     f:Hide()
+end)
+
+test("My Luck defaults to manual when appropriate and keeps loot categories separate", function()
+    local saved = RollGodDB
+    RollGodDB = {records = {}, peers = {}}
+    local f = openOverview()
+    local v = f.luck
+    local ok, err = pcall(function()
+        local frame = RollGodEventFrame
+        local event = frame:GetScript("OnEvent")
+        f.tabs[3]:OnMouseUp("LeftButton", true)
+        assert(v.chart.empty:IsShown() and not v.chart.marker:IsShown())
+        for _, n in ipairs({1, 10, 11, 100}) do
+            event(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(GetUnitName("player", true), n, 1, 100))
+        end
+        f.tabs[3]:OnMouseUp("LeftButton", true)
+        assertEquals("Manual roll distribution", v.chart.title:GetText())
+        assertEquals("30.5", v.cards.Manual.average:GetText())
+        assertEquals("3", v.cold.value:GetText())
+        assertEquals("1", v.hot.value:GetText())
+        local bins = v.chart.bins
+        assertEquals(2, bins[1].count)
+        assertEquals(1, bins[2].count)
+        assertEquals(1, bins[10].count)
+        assert(not bins[3].bar:IsShown())
+        bins[1]:GetScript("OnEnter")(bins[1])
+        assertEquals(bins[1], GameTooltip:GetOwner())
+        bins[1]:GetScript("OnLeave")(bins[1])
+        v.cards.Loot.select:Click()
+        assert(v.chart.empty:IsShown() and not bins[1].bar:IsShown())
+        event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(4101, 25, "[Sword]", YOU))
+        event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(4102, 75, "[Sword]", YOU))
+        v.cards.Loot.select:Click()
+        assertEquals("50.0", v.cards.Loot.average:GetText())
+        assertEquals("0", v.hot.value:GetText())
+        assertEquals("0", v.cold.value:GetText())
+        assertEquals(2, bins[1].total)
+        v.cards.Need.select:Click()
+        assertEquals(1, bins[3].count)
+        assertEquals(0, bins[8].count)
+        v.cards.Greed.select:Click()
+        assertEquals(0, bins[3].count)
+        assertEquals(1, bins[8].count)
+        assert(v.chart.marker:IsShown() and not v.chart.empty:IsShown())
+    end)
+    v.selected = nil
+    f:Hide()
+    RollGodDB = saved
+    assert(ok, err)
 end)
 
 test("overview distinguishes empty, provisional and shared crowns", function()

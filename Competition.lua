@@ -60,7 +60,7 @@ function addon.standings(db, key, player, roster, scope, now)
         local need, greed = stats.Need or {}, stats.Greed or {}
         local count = (need.count or 0) + (greed.count or 0)
         local sum = (need.sum or 0) + (greed.sum or 0)
-        rows[#rows + 1] = { name = name, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
+        rows[#rows + 1] = { name = name, isPlayer = name == player, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
             score = (sum + 1010) / (count + 20), qualified = count >= 20 }
     end
     add(player, addon.stats(db, key, scope, now))

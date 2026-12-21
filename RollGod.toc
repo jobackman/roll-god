@@ -13,5 +13,6 @@ Competition.lua
 Sync.lua
 Core.lua
 Launchers.lua
+Luck.lua
 Views.lua
 UI.lua

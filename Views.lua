@@ -1,6 +1,6 @@
 local _, addon = ...
 local size = 10
-local function content(page, rows, stats, key)
+local function content(page, rows, key)
     local lines, heading = {}, nil
     if page == 2 then
         heading = {"Latest standings", "Loot rolls", "Average", "Score"}
@@ -10,12 +10,6 @@ local function content(page, rows, stats, key)
             lines[i] = { (row.qualified and rank .. ".  " or "") .. row.name, row.count,
                 row.count > 0 and ("%.1f"):format(row.average) or "—",
                 row.qualified and ("%.2f"):format(row.score) or row.count .. " / 20" }
-        end
-    elseif page == 3 then
-        heading = {"Personal statistics", "Rolls", "Average", "Range"}
-        for _, kind in ipairs({"Loot", "Need", "Greed", "Manual"}) do
-            local s = stats[kind]
-            if s then lines[#lines+1] = { kind, s.count, ("%.1f"):format(s.sum / s.count), s.min .. " – " .. s.max } end
         end
     elseif page == 4 then
         heading = "Recent adventures  •  Select a visit for its chat recap"
@@ -82,9 +76,9 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         addon.minimapCommand("reset")
         refresh()
     end)
-    function list:render(rows, stats, key)
+    function list:render(rows, key)
         local page = currentPage()
-        local heading, lines = content(page, rows, stats, key)
+        local heading, lines = content(page, rows, key)
         if type(heading) == "string" then heading = {heading} end
         for i, t in ipairs(titles) do t:SetText(heading[i] or "") end
         self.last = math.max(0, math.floor((#lines-1)/size)*size)

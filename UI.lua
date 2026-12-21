@@ -151,8 +151,15 @@ local function refresh()
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
     f.period:SetShown(page <= 3)
     f.overview:SetShown(page == 1)
-    f.list:SetShown(page ~= 1)
-    if page == 1 then overview(f.overview, rows, stats, key) else f.list:render(rows, stats, key) end
+    f.luck:SetShown(page == 3)
+    f.list:SetShown(page ~= 1 and page ~= 3)
+    if page == 1 then
+        overview(f.overview, rows, stats, key)
+    elseif page == 3 then
+        f.luck:render(stats, rows)
+    else
+        f.list:render(rows, key)
+    end
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end
     local status = #rows == 0 and (key == "solo" and "Personal rolls only" or "Waiting for guild reports") or ("%d reporting  •  %d guild loot rolls"):format(#rows, total)
@@ -181,6 +188,7 @@ local function build()
     f.heading = label(f, "GameFontNormalLarge", 46, 51, 435)
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
     f.overview = buildOverview(f)
+    f.luck = addon.buildLuck(f, panel, label, refresh)
     f.list = addon.buildList(f, panel, label, button, function() return page end, refresh)
     f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
     f.period:SetPoint("TOPRIGHT", -18, -45)
