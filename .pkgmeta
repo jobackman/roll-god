@@ -3,6 +3,7 @@ package-as: RollGod
 ignore:
   - .github
   - Demo.lua
+  - Trace.lua
   - README.md
   - DEVELOPMENT.md
   - DESIGN.md

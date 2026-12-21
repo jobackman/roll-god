@@ -3,7 +3,12 @@
 ## Notes: Loot roll statistics and friendly guild competition for WoW Forever.
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1890693
-## SavedVariablesPerCharacter: RollGodDB
+#@debug@
+## SavedVariablesPerCharacter: RollGodDB, RollGodTraceDB
+#@end-debug@
+#@non-debug@
+# ## SavedVariablesPerCharacter: RollGodDB
+#@end-non-debug@
 
 Capture.lua
 Storage.lua
@@ -21,4 +26,5 @@ Views.lua
 UI.lua
 #@debug@
 Demo.lua
+Trace.lua
 #@end-debug@

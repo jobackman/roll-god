@@ -21,6 +21,18 @@ Each character has separate records per realm/guild, plus a private unguilded bu
 
 `tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.
 
+### Live loot trace (development checkout only)
+
+1. `/reload` to load the checkout, then `/rollgod trace clear` and `/rollgod trace on` before the first drop. Use real group loot, not demo data. No other addon users are needed.
+2. Note the item and observed outcome for a contested win and loss, an uncontested roll, and Greed beaten by Need. Two copies of the same item, passes and ties are also useful. `/rollgod trace status` reports the number retained and discarded.
+3. `/rollgod trace off`, then `/reload` to flush `RollGodTraceDB` to the character's `SavedVariables/RollGod.lua`. Recording stops on reload. `on` appends to existing evidence; `clear` stops and deletes it on the next save. Keep a copy before clearing.
+
+The trace retains the latest 400 entries, including raw `CHAT_MSG_LOOT` text, names and item links. It never sends them. Keep it private or redact names consistently before sharing. Only the trace table is needed, not `RollGodDB`. Protected values are marked, never treated as readable results. The debug TOC and `.pkgmeta` exclude the recorder and its SavedVariables declaration from packages.
+
+Forever's `LootHistoryDocumentation.lua` and `Blizzard_FrameXML/Mainline/LootHistory.lua` use `LOOT_HISTORY_UPDATE_DROP` with `C_LootHistory.GetSortedInfoForDrop(encounterID, lootListKey)` and `LOOT_HISTORY_UPDATE_ENCOUNTER` with `GetSortedDropsForEncounter`. The former `LOOT_HISTORY_ROLL_COMPLETE` and `LOOT_HISTORY_ROLL_CHANGED` names are not in these docs. A drop can expose `winner`, `currentLeader`, `isTied`, `allPassed` and `rollInfos` (0 main-spec Need, 1 off-spec Need, 2 transmog, 3 Greed, 4 no roll, 5 pass). The trace samples up to 10 drops per encounter update and 40 participants per drop. `GroupLootFrame.lua` reads quality from the fourth result of `GetLootRollItemInfo`.
+
+Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` roll ID and loot handle, chat history links and `LOOT_ROLLS_COMPLETE` handle. Do not assume IDs are interchangeable or join by item alone. A leader, missing winner, cancellation, receipt or absent message does not establish a loss. The trace does not alter production capture, standings or sync.
+
 ## Window and simulator previews
 
 `/rollgod` or a left-click on the minimap die toggles the movable window.
