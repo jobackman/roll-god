@@ -19,14 +19,14 @@ local function matches(record, row, link, id, filters)
     return true
 end
 
-local function history(db, record, showIgnored, filters)
+local function history(db, record, showIgnored, filters, since)
     local rows = {}
     local all = record and record.history or {}
     for i = #all, 1, -1 do
         local row = all[i]
         local link = addon.rowItem(record, row)
         local id = addon.itemID(link)
-        if (showIgnored or not addon.ignored(db, id)) and (not filters or matches(record, row, link, id, filters)) then
+        if row[1] >= since and (showIgnored or not addon.ignored(db, id)) and matches(record, row, link, id, filters) then
             rows[#rows+1] = row
         end
     end
@@ -333,7 +333,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     button(controls, "Ignore ID", 210, 0, 100, add)
     button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
     button(controls, "Back", 510, 0, 110, function() list.manage, list.offset = false, 0; refresh() end)
-    function list:render(db, record, origin)
+    function list:render(db, record, origin, now)
         local journal = origin ~= nil or currentPage() == 5
         self.back:SetText(origin and "Back to " .. origin or "Back to history")
         if journal then self.manage = false end
@@ -343,9 +343,10 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         settings:SetShown(general)
         controls:SetShown(editing)
         heading:SetShown(not general)
-        heading:SetText(journal and "Personal rolls  •  Last 30 days" or "Ignored items  •  Personal only")
+        local period = self.scope == "today" and "Today" or self.scope == "week" and "This Week" or "Last 30 days"
+        heading:SetText(journal and "Personal rolls  •  " .. period or "Ignored items  •  Personal only")
         if general then settings:update() end
-        local rows = origin and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {}
+        local rows = origin and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters, addon.historySince(self.scope, now)) or editing and rules(db) or {}
         local perPage = editing and size-1 or historySize
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
@@ -384,7 +385,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
             b:SetAlpha(1)
             b.action:SetShown(editing and row ~= nil)
             local link
-            local filtered = journal and next(self.bar.filters)
+            local filtered = journal and (self.scope ~= "all" or next(self.bar.filters))
             local cells = {filtered and "No matching rolls." or "Nothing recorded yet."}
             if row and journal then
                 local roll = addon.readRoll(record, row)

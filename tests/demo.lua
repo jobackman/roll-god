@@ -104,6 +104,15 @@ test("demo scenarios change only the window and real rolls still reach the live 
         local list, bar = f.list, f.list.bar
         list:GetScript("OnMouseWheel")(list, -1)
         assertEquals(8, list.offset)
+        assert(f.historyPeriod:IsVisible() and f.historyPeriod:GetTabButton(3):IsSelected())
+        local allPages = list.last
+        f.historyPeriod:GetTabButton(1):Click()
+        assert(list.offset == 0 and list.last < allPages)
+        local todayPages = list.last
+        f.historyPeriod:GetTabButton(2):Click()
+        assert(list.last > todayPages and list.last < allPages)
+        f.historyPeriod:GetTabButton(3):Click()
+        assert(list.last == allPages and f.period:GetTabButton(2):IsSelected())
         local function search(text)
             bar.search:SetText(text)
             bar.search:GetScript("OnTextChanged")(bar.search, true)
@@ -118,7 +127,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         bar:set("result", "loss")
         assertEquals(13368, list.entries[1].id)
         list.entries[1]:Click()
-        assert(list.detail:IsShown() and not bar:IsShown())
+        assert(list.detail:IsShown() and not bar:IsShown() and not f.historyPeriod:IsShown())
         list.back:Click()
         assert(bar:IsShown() and list.entries[1].id == 13368)
         search("13373")

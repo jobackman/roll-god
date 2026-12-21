@@ -8,6 +8,10 @@ local function cutoff(scope, now)
     return today * day
 end
 
+function addon.historySince(scope, now)
+    return scope == "all" and now - 30*day or cutoff(scope, now)
+end
+
 local function streak(s, value)
     s.hot = value > 75 and s.hot + 1 or 0
     s.cold = value < 25 and s.cold + 1 or 0
@@ -118,7 +122,7 @@ function addon.lootStats(db, record, scope, now, guild)
     -- Stories need ordered evidence, not lifetime sums. Group variants by
     -- item ID but keep the exact row for the highlighted drop. Newest wins ties.
     if guild and scope == "all" then return s end
-    local since = scope == "all" and now - 30*day or cutoff(scope, now)
+    local since = addon.historySince(scope, now)
     local attempts = {}
     local function best(key, count, row)
         local old = s[key]
@@ -175,7 +179,7 @@ end
 function addon.contestStats(db, record, scope, now, highlightKind)
     local s = {win = 0, loss = 0, solo = 0, priority = 0, tiesWon = 0, tiesLost = 0,
         rivals = {}, most = 0}
-    local since = scope == "all" and now - 30*day or cutoff(scope, now)
+    local since = addon.historySince(scope, now)
     if scope == "all" then
         for id, item in pairs(record and record.byItem or {}) do
             if not addon.ignored(db, id) then

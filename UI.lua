@@ -295,13 +295,35 @@ local function refresh()
     elseif page == 4 then
         f.adventures:render(key, now, db.runs, db)
     else
-        f.list:render(db, db.records[key])
+        f.list:render(db, db.records[key], nil, now)
     end
+    f.historyPeriod:SetShown(page == 5 and not f.list.selected)
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end
     local status = #rows == 0 and (key == "solo" and "Personal rolls only" or "Waiting for guild reports") or ("%d reporting  •  %d guild loot rolls"):format(#rows, total)
     if db.sharing == false then status = status .. "  •  Sync off" end
     f.footer:SetText(page <= 2 and status or guild)
+end
+
+local function periodTabs(f, options, initial, selectPeriod)
+    local tabs = CreateFrame("Frame", nil, f, "TabSystemTemplate")
+    tabs:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 22, 2)
+    tabs.minTabWidth = 100
+    local selected
+    for _, period in ipairs(options) do
+        local id = tabs:AddTab(period[2])
+        local tab = tabs:GetTabButton(id)
+        tab:SetTooltipText(period[3])
+        -- Keep the native inactive baseline even when the gold highlight moves.
+        function tab:GetTextYOffset() return 2 end
+        if period[1] == initial then selected = id end
+    end
+    tabs:SetTabVisuallySelected(selected)
+    tabs:SetTabSelectedCallback(function(id)
+        selectPeriod(options[id][1])
+        refresh()
+    end)
+    return tabs
 end
 
 local function build()
@@ -335,22 +357,11 @@ local function build()
     f.luck = addon.buildLuck(f, panel, label, divider, refresh, openContest)
     f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh, openContest)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)
-    f.period = CreateFrame("Frame", nil, f, "TabSystemTemplate")
-    f.period:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 22, 2)
-    f.period.minTabWidth = 100
-    local selected
-    for _, period in ipairs(periods) do
-        local id = f.period:AddTab(period[2])
-        local tab = f.period:GetTabButton(id)
-        tab:SetTooltipText(period[3])
-        -- Keep the native inactive baseline even when the gold highlight moves.
-        function tab:GetTextYOffset() return 2 end
-        if period[1] == scope then selected = id end
-    end
-    f.period:SetTabVisuallySelected(selected)
-    f.period:SetTabSelectedCallback(function(id)
-        scope = periods[id][1]
-        refresh()
+    f.period = periodTabs(f, periods, scope, function(value) scope = value end)
+    local historyPeriods = {periods[1], periods[2], {"all", "Last 30 Days", "All retained roll details."}}
+    f.list.scope = "all"
+    f.historyPeriod = periodTabs(f, historyPeriods, f.list.scope, function(value)
+        f.list.scope, f.list.offset = value, 0
     end)
     f.tabs = {}
     for i, data in ipairs(pages) do

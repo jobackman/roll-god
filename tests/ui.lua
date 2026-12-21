@@ -14,6 +14,7 @@ test("all six tabs reuse the same window and show the appropriate period control
         assertEquals(i == 2, f.guild:IsShown())
         assertEquals(i >= 5, f.list:IsShown())
         assertEquals(i <= 3, f.period:IsShown())
+        assertEquals(i == 5, f.historyPeriod:IsShown())
     end
     SlashCmdList.ROLLGOD("")
     assert(not f:IsShown())
