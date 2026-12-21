@@ -24,7 +24,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("18.7 avg  •  11 rolls", earned(4).winners[1].detail)
         assert(earned("goblin") and earned("greedOnly") and awards.scrollBar:IsShown())
         local scroll = awards.scroll
-        assert(scroll:GetVerticalScrollRange() > 0)
+        assert(not scroll.ScrollBar and scroll:GetVerticalScrollRange() > 0)
         scroll:GetScript("OnMouseWheel")(scroll, -1)
         assert(scroll:GetVerticalScroll() > 0)
         f.period:GetTabButton(1):Click()

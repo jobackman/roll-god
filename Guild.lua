@@ -121,7 +121,8 @@ end
 local function buildAwards(parent, panel, label)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
-    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    -- ScrollFrameTemplate would create a second scrollbar on load.
+    local scroll = CreateFrame("ScrollFrame", nil, f)
     scroll:SetPoint("TOPLEFT", 13, -92)
     scroll:SetSize(648, 334)
     scroll:EnableMouseWheel(true)
