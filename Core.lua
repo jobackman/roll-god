@@ -134,10 +134,18 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         local recorded = addon.record(RollGodDB, key, roll)
         if recorded then addon.invalidateWindow() end
         if recorded == "new" then
-            if roll.kind == "Manual" then addon.associateManual(roll, RollGodDB.records[key]) end
+            if roll.kind == "Manual" then
+                addon.associateManual(roll, RollGodDB.records[key], function()
+                    addon.invalidateWindow()
+                    addon.changed(key)
+                end)
+            end
             addon.changed(key)
             count = count + 1
             last = roll
+        elseif recorded == "updated" and roll.kind == "Need"
+            and (roll.outcome == "win" or roll.outcome == "loss") then
+            addon.changed(key)
         end
         if recorded then addon.onCelebrationRoll(roll, recorded) end
     end

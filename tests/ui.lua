@@ -175,7 +175,7 @@ test("Adventures separates visits, preserves ties and pages through raid reports
     assert(ok, err)
 end)
 
-test("Guild sorting keeps crown ranks, progress, selection and cached reports", function()
+test("Guild sorting keeps crown ranks, records, selection and cached reports", function()
     local saved, count, info = RollGodDB, GetNumGuildMembers, GetGuildRosterInfo
     RollGodDB = {records = {}, peers = {}, sharing = false}
     local names = {GetUnitName("player", true), "Zara", "Ada", "Borin", "Cora"}
@@ -189,33 +189,36 @@ test("Guild sorting keeps crown ranks, progress, selection and cached reports", 
         local key = GetRealmName() .. ":" .. GetGuildInfo("player")
         local peers = {}
         RollGodDB.peers[key] = peers
-        local function seed(name, n, avg)
+        local function seed(name, n, avg, wins, losses)
             local now = math.floor(GetServerTime())
             local stats = {Need = {count = n, sum = n*avg}}
-            peers[name] = {day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats}
+            local record = {wins or 0, losses or 0}
+            peers[name] = {day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats,
+                crown = {week = record, today = record, all = record}}
         end
-        seed("Zara", 20, 80)
-        seed("Ada", 20, 80)
-        seed("Borin", 35, 40)
-        seed("Cora", 19, 99)
+        seed("Zara", 20, 80, 2, 0)
+        seed("Ada", 20, 80, 2, 0)
+        seed("Borin", 35, 40, 1, 0)
+        seed("Cora", 19, 99, 3, 1)
         roster()
         f.tabs[2]:OnMouseUp("LeftButton", true)
         assertEquals("Ada", v.entries[1].player)
         v.entries[1]:Click()
-        assertEquals("Shared rank #1", v.status:GetText())
+        assertEquals("Shared crown rank #1", v.status:GetText())
         assert(v.entries[1].tip:find("Received"))
         v.entries[3]:Click()
-        assertEquals("Guild rank #3", v.status:GetText())
+        assertEquals("Crown rank #3", v.status:GetText())
         v.headers.count:Click()
         assertEquals("Borin", v.entries[1].player)
         assert(v.entries[1].glow:IsShown())
-        assertEquals("Guild rank #3", v.status:GetText())
+        assertEquals("Crown rank #3", v.status:GetText())
         v.headers.count:Click()
         assertEquals("Borin", v.entries[3].player)
         v.headers.average:Click()
         assertEquals("Cora", v.entries[4].player)
         v.entries[4]:Click()
-        assertEquals("1 more loot roll", v.note:GetText())
+        assertEquals("Not undefeated", v.status:GetText())
+        assertEquals("3 wins  •  1 loss", v.note:GetText())
         for i = 1, 8 do
             names[#names+1] = "Guildmate " .. i
             seed(names[#names], 4, 25)
@@ -233,13 +236,13 @@ test("Guild sorting keeps crown ranks, progress, selection and cached reports", 
     end)
     GetNumGuildMembers, GetGuildRosterInfo = count, info
     RollGodDB = saved
-    v.field, v.ascending, v.key = "score", false, nil
+    v.field, v.ascending, v.key = "wins", false, nil
     f:Hide()
     roster()
     assert(ok, err)
 end)
 
-test("overview distinguishes empty, provisional and shared crowns", function()
+test("overview distinguishes vacant, earned and shared crowns", function()
     local saved = RollGodDB
     RollGodDB = {records = {}, peers = {}}
     local ok, err = pcall(function()
@@ -255,12 +258,17 @@ test("overview distinguishes empty, provisional and shared crowns", function()
         openOverview()
         assertEquals("50.0", f.overview.featured[1].name:GetText())
         assertEquals("75", f.overview.featured[2].name:GetText())
-        local function report(index, count)
+        local function report(index, count, wins, losses)
             local day = math.floor(GetServerTime()/86400)
             local group = (":%d:%d:0:0:0:0"):format(count, count*70)
             local packet = ("S:%d:%d"):format(day, count) .. group:rep(3)
             local frame = RollGodEventFrame
-            frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", packet, "GUILD", GetGuildRosterInfo(index))
+            local sender = GetGuildRosterInfo(index)
+            frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", packet, "GUILD", sender)
+            if wins then
+                local outcome = ("C:%d:%d"):format(day, count) .. ((":%d:%d"):format(wins, losses)):rep(3)
+                frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", outcome, "GUILD", sender)
+            end
             openOverview()
         end
         report(2, 2)
@@ -269,11 +277,13 @@ test("overview distinguishes empty, provisional and shared crowns", function()
         assert(not f.overview.featured[2].link:IsShown())
         report(2, 19)
         assertEquals("The crown awaits", crown.name:GetText())
-        report(2, 20)
+        report(2, 19, 1, 0)
         assertEquals(GetGuildRosterInfo(2), crown.name:GetText())
-        report(4, 20)
+        report(4, 2, 1, 0)
         assert(crown.detail:GetText():find("Shared by 2", 1, true))
         assert(crown.tip:find(GetGuildRosterInfo(4), 1, true))
+        report(2, 19, 1, 1)
+        assertEquals(GetGuildRosterInfo(4), crown.name:GetText())
         f:Hide()
     end)
     RollGodDB = saved

@@ -54,7 +54,7 @@ slots with personal loot stats; do not show unearned guild awards.
  ┌──────────────────────────────────────────────────────────┐
  │ THE ROLL GOD                                             │  [Crown]
  │ [portrait]  Player name                    faded crown   │  [Banner]
- │             Crown score · Loot average · Roll count      │  [Dice]
+ │             Confirmed wins · No losses                  │  [Dice]
  └──────────────────────────────────────────────────────────┘  [Dungeon]
  ┌────────────────────────────┬─────────────────────────────┐  [Scroll]
  │ Guild or personal spotlight                             │
@@ -76,14 +76,14 @@ as a player. Try a skull, coins or a crown as subdued background art.
 ### 2. Guild · banner
 
 Borrow the guild roster's selectable rows and the PvP scoreboard's aligned
-columns. On the left: rank, player, loot rolls and score, with sortable headers,
-subtle medal accents and a distinct mark for your own character. On the right:
-the selected player's Need/Greed split, raw average, score and rank or
-qualification progress. Keep the selected row distinct from your own row.
+columns. On the left: rank, player, loot roll count, raw average and crown
+record, with sortable headers, subtle medal accents and a mark for your own
+character. On the right: the selected player's Need/Greed split, raw average
+and crown status. Keep the selected row distinct from your own row.
 
-Separate qualifying players from those still rolling. Show the latest known
-standings, including cached contributors, with freshness available per player.
-A high raw average is not necessarily the winning score.
+Separate undefeated players who have a win from those who don't qualify.
+Show the latest known standings, including cached contributors, with
+freshness available per player. Raw averages don't determine the crown.
 
 ### 3. My Luck · dice
 
@@ -136,17 +136,14 @@ doesn't remove summaries already cached by other players.
 
 ## Design for the data we actually have
 
-- **Crown:** Need and Greed only, at least 20 loot results in the selected
-  period. Show score, average and count separately. Explain the weighting in
-  a tooltip. Use the standings logic for ties, not rounded display values.
-  Share exact ties and leave the crown vacant when nobody qualifies.
-- **Small or empty guild:** show personal highlights and a useful next step
-  such as “7 more loot rolls to qualify.” Distinguish no guild, sync off,
-  waiting for reports and no rolls this period. Use “—” for unknown values.
-- **Evidence:** guild standings currently share counts and sums. Those cannot
-  establish natural 100s, streaks or individual items. Run summaries have
-  additional fields but are not guild-wide history. Gate awards on actual
-  data; never infer a win from a high roll or a loss from a low one.
+- **Crown:** Most wins without a loss, from confirmed contested Need and loot
+  roll-offs in the selected period. One win qualifies. Share exact ties and
+  leave the crown vacant when nobody qualifies.
+- **Small or empty guild:** show personal highlights and distinguish no guild,
+  sync off, no crown report, and no confirmed contests. Use “—” for unknown values.
+- **Evidence:** guild standings share numeric summaries and confirmed outcome
+  counts, not history. Gate awards on actual data; never infer a win from a
+  high roll or a loss from a low one.
 - **Ties and long names:** allow full Forever names including surnames. Show
   all tied winners or provide an obvious way to inspect the full list. Reflow
   panels rather than shrinking text. Keep essential context visible on hover.

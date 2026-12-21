@@ -12,7 +12,7 @@ test("Gargul roll-off and award reach the SR trace", function()
     -- start message from another player. Disable the interactive roll popup.
     gl.hydrateItemLink = function(_, _, callback) callback(link) end
     gl.onItemLoadDo = function(_, _, callback)
-        callback({id = 28830, link = link, name = "Dragonspine Trophy", icon = 134400})
+        callback({id = tonumber(link:match("|Hitem:(%d+)")), link = link, name = "Test item", icon = 134400})
     end
     gl.User.groupMembers = function()
         return {{name = "Bob", fqn = "Bob", class = "warrior"},
@@ -64,9 +64,12 @@ test("Gargul roll-off and award reach the SR trace", function()
     assertEquals(link, rows[9].item)
     assert(gl:playerNamesMatch(rows[9].winner, "Bob"))
     assertEquals("Bob", association.winner)
+    assertEquals(2, association.crown) -- confirmed loss
     cmd("trace off")
 
+    -- Use a different drop: Gargul keeps the earlier dice on same-item rerolls.
     -- The production listener must work without the checkout tracer.
+    link = "|cffa335ee|Hitem:28789::::::::60:::::::::|h[Eye of Magtheridon]|h|r"
     gl.RollOff:start({
         Sender = {id = "master", fqn = "Master", isSelf = false},
         content = {item = link, time = 20, SupportedRolls = {{"SR", 1, 100}}},
@@ -76,6 +79,12 @@ test("Gargul roll-off and award reach the SR trace", function()
     assertEquals(9, #rows)
     assertEquals(2, #record.history)
     assertEquals(link, record.history[2].rollOff.item)
-    assert(not record.history[2].rollOff.winner)
+    local later = record.history[2].rollOff
+    assert(not later.winner and not later.crown)
+    gl.AwardedLoot:addWinner({winner = me, itemLink = link, announce = false,
+        Rolls = gl.RollOff.CurrentRollOff.Rolls,
+        broadcast = false, automaticallyAwarded = true})
+    assertEquals(me, later.winner)
+    assertEquals(1, later.crown) -- confirmed win
     assertEquals(2, record.totals.Manual.count)
 end)

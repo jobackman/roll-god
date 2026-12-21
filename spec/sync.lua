@@ -40,7 +40,9 @@ local function client(index)
         local timer = table.remove(self.queue, 1)
         now = now + math.ceil(timer[1])
         timer[2]()
-        return self.sent[#self.sent]
+        local last = #self.sent
+        if self.sent[last] and self.sent[last]:sub(1, 2) == "C:" then last = last - 1 end
+        return self.sent[last]
     end
     function c:roll(kind, value)
         addon.record(self.db, self.guild, { kind = kind, value = value, at = now })
@@ -87,8 +89,8 @@ deliver(a, b:flush(), b.name)
 assert(#a.queue == 0 and #b.queue == 0)
 for _, c in ipairs({ a, b }) do
     local rows = c:rows("today")
-    assert(#rows == 2 and rows[1].name == b.name and rows[2].qualified)
-    assert(rows[2].count == 20 and rows[2].score == 57.75)
+    assert(#rows == 2 and rows[1].name == b.name and not rows[2].qualified)
+    assert(rows[2].count == 20 and rows[2].average == 65)
 end
 now = now + 86400
 assert(#b:rows("today") == 1 and #b:rows("week") == 2)
@@ -100,15 +102,15 @@ assert(#b:rows("all") == 1)
 for i = 1, 20 do b:roll("Greed", 65); a:roll("Need", 65) end
 local packet = a:flush()
 deliver(b, packet, a.name)
-local tied = b:rows("week")
-assert(#tied == 2 and tied[1].score == tied[2].score)
+local ranked = b:rows("week")
+assert(#ranked == 2 and not ranked[1].rank and not ranked[2].rank)
 b.addon.syncCommand("off")
 b:flush()
-assert(#b.sent == 2)
+assert(#b.sent == 4)
 b.addon.syncCommand("on")
 b.guild = "Realm:NewGuild"
 b:flush()
-assert(#b.sent == 2)
+assert(#b.sent == 4)
 b.addon.refreshGuild()
 local fresh = b:flush()
 assert(b.addon.decode(fresh, now).revision == 0)
@@ -141,7 +143,7 @@ local peer = receiver.db.peers[receiver.guild][sender.name]
 assert(peer.quality.week[2] == 80 and peer.quality.all[6] == 20)
 loot(42, 2, 30)
 local updatedQuality = sender:flush()
-assert(deliver(receiver, sender.sent[#sender.sent-1], sender.name))
+assert(deliver(receiver, sender.sent[#sender.sent-2], sender.name))
 assert(not receiver.db.peers[receiver.guild][sender.name].quality)
 assert(not deliver(receiver, quality, sender.name))
 assert(deliver(receiver, updatedQuality, sender.name))
@@ -188,7 +190,38 @@ assert(awardByID(rare, "ones").winners[1].name == "Two 1s")
 assert(awardByID(rare, "balance").winners[1].name == "Balanced")
 local featured = receiver.addon.featuredAwards(rare)
 assert(featured[1].id == "perfect" and featured[2].id == "ones")
-print("Two-client guild sync, standings and guild awards checks passed")
+local alpha, beta = client(1), client(2)
+local function need(client, handle, outcome)
+    client.addon.record(client.db, client.guild, {kind = "Need", value = 80, at = now,
+        handle = handle, outcome = outcome, winning = outcome and 90 or nil})
+    client.addon.changed(client.guild)
+end
+need(alpha, 1)
+need(alpha, 2)
+local base = alpha:flush()
+local unresolved = alpha.sent[#alpha.sent]
+assert(not deliver(beta, unresolved, alpha.name)) -- companion cannot stand alone
+assert(deliver(beta, base, alpha.name))
+assert(not beta:rows("today")[1].rank)
+assert(deliver(beta, unresolved, alpha.name))
+need(alpha, 1, "win")
+assert(alpha:flush():match("^S:"))
+local won = alpha.sent[#alpha.sent]
+assert(not deliver(beta, won .. ":0", alpha.name))
+assert(not deliver(beta, won:gsub(":1:0$", ":2:0"), alpha.name))
+assert(deliver(beta, won, alpha.name))
+assert(not deliver(beta, unresolved, alpha.name))
+local winner = beta:rows("today")[1]
+assert(winner.name == alpha.name and winner.rank == 1 and winner.wins == 1)
+need(beta, 1, "win")
+local ties = beta:rows("today")
+assert(ties[1].rank == 1 and ties[2].rank == 1 and ties[1].tied and ties[2].tied)
+need(alpha, 2, "loss")
+alpha:flush()
+assert(deliver(beta, alpha.sent[#alpha.sent], alpha.name))
+local afterLoss = beta:rows("week")
+assert(afterLoss[1].name == beta.name and afterLoss[2].losses == 1 and not afterLoss[2].rank)
+print("Two-client guild sync, crown outcomes, standings and guild awards checks passed")
 
 local left, right = client(1), client(2)
 local zone = { name = "Stratholme", kind = "party", signature = "D329.1" }

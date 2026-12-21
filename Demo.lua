@@ -3,7 +3,7 @@
 local _, addon = ...
 local liveData, command = addon.windowData, addon.command
 local scenarios = {"full", "tie", "close", "empty", "off"}
-local labels = {full = "Full guild", tie = "Tied crown", close = "One roll away", empty = "Empty", off = "Return to live data"}
+local labels = {full = "Full guild", tie = "Tied crown", close = "Crown vacant", empty = "Empty", off = "Return to live data"}
 local names = {"Aldric Ashford", "Mira Goldleaf", "Thorin", "Sable", "Fenn", "Bramble", "Elara Wren",
     "Gromm", "Rowan", "Evangeline Silverbrook", "Pippin", "Iona", "Silas", "Vera", "Old Tom"}
 local instances = {"Molten Core", "Stratholme", "Stratholme", "Blackrock Depths", "Zul'Farrak",
@@ -29,7 +29,7 @@ local function build(mode)
     for i, name in ipairs(names) do
         if name ~= player and (not small or i <= 3) then
             roster[name] = true
-            local peer = {day = day, received = now - i*120, quality = {}}
+            local peer = {day = day, received = now - i*120, quality = {}, crown = {}}
             db.peers[key][name] = peer
             for j, period in ipairs({"today", "week", "all"}) do
                 local count = small and i*4 or (i == 15 and 19 or (17-i)*j+7)
@@ -43,6 +43,10 @@ local function build(mode)
                 local epics = count - greens - blues
                 peer.quality[period] = {greens, greens*avg, blues, blues*greed,
                     epics, (needs-greens)*avg + (count-needs-blues)*greed}
+                local undefeated = not small and (i == 1 or (mode == "tie" and i == 2))
+                local losses = not undefeated and needs > 0 and 1 or 0
+                local wins = math.min(needs-losses, undefeated and j+2 or i % 4)
+                peer.crown[period] = {wins, losses}
                 peer[period] = {Need = {count = needs, sum = needs*avg},
                     Greed = {count = count-needs, sum = (count-needs)*greed}}
             end

@@ -12,6 +12,38 @@ function addon.historySince(scope, now)
     return scope == "all" and now - 30*day or cutoff(scope, now)
 end
 
+-- Need outcomes distinguish contested wins from solo loot. A manual roll-off
+-- contributes once, on its first accepted local die, only after a matched award.
+function addon.crownResult(record, row)
+    local _, kind, _, outcome = addon.rollFields(row)
+    if row.at then kind, outcome = row.kind, row.outcome end
+    if kind == "Need" and (outcome == "win" or outcome == "loss")
+        and not addon.ignored(nil, addon.itemID(row.item or addon.rowItem(record, row)), true) then
+        return outcome == "win" and 1 or 2
+    end
+    local link = kind == "Manual" and row.rollOff
+    if link and link.crown and not addon.ignored(nil, addon.itemID(link.item), true) then return link.crown end
+end
+
+function addon.crownStats(record, now, scope)
+    local all = record and record.crownArchive or {}
+    local results = {all = {all[1] or 0, all[2] or 0}, week = {0, 0}, today = {0, 0}}
+    local today, week = cutoff("today", now), cutoff("week", now)
+    local rows = record and record.history or {}
+    local since = scope == "today" and today or scope == "week" and week or 0
+    for i = #rows, 1, -1 do
+        local row = rows[i]
+        if row[1] < since then break end
+        local result = addon.crownResult(record, row)
+        if result then
+            results.all[result] = results.all[result] + 1
+            if row[1] >= week then results.week[result] = results.week[result] + 1 end
+            if row[1] >= today then results.today[result] = results.today[result] + 1 end
+        end
+    end
+    return scope and results[scope] or results
+end
+
 local function streak(s, value)
     s.hot = value > 75 and s.hot + 1 or 0
     s.cold = value < 25 and s.cold + 1 or 0

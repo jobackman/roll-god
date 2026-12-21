@@ -164,23 +164,27 @@ count, or `/rollgod sync off` to stop sending and receiving. This does not erase
 data already shared. `/rollgod sync on` requests fresh snapshots.
 
 `/rollgod top` shows all-time standings; append `today` or `week` for the
-same UTC windows as personal stats. Need and Greed count together. At 20
-loot rolls the score is (sum + 1010) / (count + 20); manual rolls never
-affect it. Tied leaders share the crown. Offline members can appear from
-cache; players who never overlap online do not exchange data.
+same UTC windows as personal stats. The most confirmed wins without a loss
+earns the crown; at least one win qualifies and ties share it. The eligible
+results are contested Need and matched loot roll-offs, dated by the roll
+rather than the award. Offline members can appear from cache; players who
+never overlap online do not exchange data.
 
 For a live check, have two guildmates enable sync and wait 15 seconds.
-Each should see the other in `/rollgod top`. Try a manual roll and check
-the other player's sync status for a fresh snapshot without a score change.
-Check a numeric loot roll separately for a change in qualification progress.
+Each should see the other in `/rollgod top`. Try an ordinary `/roll` and check
+that it doesn't affect the crown. Confirm a contested Need or Gargul roll-off
+changes standings only when its result is known.
 
 The RollGod2 standings packet sends only the local character's counts and sums
 for Need, Greed and manual rolls across all three scopes. An optional `A`
 packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
 scope order. Accept it only against a matching sender, UTC day and revision,
-with consistent counts and sums. A newer snapshot replaces it. Older clients
-can still compete for the crown. No items, individual
-rolls or third-party records are sent. A login hello includes a snapshot and
+with consistent counts and sums. A `C` companion contains only wins/losses
+by scope, bound to the same day and revision. It can update at the same
+revision when a delayed outcome arrives. A newer numeric snapshot replaces
+the companions. Older clients still exchange numeric reports, but don't
+report crown outcomes. No items, individual rolls or third-party records
+are sent. A login hello includes a snapshot and
 requests one reply. Updates coalesce with a 10-second minimum send interval.
 Snapshots replace older revisions, never add to them. If a member loses their
 save, use `/rollgod sync forget Full Name` on each receiving client to clear
@@ -219,7 +223,7 @@ dropdown works on every tab. Direct commands are also available:
 
 - `/rollgod demo full`: populated guild, raid, repeat visits, all roll types and paged history.
 - `/rollgod demo tie`: two players share first place.
-- `/rollgod demo close`: 19 personal loot rolls and no qualified players.
+- `/rollgod demo close`: everyone has a loss; the crown is vacant.
 - `/rollgod demo empty`: no rolls or visits.
 - `/rollgod demo off`: restore the live window. Reloading also clears demo mode.
 

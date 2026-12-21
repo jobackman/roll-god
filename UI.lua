@@ -268,7 +268,7 @@ local function buildOverview(f, openAwards)
     o:SetPoint("TOPLEFT", 0, -12)
     o:SetPoint("BOTTOMRIGHT")
     o.crown = addon.awardCard(o, "The Roll God", 132768, 14, 81, 664, 142, true)
-    o.crown.description:SetText("Highest weighted Need and Greed score")
+    o.crown.description:SetText("Most wins without a loss")
     o.spotlight = label(o, "GameFontNormalLarge", 19, 236, 410)
     o.featured = {}
     for i, x in ipairs({14, 348}) do
@@ -301,29 +301,22 @@ end
 local function overview(o, rows, stats, db, key, now)
     local loot = stats.Loot
     local count = loot and loot.count or 0
-    local leaders, entries, score, detail = {}, {}, nil, nil
+    local leaders, entries, leader, player = {}, {}, nil, nil
     for _, row in ipairs(rows) do
-        if row.qualified and (not score or row.score > score) then
-            score, leaders, entries = row.score, {}, {}
-        end
-        if row.qualified and row.score == score then
+        if row.isPlayer then player = row end
+        if row.rank == 1 then
+            leader = leader or row
             leaders[#leaders+1] = row.name
-            detail = ("%.2f score  •  %.1f average  •  %d loot rolls"):format(score, row.average, row.count)
-            entries[#entries+1] = row.name .. ": " .. detail
+            entries[#entries+1] = row.name .. ": " .. addon.crownStatus(row)
         end
     end
     local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
     o.crown.name:SetText(#leaders > 1 and (leaders[1] .. " + " .. (#leaders-1) .. " tied") or leaders[1] or fallback)
-    if #leaders > 1 then detail = ("%.2f score  •  Shared by %d"):format(score, #leaders) end
-    if not score then
-        detail = "20 loot rolls to qualify"
-        for _, row in ipairs(rows) do
-            if row.isPlayer then detail = ("Your progress: %d / 20 loot rolls"):format(row.count); break end
-        end
-    end
+    local detail = leader and addon.crownStatus(leader) or "One confirmed win to qualify"
+    if #leaders > 1 then detail = detail .. ("  •  Shared by %d"):format(#leaders) end
+    if not leader and player then detail = "You: " .. addon.crownStatus(player) end
     o.crown.detail:SetText(detail)
-    o.crown.tip = "At least 20 Need and Greed rolls combined. The score includes 20 extra rolls at 50.5 to balance sample sizes."
-        .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
+    o.crown.tip = addon.crownRule .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
 
     local awards = addon.featuredAwards(addon.periodAwards(rows, db, key, scope, now))
     o.spotlight:SetText(awards[1] and "Guild Spotlight" or "Personal Spotlight")

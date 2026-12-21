@@ -20,13 +20,13 @@ addon.registerRollOffSource("Alpha", function(api) a = api; return true end)
 addon.registerRollOffSource("Beta", function(api) b = api; return true end)
 addon.registerRollOffSource("Unavailable", function() error("optional addon missing") end)
 addon.initRollOffs()
-local db, count = {records = {}}, 0
+local db, count, resolved = {records = {}}, 0, 0
 local item = "|Hitem:123|h[Ring]|h"
 local function manual()
     count = count + 1
     local roll = {at = 2000000000 + now, kind = "Manual", value = 42}
     assert(addon.record(db, "solo", roll) == "new")
-    addon.associateManual(roll, db.records.solo)
+    addon.associateManual(roll, db.records.solo, function() resolved = resolved + 1 end)
     return roll
 end
 local function die(id, mine, high)
@@ -66,7 +66,9 @@ assert(first.rollOff.winner == "Bob" and second.rollOff.winner == "Bob")
 b:award({item = item, id = 8, winner = "Bob"})
 assert(not third.rollOff.winner)
 b:award({item = item, id = 7, winner = "Me"})
-assert(third.rollOff.winner == "Me")
+assert(third.rollOff.winner == "Me" and resolved == 2)
+local totals = addon.crownStats(db.records.solo, third.at)
+assert(totals.all[1] == 1 and totals.all[2] == 1) -- two dice, one loss
 
 -- Unmatched observations expire on the next frame, not at handout.
 a:start({item = item, duration = 2})
@@ -108,4 +110,8 @@ assert(recovered.rollOff.winner == "Bob" and not recovered.outcome and not recov
 local rebuilt = {history = {}}
 addon.appendRoll(rebuilt, recovered)
 assert(rebuilt.history[1].rollOff.source == "Alpha")
+addon.pruneHistory(record, third.at + 31*86400)
+local archived = addon.crownStats(record, third.at + 31*86400)
+assert(#record.history == 0 and archived.all[1] == 1 and archived.all[2] == 1)
+assert(archived.week[1] == 0 and archived.today[2] == 0)
 print("Roll-off source isolation, association, expiry and delayed awards passed")

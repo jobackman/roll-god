@@ -42,6 +42,9 @@ local function schedule(state, delay)
             if quality then result = C_ChatInfo.SendAddonMessage(prefix, quality, "GUILD") end
         end
         if result == Enum.SendAddonMessageResult.Success then
+            result = C_ChatInfo.SendAddonMessage(prefix, addon.encodeCrown(RollGodDB, state.key, now, revision), "GUILD")
+        end
+        if result == Enum.SendAddonMessageResult.Success then
             state.failed = false
         elseif not state.failed then
             state.failed = true
@@ -95,9 +98,11 @@ function addon.receive(channelPrefix, text, channel, sender)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
     end
-    if type(text) == "string" and text:match("^A:") then
+    if type(text) == "string" and text:match("^[AC]:") then
         local peers = RollGodDB.peers[active.key]
-        return addon.acceptQuality(peers and peers[name], text, now)
+        local peer = peers and peers[name]
+        if text:sub(1, 1) == "C" then return addon.acceptCrown(peer, text, now) end
+        return addon.acceptQuality(peer, text, now)
     end
     local snapshot, hello = addon.decode(text, now)
     if not snapshot then return end
@@ -161,13 +166,9 @@ function addon.top(scope, title)
     if not active or active.key ~= guildKey() then print("Roll God: waiting for a guild roster."); return end
     local rows = addon.standings(RollGodDB, active.key, active.player, active.roster, scope, math.floor(GetServerTime()))
     print("|cffffd100Roll God|r — " .. title .. " (last known standings)")
-    if not rows[1].qualified then print("Crown vacant — 20 loot rolls required.") end
+    if not rows[1].qualified then print("Crown vacant — no undefeated player with a confirmed win.") end
     for _, row in ipairs(rows) do
-        if row.qualified then
-            local crown = row.score == rows[1].score and "|cffffd100Roll God|r " or ""
-            print(("%s%s: %.2f score, %.1f average (%d rolls)"):format(crown, row.name, row.score, row.average, row.count))
-        else
-            print(("%s: %d/20 loot rolls"):format(row.name, row.count))
-        end
+        local crown = row.rank == 1 and "|cffffd100Roll God|r " or ""
+        print(crown .. row.name .. ": " .. addon.crownStatus(row))
     end
 end

@@ -23,7 +23,7 @@ assert(addon.stats(db, "guild", "today", now).Need.sum == 132)
 assert(not next(db.peers)) -- incompatible pre-filter snapshots require a fresh report
 db.peers = {guild = {Ada = addon.packSnapshot(peer)}, old = {B = {}}}
 local rows = addon.standings(db, "guild", "Me", {Ada = true}, "all", now)
-assert(rows[1].name == "Ada" and rows[1].average == 90 and rows[1].received == now)
+assert(rows[2].name == "Ada" and rows[2].average == 90 and rows[2].received == now and not rows[2].crown)
 local s = addon.participant(run.peers.Ada)
 assert(s.id == 4 and s.started == 80 and s.high == 100 and s.count == 3 and s.sum == 130)
 addon.open(db, now+1)

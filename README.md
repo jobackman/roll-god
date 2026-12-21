@@ -1,6 +1,6 @@
 # Roll God
 
-A **WoW Forever** addon that tracks your Need, Greed and standard 1–100 `/roll` results. See who won a loot roll, revisit a dungeon or raid, and find out who’s having the luckiest week in your guild.
+A **WoW Forever** addon that tracks your Need, Greed and standard 1–100 `/roll` results. See who won a loot roll, revisit a dungeon or raid, and find out who’s winning the loot they want in your guild.
 
 [Download the latest release](https://github.com/jobackman/roll-god/releases/latest) · [Report a bug](https://github.com/jobackman/roll-god/issues)
 
@@ -12,17 +12,21 @@ A **WoW Forever** addon that tracks your Need, Greed and standard 1–100 `/roll
 
 Extract the `RollGod` folder from the release ZIP into `_forever_/Interface/AddOns/`. Tracking starts automatically. Click the **minimap die** or type `/rollgod` to open the window. Roll God works solo; guildmates need their own copy to appear in shared standings.
 
-**Experimental Gargul support:** If you have Gargul loaded, `/rollgod session` can show the item for your latest accepted 1–100 roll and the recipient when an award matches. These details stay local. The roll still counts once as Manual, not as Need or Greed.
+**Experimental Gargul support:** If you have Gargul loaded, `/rollgod session` can show the item for your latest accepted 1–100 roll and the recipient when an award matches. Item and recipient details stay local. The die still counts as Manual, not as Need or Greed.
 
 ## Who gets the crown?
 
 Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**. Today starts at midnight UTC; This Week starts on Monday UTC. The **Overview** opens on This Week, with the crown and up to two clickable guild awards. If no guild awards have been earned, the **Personal Spotlight** shows your loot average and best roll.
 
-The crown requires at least **20 numeric Need and Greed rolls combined** in the selected period. The score is your average after adding 20 hypothetical rolls of 50.5, so a short lucky streak has less influence. The highest score wins; exact ties share the crown. Manual `/roll` results never count toward it.
+The **Roll God** is the player with the most confirmed wins and **no confirmed losses** in the selected period. One win is enough to qualify, ties share the crown, and it stays vacant if nobody qualifies.
+
+Only contested **Need** rolls and **verified loot roll-offs** count. The experimental Gargul integration can verify a matched award for an accepted 1–100 `/roll`, including in Soft Reserve runs, but it can’t reliably tell SR from other roll-offs. Each matched roll-off counts once. Greed, solo Need, casual `/roll`s, and unresolved results don’t count.
+
+**All Time** preserves confirmed results as history expires. Previously saved Need results count if they’re still in your history. Roll-offs start counting with this update. Guildmates on older versions can still share luck stats, but need to update to report crown results.
 
 ## Your rolls and your guild
 
-- **Guild:** Scroll and sort the [standings](screenshots/guild.png), then select a player to see their Need and Greed averages, crown qualification, and report status. [Awards](screenshots/guild-awards.png) shows only earned titles, such as **Epic Curse** for a low Epic average and **Loot Goblin** for the most Need rolls. Some awards have lower roll minimums for Today.
+- **Guild:** Scroll and sort the [standings](screenshots/guild.png), then select a player to see their Need and Greed averages, crown record, and report status. [Awards](screenshots/guild-awards.png) shows only earned titles, such as **Epic Curse** for a low Epic average and **Loot Goblin** for the most Need rolls. Some awards have lower roll minimums for Today.
 - **My Luck:** See your [distribution and streaks](screenshots/my-luck.png) for loot, Need, Greed, or manual rolls. [Competition](screenshots/competition.png) tracks confirmed outcomes, close calls, ties, and rivals. [Loot](screenshots/loot.png) breaks down averages and contested win rates by item quality and shows what you’re still chasing or finally won. Click a highlight with contest details to see the exact roll. **All Time** shows lifetime totals, but individual highlights and loot stories use the last 30 days.
 - **Adventures:** Browse the last 30 dungeon and raid visits. **Summary** and **Awards** show stats and awards for reporting players, not the full group roster. [My Loot](screenshots/adventures.png) shows your Need and Greed outcomes, closest Need win and loss, and a scrollable list of loot won. Item-level details expire after 30 days.
 - **Roll History:** Use its independent **Today**, **This Week**, and **Last 30 Days** tabs. [Search by item name or ID](screenshots/roll-history.png), or filter by choice, quality, and result. Click a gold result to see who rolled, who passed, and who won. Greed blocked by Need is recorded without a numeric roll, so it doesn’t lower your average.

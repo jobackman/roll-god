@@ -7,7 +7,7 @@ local descriptions = {
 
 local function standing(rows)
     for _, row in ipairs(rows) do
-        if row.isPlayer and row.rank then return "Guild rank #" .. row.rank end
+        if row.isPlayer and row.rank then return "Crown rank #" .. row.rank end
     end
 end
 

@@ -1,17 +1,15 @@
 local _, addon = ...
 local columns = {
     {"rank", "Rank", 0, 52}, {"name", "Player", 54, 142},
-    {"count", "Rolls", 198, 60}, {"average", "Avg", 260, 56}, {"score", "Score", 318, 76},
+    {"count", "Rolls", 198, 60}, {"average", "Avg", 260, 56}, {"wins", "Won", 318, 76},
 }
 local medals = {"ffffd159", "ffd2dfed", "ffdf9d67"}
-local rule = "The crown requires 20 Need and Greed rolls combined. The score weights your average with 20 extra rolls at 50.5. Manual rolls never count."
+local rule = addon.crownRule
 
 local function sortRows(rows, field, ascending)
     table.sort(rows, function(a, b)
         if a.qualified ~= b.qualified then return a.qualified end
-        -- Unranked players have progress, not a public score or rank.
-        local key = field
-        if not a.qualified and (key == "score" or key == "rank") then key = "count" end
+        local key = field == "rank" and not a.qualified and "wins" or field
         if a[key] == b[key] then
             if a.count ~= b.count then return a.count > b.count end
             return a.name < b.name
@@ -68,7 +66,6 @@ local function details(view, panel, label, divider)
     local status = label(summary, "GameFontNormal", 10, 79, 220, "CENTER")
     local value = label(summary, "GameFontHighlightHuge", 10, 101, 220, "CENTER")
     local note = label(summary, "GameFontHighlightSmall", 10, 135, 220, "CENTER")
-    local progress = meter(summary, 155)
     view.status, view.note = status, note
     local split = panel(view, 438, 273, 240, 226)
     split.tip = "Bars show the raw average for each roll type on a scale of 0 to 100."
@@ -100,17 +97,14 @@ local function details(view, panel, label, divider)
         name:SetText(row.name)
         source:SetText(report(row))
         if row.qualified then
-            status:SetText((row.tied and "Shared rank #" or "Guild rank #") .. row.rank)
-            value:SetText(("%.2f"):format(row.score))
-            note:SetText("Score  •  " .. row.count .. " loot rolls")
-            progress(nil)
+            status:SetText((row.tied and "Shared crown rank #" or "Crown rank #") .. row.rank)
+        elseif row.losses > 0 then
+            status:SetText("Not undefeated")
         else
-            status:SetText("Crown qualification")
-            value:SetText(row.count .. " / 20")
-            local left = 20 - row.count
-            note:SetText(left .. (left == 1 and " more loot roll" or " more loot rolls"))
-            progress(row.count/20)
+            status:SetText("Unranked for the crown")
         end
+        value:SetText(row.crown and (row.wins .. " / " .. (row.wins + row.losses)) or "—")
+        note:SetText(addon.crownStatus(row))
         average:SetText(row.count > 0 and ("Loot average: %.1f"):format(row.average) or "No loot rolls yet")
         need(row.Need)
         greed(row.Greed)
@@ -165,7 +159,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     local qualified = label(list, "GameFontHighlightSmall", 275, 19, 127, "RIGHT")
     divider(list, 69, 400)
     local showDetails = details(view, panel, label, divider)
-    view.field, view.ascending = "score", false
+    view.field, view.ascending = "wins", false
     view.headers = {}
     for _, column in ipairs(columns) do
         local field, text, x, width = unpack(column)
@@ -175,7 +169,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         b.arrow:SetAtlas("auctionhouse-ui-sortarrow")
         b.arrow:SetSize(12, 12)
         b.arrow:SetPoint("RIGHT", -1, 0)
-        b.tip = field == "score" and rule or "Sort by " .. text:lower()
+        b.tip = field == "wins" and rule or "Sort by " .. text:lower()
         b:SetScript("OnClick", function()
             if view.field == field then view.ascending = not view.ascending
             else view.ascending = field == "name" or field == "rank" end
@@ -205,7 +199,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         b.name:SetText(r.isPlayer and "|cff88dd99" .. r.name .. " (you)|r" or r.name)
         b.count:SetText(r.count)
         b.average:SetText(r.count > 0 and ("%.1f"):format(r.average) or "—")
-        b.score:SetText(r.qualified and ("%.2f"):format(r.score) or "|cffc2aa85" .. r.count .. " / 20|r")
+        b.wins:SetText(r.crown and (r.wins .. " / " .. (r.wins + r.losses)) or "—")
     end
     view.scroll, view.entries, view.scrollBar = addon.scrollRows(list, 13, 76, 385, 279, 31, makeRow, updateRow)
     local hint = label(list, "GameFontHighlightSmall", 15, 371, 390, "CENTER")
@@ -252,7 +246,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         self.scroll:render(rows)
         if db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")
-        else hint:SetText("20 loot rolls to qualify") end
+        else hint:SetText("Crown: most wins without a loss") end
     end
     return view
 end

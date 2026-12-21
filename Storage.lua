@@ -95,6 +95,13 @@ function addon.pruneHistory(record, now)
     for _, row in ipairs(record.history) do
         if (row.at or row[1]) >= oldest then
             addon.appendRoll(kept, row.at and row or addon.readRoll(record, row))
+        else
+            local result = addon.crownResult(record, row)
+            if result then
+                local archive = record.crownArchive or {0, 0}
+                archive[result] = archive[result] + 1
+                record.crownArchive = archive
+            end
         end
     end
     if #kept.history < #record.history then record.pruned = true end

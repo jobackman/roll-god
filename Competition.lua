@@ -103,6 +103,58 @@ function addon.acceptQuality(peer, text, now)
     return true
 end
 
+-- Independent companion to H/S: confirmed wins/losses only. It can change
+-- without a new numeric roll when an outcome arrives after the dice.
+function addon.encodeCrown(db, key, now, revision)
+    local fields = {"C", math.floor(now / 86400), revision}
+    local crown = addon.crownStats(db.records[key], now)
+    for _, scope in ipairs(scopes) do
+        fields[#fields+1], fields[#fields+2] = crown[scope][1], crown[scope][2]
+    end
+    return table.concat(fields, ":")
+end
+
+function addon.acceptCrown(peer, text, now)
+    if not peer or #text > 100 or not text:match("^C:%d[%d:]*$")
+        or text:find("::") or text:sub(-1) == ":" then return end
+    local numbers = {}
+    for digits in text:gmatch("%d+") do
+        if #digits > 10 then return end
+        numbers[#numbers+1] = tonumber(digits)
+    end
+    if #numbers ~= 8 or numbers[1] ~= math.floor(now / 86400)
+        or numbers[1] ~= peer.day or numbers[2] ~= peer.revision then return end
+    local crown, changed = {}, not peer.crown
+    local previousWins, previousLosses, previousRolls
+    for i, scope in ipairs(scopes) do
+        local wins, losses = numbers[2*i+1], numbers[2*i+2]
+        local base = addon.peerStats(peer[scope])
+        local rolls = base.Need.count + base.Manual.count
+        if wins + losses > rolls then return end
+        if previousWins and (wins > previousWins or losses > previousLosses
+            or previousWins-wins + previousLosses-losses > previousRolls-rolls) then return end
+        if peer.crown then
+            local old = peer.crown[scope]
+            if wins < old[1] or losses < old[2] then return end
+            if wins ~= old[1] or losses ~= old[2] then changed = true end
+        end
+        previousWins, previousLosses, previousRolls = wins, losses, rolls
+        crown[scope] = {wins, losses}
+    end
+    if not changed then return end
+    peer.crown = crown
+    return true
+end
+
+addon.crownRule = "Win every confirmed contested Need roll and verified loot roll-off you enter. At least one win; the most wins takes the crown, and equal records share it. Greed, solo Need and unconfirmed rolls don't count."
+
+function addon.crownStatus(row)
+    if not row.crown then return "No crown report" end
+    if row.wins + row.losses == 0 then return "No confirmed eligible contests" end
+    return ("%d %s  •  %d %s"):format(row.wins, row.wins == 1 and "win" or "wins",
+        row.losses, row.losses == 1 and "loss" or "losses")
+end
+
 -- Guild awards use reported rolls, not choices that never produced a number.
 -- All rules are evaluated independently; a period can earn any subset.
 function addon.guildAwards(rows, localQuality, scope)
@@ -227,23 +279,26 @@ end
 
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
-    local function add(name, stats, received, quality)
+    local function add(name, stats, received, quality, crown)
         local need, greed = stats.Need or {}, stats.Greed or {}
         local count = (need.count or 0) + (greed.count or 0)
         local sum = (need.sum or 0) + (greed.sum or 0)
-        rows[#rows + 1] = { name = name, quality = quality, isPlayer = name == player, received = received, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
-            score = (sum + 1010) / (count + 20), qualified = count >= 20 }
+        local wins, losses = crown and crown[1] or 0, crown and crown[2] or 0
+        rows[#rows + 1] = {name = name, quality = quality, isPlayer = name == player, received = received,
+            Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
+            crown = crown, wins = wins, losses = losses, qualified = wins > 0 and losses == 0}
     end
-    add(player, addon.stats(db, key, scope, now, true))
+    add(player, addon.stats(db, key, scope, now, true), nil, nil, addon.crownStats(db.records[key], now, scope))
     for name, peer in pairs(db.peers[key] or {}) do
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
-            add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope])
+            add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
+                peer.crown and peer.crown[scope])
         end
     end
     table.sort(rows, function(a, b)
         if a.qualified ~= b.qualified then return a.qualified end
-        if a.qualified and a.score ~= b.score then return a.score > b.score end
+        if a.wins ~= b.wins then return a.wins > b.wins end
         if a.count ~= b.count then return a.count > b.count end
         return a.name < b.name
     end)
@@ -251,7 +306,7 @@ function addon.standings(db, key, player, roster, scope, now)
     for i, row in ipairs(rows) do
         if not row.qualified then break end
         local previous = rows[i-1]
-        if previous and previous.score == row.score then
+        if previous and previous.wins == row.wins then
             row.rank = previous.rank
             row.tied, previous.tied = true, true
         else

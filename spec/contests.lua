@@ -54,6 +54,12 @@ assert(included.Greed.blocked == 5 and run.totals.Loot.count == 12)
 addon.filter(db, 12843, true)
 local packet = addon.encode(db, "guild", now)
 assert(addon.decode(packet, now).revision == 12)
+local crown = addon.crownStats(r, now, "week")
+assert(crown[1] == 0 and crown[2] == 0) -- solo Need, Greed and default-ignored loot
+addon.filter(db, 12843, false)
+crown = addon.crownStats(r, now, "week")
+assert(crown[1] == 0 and crown[2] == 0) -- personal includes don't alter the crown
+addon.filter(db, 12843, true)
 local function check(n, at, scope)
     local s = addon.stats(db, "guild", scope, at)
     assert(s.Loot.count == n, tostring(s.Loot.count))
@@ -114,6 +120,8 @@ for i, outcome in ipairs({"win", "loss", "loss"}) do
         handle = 500+i, outcome = outcome, competitors = 2, runner = i == 1 and 88 or 0,
         players = {{i == 2 and "Z" or "A", 0, 88, i == 1 and 3 or 2}}})
 end
+local crownTie = addon.crownStats(ties.records.guild, now)
+assert(crownTie.today[1] == 1 and crownTie.today[2] == 2)
 local tied = addon.contestStats(ties, ties.records.guild, "today", now)
 assert(tied.tiesWon == 1 and tied.tiesLost == 2 and tied.most == 1)
 assert(table.concat(tied.rivals, ",") == "A,Z")
@@ -127,6 +135,9 @@ local before = check(13, now, "all")
 assert(addon.encode(db, "guild", now) == packet)
 local best = addon.stats(db, "guild", "all", now, true).Loot.bestHot
 local late = now+31*86400
+addon.open(ties, late)
+crownTie = addon.crownStats(ties.records.guild, late)
+assert(crownTie.all[1] == 1 and crownTie.all[2] == 2 and crownTie.week[1] == 0)
 addon.open(db, late)
 assert(#r.history == 0 and not r.items)
 local after = check(13, late, "all")

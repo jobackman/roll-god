@@ -23,12 +23,7 @@ Start with a load smoke test and deterministic Lua fixtures for two simulated gu
 
 ## 1. Decide the crown
 
-Combine Need and Greed, weighting each actual roll equally. Manual rolls get their own tab and never influence the crown. For a standard 1–100 die the expected mean is 50.5.
-
-- Qualify after **20 loot rolls**. Show progress before then; leave the title vacant if nobody qualifies.
-- **Luck score = (sum of loot rolls + 20 × 50.5) / (number of loot rolls + 20)**. That gives everyone 20 imaginary average rolls for ranking only, so a lucky first evening has less influence. Keep the raw average visible too.
-- Example: 20 rolls averaging 65 score **57.75**; 100 rolls averaging 60 score **58.42**. The second player gets the crown. Compare unrounded scores; exact ties share the title.
-- These are tunable game rules, not a measure of skill. Revisit after a few guild runs. Show the formula in a tooltip.
+Base the crown on contested Need and verified loot roll-off outcomes, not on how high the dice rolled. Qualify with at least one confirmed win and no confirmed loss. The most wins takes the crown; exact ties share it. Leave it vacant if nobody qualifies. Keep raw Need and Greed averages as separate luck stats.
 
 ## 2. Design direction: a guild night recap
 
@@ -38,13 +33,13 @@ Make it feel like opening a native Forever panel to laugh about the night's dice
 
 **Visual style:** Use Blizzard's Forever frame templates, parchment or dark inset backgrounds, gold headings, native fonts, tabs, buttons, tooltips and scrollbars. Reuse built-in dice, loot and item icons and item-quality colors where appropriate. Check assets in the Forever simulator before relying on them. Prefer composing existing textures over shipping custom artwork. Keep exact layout and charts open.
 
-**Example raid recap:** “Johan rolled a 2 on Need, then a 100 on Greed.” “Jaina rolled under 20 four times in a row.” Show the actual rolls, item links when available, and the number of attempts. Only claim sequences that the recorded results support. For short runs, lead with highlights even when nobody meets the 20-roll crown threshold.
+**Example raid recap:** “Johan rolled a 2 on Need, then a 100 on Greed.” “Jaina rolled under 20 four times in a row.” Show the actual rolls, item links when available, and the number of attempts. Only claim sequences that the recorded results support. For short runs, lead with highlights even when nobody qualifies for the crown.
 
 ### Candidate views and statistics
 
 The following are ideas, not a fixed UI design. Decide screens, navigation and visualizations together later. Keep stats independent of presentation and prepare a seeded demo guild for comparing designs in simulator screenshots.
 
-**Guild leaderboard** — Crown holder, score, raw average, loot roll count, Need/Greed split and last update. Highlight your row. Show unqualified characters separately. Label this as the latest known standings, not an always-online global ranking.
+**Guild leaderboard** — Crown holder, confirmed win/loss record, raw average, loot roll count, Need/Greed split and last update. Highlight your row. Show unqualified characters separately. Label this as the latest known standings, not an always-online global ranking.
 
 **My dice** — Need, Greed, manual and combined loot views. Show count, mean, best, worst, natural 1s and 100s, plus a ten-bucket distribution. Use “—” for missing values.
 
@@ -62,7 +57,7 @@ Show counts alongside opportunities, share ties and hide awards with no qualifyi
 
 **Guild scopes:** Key summaries by sender, scope and period ID so yesterday's packet cannot overwrite today's. Initially sync all-time, current day and current week; include compact highlight details only where needed. Later, match shared runs via an agreed group session ID, not just an instance name. Test two consecutive runs of the same dungeon, late joiners, midnight rollover and a raid spanning a reload. Never merge ambiguous runs. Retain recent completed session summaries so players can revisit a run after leaving.
 
-**Summary format:** Per character and guild, store a schema version, monotonically increasing revision, and three summaries: Need, Greed and manual. Each summary contains count, sum, min, max, ones, hundreds and ten histogram counts (1–10 through 91–100). Derive combined views and scores locally. Keep a separate cache of guildmates' summaries.
+**Summary format:** Per character and guild, store a schema version, monotonically increasing revision, and three summaries: Need, Greed and manual. Each summary contains count, sum, min, max, ones, hundreds and ten histogram counts (1–10 through 91–100). Derive combined views locally and keep crown outcome counts separate. Keep a separate cache of guildmates' summaries.
 
 - **Capture:** Normalize local events to `{kind, value, resultID?}`. Use a stable result ID when available to reject repeated notifications for the same roll. Never deduplicate by number or item alone: consecutive identical rolls are valid. Update local totals immediately, increment revision and mark dirty.
 - **Publish:** Use a versioned addon prefix on the guild channel, not visible chat. On login/guild join, announce presence and request current summaries. Online peers reply with their own snapshot after a randomized delay, coalescing requests during login bursts. Publish changed totals after a short debounce, with a maximum send rate. Fit the verified byte budget; if needed, sync only ranking/card fields and keep histograms local.
@@ -83,7 +78,7 @@ Show counts alongside opportunities, share ties and hide awards with no qualifyi
 
 Keep client-specific code in `Capture.lua` and `Sync.lua`, pure aggregation and scoring in `Stats.lua`, initialization/storage in `Core.lua`, and presentation in `UI.lua`. Start with plain Lua and the client's built-in UI. Test pure logic outside the game using the matching Lua version.
 
-**Regression cases:** own vs other players’ results, localized messages, two identical legitimate rolls, repeated loot notifications, 1 and 100 boundaries, wrong manual ranges, no data, qualification at 19/20, tied scores, malformed/old packets, simultaneous logins, sharing disabled, guild switch and missed updates.
+**Regression cases:** own vs other players’ results, localized messages, two identical legitimate rolls, repeated loot notifications, 1 and 100 boundaries, wrong manual ranges, no data, qualification at one win, disqualification after a loss, tied crown records, malformed/old packets, simultaneous logins, sharing disabled, guild switch and missed updates.
 
 ## Later: observed guildies
 

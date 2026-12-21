@@ -74,20 +74,22 @@ local function pair(contest, value, side, observation)
     if #pending == 0 then contest.unmatched[value] = nil end
     local manual = side == "manual" and observation or other
     local index = side == "accepted" and observation or other
-    contest.first = contest.first or manual.revision
+    if not contest.first then
+        contest.first, contest.onResolved = manual.revision, manual.onResolved
+    end
     local link = {source = contest.source, item = contest.item, first = contest.first, index = index}
     manual.row.rollOff, manual.roll.rollOff = link, link
     contest.links[#contest.links+1] = link
 end
 
 -- Only Core calls this, after recording the original local Manual result.
-function addon.associateManual(roll, record)
+function addon.associateManual(roll, record, onResolved)
     local now = GetTime()
     for _, source in ipairs(sources) do
         local contest = active(source, now)
         if contest and exclusive(source, now) then
             pair(contest, roll.value, "manual", {roll = roll,
-                row = record.history[#record.history], revision = record.revision})
+                row = record.history[#record.history], revision = record.revision, onResolved = onResolved})
             return
         end
     end
@@ -133,5 +135,13 @@ function Source:award(award)
     if not found or found.winner then return end
     if self.current == found then self:stop(found.id) end
     found.winner = award.winner
-    for _, link in ipairs(found.links) do link.winner = award.winner end
+    local won = false
+    for _, link in ipairs(found.links) do
+        link.winner = award.winner
+        if found.dice[link.index].player == award.winner then won = true end
+    end
+    if found.links[1] then
+        found.links[1].crown = won and 1 or 2
+        if found.onResolved then found.onResolved() end
+    end
 end
