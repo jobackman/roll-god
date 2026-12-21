@@ -182,15 +182,12 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         addon.itemButton(b, function(self)
             if self.id and currentPage() == 5 then change(self.id) end
         end, function(self)
-            if not self.mark:IsShown() then return end
+            if not self.hasDetails then return end
             GameTooltip:Hide()
             if list.selected then return collapse() end
             list.selected, list.first = self.row, 0
             refresh()
         end)
-        b.mark = b:CreateTexture(nil, "ARTWORK")
-        b.mark:SetPoint("LEFT", 479, 0)
-        b.mark:SetSize(16, 16)
         list.entries[i] = b
     end
 
@@ -252,7 +249,7 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         local perPage = editing and size-1 or size
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
-        hint:SetText(journal and (#rows .. " entries  •  Click a row for details  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
+        hint:SetText(journal and (#rows .. " entries  •  Click rows with gold results  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
         local selected
         if journal and self.selected then
             for _, row in ipairs(rows) do
@@ -279,11 +276,9 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
             local row = (not editing or i > 1) and rows[self.offset+i-(editing and 1 or 0)] or nil
             if selected then row = i == 1 and self.selected or nil end
             b.row = journal and row or nil
-            b.mark:SetShown(b.row ~= nil and b.row[13] ~= nil)
-            b.mark:SetTexture(selected and "Interface/Buttons/UI-MinusButton-UP" or "Interface/Buttons/UI-PlusButton-UP")
-            b.cells[4]:SetWidth(b.mark:IsShown() and 96 or 110)
+
             b:SetShown(row ~= nil or (i == 1 and #rows == 0))
-            b.id, b.tip = nil, nil
+            b.id, b.tip, b.hasDetails = nil, nil, false
             b:SetAlpha(1)
             b.action:SetShown(editing and row ~= nil)
             b.cells[1]:SetWidth(general and 610 or 262)
@@ -293,7 +288,11 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
                 local roll = addon.readRoll(record, row)
                 link = roll.item
                 b.id = addon.itemID(link)
+                b.hasDetails = roll.players ~= nil
                 b.tip = describe(record, roll, b.id)
+                if b.hasDetails then
+                    b.tip = b.tip .. (selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
+                end
                 local ignored = addon.ignored(db, b.id)
                 if ignored then b:SetAlpha(.5) end
                 if b.id then
@@ -307,6 +306,8 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
                 cells = {"", row, "", addon.defaults[row] and "Default" or "Personal"}
                 b.action:SetText(ignored and "Include" or "Ignore")
             elseif row then cells = {row} end
+            if b.hasDetails and not selected then b.cells[4]:SetTextColor(1, .82, .35)
+            else b.cells[4]:SetTextColor(1, 1, 1) end
             cells[1] = addon.itemDisplay(b, link, b.id, 18) or cells[1]
             for j, cell in ipairs(b.cells) do cell:SetText(cells[j] or "") end
         end
