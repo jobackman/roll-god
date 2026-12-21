@@ -316,7 +316,10 @@ local function build()
     local selected
     for _, period in ipairs(periods) do
         local id = f.period:AddTab(period[2])
-        f.period:GetTabButton(id):SetTooltipText(period[3])
+        local tab = f.period:GetTabButton(id)
+        tab:SetTooltipText(period[3])
+        -- Keep the native inactive baseline even when the gold highlight moves.
+        function tab:GetTextYOffset() return 2 end
         if period[1] == scope then selected = id end
     end
     f.period:SetTabVisuallySelected(selected)
