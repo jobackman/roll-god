@@ -4,6 +4,7 @@ ignore:
   - .github
   - README.md
   - DEVELOPMENT.md
+  - DESIGN.md
   - PLAN.md
   - AGENTS.md
   - scripts

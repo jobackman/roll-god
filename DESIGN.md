@@ -1,0 +1,165 @@
+# Roll God — visual design guide
+
+**Make it look like Blizzard added a guild luck feature to WoW Forever.**
+Opening Roll God after a raid should feel like reliving the night's best and
+worst rolls with friends. The first thing you notice should be a story worth
+telling, not a table you have to interpret.
+
+Use this guide when building or reviewing a screen. [PLAN.md](PLAN.md) owns
+scoring, scope and data rules. The visual principles below are shared across
+views. Layouts, award names and charts are proposals to test in the simulator,
+not a promise that every feature or asset is available.
+
+## The visual reference: Forever Professions
+
+Open **Professions** in the Forever client and look at the whole window before
+designing a panel. Borrow its frame, spacing, hierarchy and materials. Notice
+how the upper panels span the width, the smaller panels line up below, and the
+illustrations fade into the brown background behind the useful information.
+
+| Element | Roll God treatment |
+| --- | --- |
+| Window | Native gold-trimmed frame, dark textured brown interior, centered gold title, red close button. Keep dimensions and position stable across tabs. |
+| Portrait | Circular upper-left medallion. Try a native dice, crown or treasure icon. Keep it legible at actual UI scale. |
+| Navigation | Vertical icon tabs attached to the right edge. Use native borders, selected glow, distinct hover feedback and named tooltips. Anchor Settings separately at the bottom. |
+| Panels | Inset borders and shared edges. Give the main story the largest area. Use a faint, thematic illustration in spare space, never behind text at full strength. |
+| Type | Native Blizzard font objects. Gold for headings, light text for names and results, muted text for context. Use spacing and alignment before adding another font size. |
+| Colour | Class colours for known classes; item-quality colours for actual items. Keep other accents scarce. Pair colour with text, icons or selection borders. |
+| Controls | Reuse Forever dropdowns, scrollbars, buttons, status bars, item links and GameTooltip behaviour. Use the same control in the same place across views. |
+
+Inspect the Forever UI sources and verify templates and artwork in the simulator
+before depending on them. Prefer composing shipped assets to bundling art. If
+an illustration is unavailable, a clean inset with a native icon is enough.
+
+**Avoid:** flat web dashboards, rounded tiles, oversized numbers, a rainbow of
+meter bars, generic chart skins, and decorative texture that competes with text.
+The window should look at home beside Professions, not like an overlay on it.
+
+## Navigation and layout
+
+Start with five content tabs and a separate Settings tab. Icon descriptions
+below are search targets, not verified asset names. Keep the current period
+visible near the upper right on views that support it. Use the same labels for
+Today, This Week and All Time. Explain UTC boundaries in a tooltip.
+
+### 1. Overview · crown
+
+Prototype a **guild hall of fame** as the opening view. Compare it with a
+personal-first alternative if the guild view feels sparse. The question this
+screen answers is *“Who had a ridiculous week, and why?”*
+
+```text
+ (portrait)                 Roll God                         [X]
+                                                [This Week v]
+ ┌──────────────────────────────────────────────────────────┐
+ │ THE ROLL GOD                                             │  [Crown]
+ │ [portrait]  Player name                    faded crown   │  [Banner]
+ │             Crown score · Loot average · Roll count      │  [Dice]
+ └──────────────────────────────────────────────────────────┘  [Dungeon]
+ ┌────────────────────────────┬─────────────────────────────┐  [Scroll]
+ │ The Blessed                │ The Cursed                  │
+ │ Most natural 100s          │ Most natural 1s             │
+ └────────────────────────────┴─────────────────────────────┘
+ ┌──────────────────┬──────────────────┬────────────────────┐
+ │ Hot Streak       │ Cold Streak      │ Greedy Goblin      │
+ └──────────────────┴──────────────────┴────────────────────┘
+ Reporting guildmates · Loot rolls · Last update               [Cog]
+```
+
+This is a hierarchy sketch, not a fixed grid. Let fewer awards fill the space
+when data is scarce. Each award needs a recipient, the actual feat and enough
+context to judge it: **“4 natural 100s in 47 loot rolls.”** Put eligibility and
+a short joke in the tooltip. For example, *The Cursed: “Have you considered a
+different set of dice?”* Aim the joke at the dice, never at someone's worth
+as a player. Try a skull, coins or a crown as subdued background art.
+
+### 2. Guild · banner
+
+Borrow the guild roster's selectable rows and the PvP scoreboard's aligned
+columns. On the left: rank, player, loot rolls and score, with sortable headers,
+subtle medal accents and a distinct mark for your own character. On the right:
+the selected player's Need/Greed split, raw average, score and rank or
+qualification progress. Keep the selected row distinct from your own row.
+
+Separate qualifying players from those still rolling. Show the latest known
+standings, including cached contributors, with freshness available per player.
+A high raw average is not necessarily the winning score.
+
+### 3. My Luck · dice
+
+Lead with roll count, average and relevant rank. Follow with **one** large
+visualization and compact personal records and streaks below. Let the player
+switch between Loot, Need, Greed and Manual. Never carry a loot rank into a
+manual-roll view.
+
+Try these in order rather than squeezing them all onto one page:
+
+- **Distribution:** ten textured bars for 1–10 through 91–100. Start at zero.
+  Mark the expected count (total ÷ 10); show range, count and percentage on hover.
+- **Need versus Greed:** two profession-style bars on the same 0–100 scale.
+  Label both averages and sample sizes. These are averages, not progress goals.
+- **Recent rolls:** item-slot-style numbers with type, item, instance and time
+  on hover when available. Keep values readable without colour.
+- **Luck timeline:** rolling average against 50.5. Label the window size and
+  restrict the chart to available history. Missing observations are not zeroes.
+
+### 4. Adventures · dungeon entrance
+
+Use the Adventure Guide as a reference. A chronological list on the left
+selects a recap on the right. Show dates and start times so two Stratholme
+runs on the same day are distinguishable. Use instance artwork if available.
+
+Lead with the instance, duration and reporting participants, then a standout
+moment, high and low rolls, streaks and a participant breakdown. A short run
+can have a great story without awarding a crown. A future **Share Recap**
+action must be deliberate; never announce results automatically.
+
+### 5. Roll History · scroll
+
+Use a compact native loot-history list: item icon and link when known, roll
+type, value, instance and timestamp. Support filtering and search. Manual rolls
+and missing item links must still make sense as rows. Explain that individual
+history is local and retained for 30 days, unlike lifetime totals.
+
+### Settings · cog
+
+Keep preferences out of the storytelling panels. Make guild sharing, sync
+status and what is shared easy to find. Explain that turning sharing off
+doesn't remove summaries already cached by other players.
+
+## Design for the data we actually have
+
+- **Crown:** Need and Greed only, at least 20 loot results in the selected
+  period. Show score, average and count separately. Explain the weighting in
+  a tooltip. Use the standings logic for ties, not rounded display values.
+  Share exact ties and leave the crown vacant when nobody qualifies.
+- **Small or empty guild:** show personal highlights and a useful next step
+  such as “7 more loot rolls to qualify.” Distinguish no guild, sync off,
+  waiting for reports and no rolls this period. Use “—” for unknown values.
+- **Evidence:** guild standings currently share counts and sums. Those cannot
+  establish natural 100s, streaks or individual items. Run summaries have
+  additional fields but are not guild-wide history. Gate awards on actual
+  data; never infer a win from a high roll or a loss from a low one.
+- **Ties and long names:** allow full Forever names including surnames. Show
+  all tied winners or provide an obvious way to inspect the full list. Reflow
+  panels rather than shrinking text. Keep essential context visible on hover.
+- **Scope:** keep manual rolls separate from loot luck. Match every heading,
+  denominator, filter and tooltip to the same period and population.
+
+## Build and review loop
+
+1. Build the frame, portrait, tabs and one Overview before the other views.
+   Start with the guild-first sketch. Do not lock dimensions until reviewed
+   at normal game scale.
+2. Seed a deterministic **simulator-only** guild. Include long names, ties,
+   a player just below eligibility, an offline player, an empty guild and
+   repeated dungeon runs. Keep fixture data out of live saves and sync.
+3. Compare screenshots against Forever Professions. Check the populated,
+   sparse and empty layouts, tab selection, hover states, text clipping,
+   tooltips and scroll behaviour. Verify assets again in the live client.
+4. Review screenshots together before expanding the UI. Record settled
+   decisions here so later views use the same visual language.
+
+**Review test:** Can you tell whose moment it was, what happened and how many
+rolls it took at a glance? Does it still look like Forever with the numbers
+and names removed?

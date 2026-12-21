@@ -32,6 +32,8 @@ Combine Need and Greed, weighting each actual roll equally. Manual rolls get the
 
 ## 2. Design direction: a guild night recap
 
+See [DESIGN.md](DESIGN.md) for the visual guidelines, proposed views and simulator review checklist.
+
 Make it feel like opening a native Forever panel to laugh about the night's dice, not checking a performance report. Celebrate ridiculous luck and bad beats equally. Keep jokes about the dice, not the player. No automatic chat announcements.
 
 **Visual style:** Use Blizzard's Forever frame templates, parchment or dark inset backgrounds, gold headings, native fonts, tabs, buttons, tooltips and scrollbars. Reuse built-in dice, loot and item icons and item-quality colors where appropriate. Check assets in the Forever simulator before relying on them. Prefer composing existing textures over shipping custom artwork. Keep exact layout and charts open.
