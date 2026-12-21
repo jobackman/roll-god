@@ -111,8 +111,8 @@ test("Adventures separates visits, preserves ties and pages through raid reports
         assert(v.empty:IsShown() and not v.high:IsShown())
         local key = GetRealmName() .. ":" .. GetGuildInfo("player")
         local now = math.floor(GetServerTime())
-        for i = 1, 7 do
-            RollGodDB.runs[i] = {key = key, id = 8-i, name = "Stratholme", kind = "party",
+        for i = 1, 8 do
+            RollGodDB.runs[i] = {key = key, id = 9-i, name = "Stratholme", kind = "party",
                 started = now-i*3600, ended = now-i*3600+900, totals = {}, peers = {}}
         end
         local raid = RollGodDB.runs[1]
@@ -133,15 +133,18 @@ test("Adventures separates visits, preserves ties and pages through raid reports
         v.visits[2]:Click()
         assertEquals(1, v.first)
         assertEquals("—", v.high.value:GetText())
-        assertEquals(6, v.current.id)
+        assertEquals(7, v.current.id)
         v.visits[3]:Click()
-        assertEquals(5, v.current.id)
-        v.older:Click()
+        assertEquals(6, v.current.id)
+        assert(v.scrollBar:IsShown())
+        v.scroll:SetVerticalScroll(v.scroll:GetVerticalScrollRange())
+        assertEquals(6, v.current.id)
+        v.visits[7]:Click()
         assertEquals(1, v.current.id)
         table.insert(RollGodDB.runs, 1, {key = "other guild", id = 8})
         show()
         assertEquals(1, v.current.id)
-        assertEquals(7, #v.runs)
+        assertEquals(8, #v.runs)
     end)
     v.selected = nil
     f:Hide()
@@ -196,11 +199,14 @@ test("Guild sorting keeps crown ranks, progress, selection and cached reports", 
         end
         roster()
         v.headers.name:Click()
-        assert(v.nextPage:IsShown())
-        v.nextPage:Click()
-        assertEquals(9, v.offset)
-        assertEquals(v.entries[1].player, v.playerName:GetText())
-        assert(not v.entries[5]:IsShown())
+        assert(v.scrollBar:IsShown())
+        local selected, first = v.playerName:GetText(), v.entries[1].player
+        v.scroll:GetScript("OnMouseWheel")(v.scroll, -1)
+        assert(v.scroll:GetVerticalScroll() > 0 and v.entries[1].player ~= first)
+        assertEquals(selected, v.playerName:GetText())
+        v.entries[2]:Click()
+        assertEquals(v.entries[2].player, v.playerName:GetText())
+        assert(v.scroll:GetVerticalScroll() > 0)
     end)
     GetNumGuildMembers, GetGuildRosterInfo = count, info
     RollGodDB = saved

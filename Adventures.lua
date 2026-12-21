@@ -1,5 +1,5 @@
 local _, addon = ...
-local visitsPerPage, playersPerPage = 6, 5
+local playersPerPage = 5
 
 local function duration(run, now)
     local minutes = math.floor(((run.ended or run.outside or now) - run.started) / 60)
@@ -30,7 +30,7 @@ local function showExtreme(card, h)
     card.tip = h and (h.label .. ": " .. h.value .. "\n" .. table.concat(h.names, ", ")) or nil
 end
 
-local function buildLoot(view, panel, label, button, divider, refresh, openContest)
+local function buildLoot(view, panel, label, divider, openContest)
     local f = CreateFrame("Frame", nil, view)
     f:SetAllPoints()
     local stats = panel(f, 228, 179, 450, 98)
@@ -74,19 +74,14 @@ local function buildLoot(view, panel, label, button, divider, refresh, openConte
     end
     local wins = panel(f, 228, 360, 450, 139)
     f.title = label(wins, "GameFontNormalLarge", 15, 12, 238)
-    f.page = label(wins, "GameFontHighlightSmall", 298, 14, 80, "CENTER")
     divider(wins, 35, 420)
-    f.items = {}
-    for i = 1, 3 do f.items[i] = item(wins, 15, 39+(i-1)*31, 419) end
     f.empty = label(wins, "GameFontDisable", 15, 74, 420, "CENTER")
-    local function turn(delta)
-        f.first = math.max(1, math.min(f.first + delta*3, f.last))
-        refresh()
-    end
-    local prev = button(wins, "<", 271, 8, 25, function() turn(-1) end)
-    f.more = button(wins, ">", 381, 8, 25, function() turn(1) end)
-    wins:EnableMouseWheel(true)
-    wins:SetScript("OnMouseWheel", function(_, d) turn(d > 0 and -1 or 1) end)
+    f.scroll, f.items, f.scrollBar = addon.scrollRows(wins, 15, 39, 410, 93, 31,
+        function(parent, width) return item(parent, 0, 0, width) end,
+        function(b, r)
+            local score = r.value > 0 and ("  " .. r.value) or ""
+            b:update(r, r.kind .. score .. (r.outcome == "solo" and "  solo" or ""))
+        end)
     function f:render(s)
         for _, kind in ipairs({"Need", "Greed"}) do
             for field, cell in pairs(self[kind]) do
@@ -102,21 +97,7 @@ local function buildLoot(view, panel, label, button, divider, refresh, openConte
         self.title:SetText(s.expired and "Loot won" or "Loot won  •  " .. count)
         self.empty:SetShown(count == 0)
         self.empty:SetText(s.expired and "Item details expire after 30 days." or "No confirmed wins this visit.")
-        self.last = math.max(1, math.floor((count-1)/3)*3+1)
-        self.first = math.min(self.first, self.last)
-        prev:SetShown(count > 3)
-        self.more:SetShown(count > 3)
-        prev:SetEnabled(self.first > 1)
-        self.more:SetEnabled(self.first < self.last)
-        self.page:SetText(count > 3 and ("%d–%d of %d"):format(self.first, math.min(count, self.first+2), count) or "")
-        for i, b in ipairs(self.items) do
-            local r = s.won[self.first+i-1]
-            b:SetShown(r ~= nil)
-            if r then
-                local score = r.value > 0 and ("  " .. r.value) or ""
-                b:update(r, r.kind .. score .. (r.outcome == "solo" and "  solo" or ""))
-            end
-        end
+        self.scroll:render(s.won)
     end
     return f
 end
@@ -164,33 +145,32 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh, o
     view.summaryTab = tab("Summary", 166, 94)
     view.lootTab = tab("My Loot", 262, 88)
     view.awardsTab = tab("Awards", 352, 80)
-    view.loot = buildLoot(view, panel, label, button, divider, refresh, openContest)
+    view.loot = buildLoot(view, panel, label, divider, openContest)
     view.awards = buildAwards(view, panel, label, divider)
     local journal = panel(view, 14, 93, 210, 406)
     label(journal, "GameFontNormalLarge", 15, 16, 185):SetText("Recent visits")
     divider(journal, 38, 196)
-    view.visits = {}
-    for i = 1, visitsPerPage do
-        local b = row(journal, 8, 46 + (i-1)*51, 194, 49)
+    local function makeVisit(parent, width)
+        local b = row(parent, 0, 0, width, 49)
         b.glow = b:CreateTexture(nil, "BACKGROUND")
         b.glow:SetAllPoints()
         b.glow:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
         b.glow:SetVertexColor(.81, .63, .34, .6)
-        b.name = label(b, "GameFontHighlight", 8, 7, 178)
-        b.date = label(b, "GameFontHighlightSmall", 8, 27, 178)
+        b.name = label(b, "GameFontHighlight", 8, 7, width-13)
+        b.date = label(b, "GameFontHighlightSmall", 8, 27, width-13)
         b.date:SetTextColor(.87, .76, .59)
         b:SetScript("OnClick", function(self) view.selected = self.id; refresh() end)
-        view.visits[i] = b
+        return b
     end
-    local function turn(delta)
-        local run = view.runs[view.offset + delta * visitsPerPage + 1]
-        if run then view.selected = run.id; refresh() end
+    local function updateVisit(b, r)
+        b.id = r.id
+        b.name:SetText(r.name)
+        local state = r.ended and duration(r, view.now) or (r.outside and "Outside" or "Active")
+        b.date:SetText(date("%b %d  %H:%M", r.started) .. "  •  " .. state)
+        b.glow:SetShown(r == view.current)
+        b.tip = r.name .. "\n" .. date("%b %d, %Y  %H:%M", r.started) .. "  •  " .. state
     end
-    local prev = button(journal, "Newer", 12, 365, 89, function() turn(-1) end)
-    local nextPage = button(journal, "Older", 109, 365, 89, function() turn(1) end)
-    view.older = nextPage
-    journal:EnableMouseWheel(true)
-    journal:SetScript("OnMouseWheel", function(_, delta) turn(delta > 0 and -1 or 1) end)
+    view.scroll, view.visits, view.scrollBar = addon.scrollRows(journal, 8, 46, 179, 350, 50, makeVisit, updateVisit)
     view.empty = label(journal, "GameFontDisable", 15, 60, 180)
     view.empty:SetText("No visits recorded yet.")
 
@@ -274,6 +254,10 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh, o
     view.best, view.worst = highlight(30), highlight(49)
 
     function view:render(key, now, visits, db)
+        if self.key ~= key then
+            self.key, self.selected = key, nil
+            self.scroll:SetVerticalScroll(0)
+        end
         local runs, index = {}, 1
         for _, run in ipairs(visits or {}) do
             if run.key == key then
@@ -281,24 +265,9 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh, o
                 if run.id == self.selected then index = #runs end
             end
         end
-        self.runs = runs
-        self.offset = math.floor((index-1)/visitsPerPage)*visitsPerPage
+        self.runs, self.now = runs, now
         local run = runs[index]
         if index == 1 then self.selected = nil end -- follow newest unless browsing older visits
-        prev:SetShown(self.offset > 0)
-        nextPage:SetShown(self.offset + visitsPerPage < #runs)
-        for i, b in ipairs(self.visits) do
-            local r = runs[self.offset+i]
-            b:SetShown(r ~= nil)
-            if r then
-                b.id = r.id
-                b.name:SetText(r.name)
-                local state = r.ended and duration(r, now) or (r.outside and "Outside" or "Active")
-                b.date:SetText(date("%b %d  %H:%M", r.started) .. "  •  " .. state)
-                b.glow:SetShown(r == run)
-                b.tip = r.name .. "\n" .. date("%b %d, %Y  %H:%M", r.started) .. "  •  " .. state
-            end
-        end
         self.empty:SetShown(not run)
         welcome:SetShown(not run)
         header:SetShown(run ~= nil)
@@ -313,9 +282,11 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh, o
         self.loot:SetShown(run ~= nil and self.section == "My Loot")
         self.awards:SetShown(run ~= nil and self.section == "Awards")
         if self.current ~= run then
-            self.first, self.loot.first = 1, 1
+            self.first = 1
+            self.loot.scroll:SetVerticalScroll(0)
             self.current = run
         end
+        self.scroll:render(runs)
         if not run then return end
         art:SetTexture(run.kind == "raid" and 132768 or 134269)
         local players, names, highlights = addon.runBreakdown(run)

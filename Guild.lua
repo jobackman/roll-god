@@ -1,5 +1,4 @@
 local _, addon = ...
-local pageSize = 9
 local columns = {
     {"rank", "Rank", 0, 52}, {"name", "Player", 54, 142},
     {"count", "Rolls", 198, 60}, {"average", "Avg", 260, 56}, {"score", "Score", 318, 76},
@@ -121,19 +120,7 @@ end
 local function buildAwards(parent, panel, label)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
-    -- ScrollFrameTemplate would create a second scrollbar on load.
-    local scroll = CreateFrame("ScrollFrame", nil, f)
-    scroll:SetPoint("TOPLEFT", 13, -92)
-    scroll:SetSize(648, 334)
-    scroll:EnableMouseWheel(true)
-    local child = CreateFrame("Frame", nil, scroll)
-    child:SetSize(648, 334)
-    scroll:SetScrollChild(child)
-    local bar = CreateFrame("EventFrame", nil, f, "MinimalScrollBar")
-    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 3, -2)
-    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 3, 2)
-    ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
-    scroll:SetPanExtent(56)
+    local scroll, child, bar = addon.scrollRegion(f, 13, 92, 648, 334, 56)
     f.scroll, f.scrollBar, f.cards = scroll, bar, {}
     local empty = panel(f, 14, 93, 664, 332)
     label(empty, "GameFontNormalLarge", 20, 130, 624, "CENTER"):SetText("No awards earned yet")
@@ -146,19 +133,14 @@ local function buildAwards(parent, panel, label)
         local quality = addon.lootStats(db, db.records[key], scope, now, true).qualities
         local awards, reporting = addon.guildAwards(rows, quality, scope)
         self.earned = awards
-        local height = math.max(scroll:GetHeight(), math.ceil(#awards/2)*112-2)
-        local offset = math.min(scroll:GetVerticalScroll(), height-scroll:GetHeight())
         empty:SetShown(#awards == 0)
         scroll:SetShown(#awards > 0)
-        bar:SetShown(height > scroll:GetHeight())
         count:SetText(#awards == 1 and "1 award" or #awards .. " awards")
         for i = #self.cards+1, #awards do
             self.cards[i] = addon.awardCard(child, "", 237285, i%2 == 1 and 1 or 325,
                 1 + math.floor((i-1)/2)*112, 320, 108)
         end
-        child:SetHeight(height)
-        scroll:UpdateScrollChildRect()
-        scroll:SetVerticalScroll(offset)
+        scroll:setContentHeight(math.ceil(#awards/2)*112-2)
         self.coverage:SetText(("Quality data: %d of %d players"):format(reporting, #rows))
         for i, card in ipairs(self.cards) do
             local award = awards[i]
@@ -197,7 +179,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     divider(list, 69, 400)
     local showDetails = details(view, panel, label, divider)
     view.field, view.ascending = "score", false
-    view.headers, view.entries = {}, {}
+    view.headers = {}
     for _, column in ipairs(columns) do
         local field, text, x, width = unpack(column)
         local b = selectable(list, 13+x, 39, width, 29)
@@ -210,13 +192,14 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         b:SetScript("OnClick", function()
             if view.field == field then view.ascending = not view.ascending
             else view.ascending = field == "name" or field == "rank" end
-            view.field, view.offset = field, 0
+            view.field = field
+            view.scroll:SetVerticalScroll(0)
             refresh()
         end)
         view.headers[field] = b
     end
-    for i = 1, pageSize do
-        local b = selectable(list, 13, 76+(i-1)*31, 394, 30)
+    local function makeRow(parent, width)
+        local b = selectable(parent, 0, 0, width, 30)
         b.glow = b:CreateTexture(nil, "BACKGROUND")
         b.glow:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
         b.glow:SetAllPoints()
@@ -226,20 +209,19 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
             b[field] = label(b, "GameFontHighlight", x, 8, width-13, field == "name" and "LEFT" or "CENTER")
         end
         b:SetScript("OnClick", function(self) view.selected = self.player; refresh() end)
-        view.entries[i] = b
+        return b
     end
-    local function move(direction)
-        local offset = view.offset + direction*pageSize
-        if offset < 0 or offset >= view.total then return end
-        view.offset, view.selected = offset, nil
-        refresh()
+    local function updateRow(b, r)
+        b.player, b.tip = r.name, r.name .. "\n" .. report(r)
+        b.glow:SetShown(r.name == view.selected)
+        b.rank:SetText(r.rank and ("|c" .. (medals[r.rank] or "ffffffff") .. r.rank .. "|r") or "—")
+        b.name:SetText(r.isPlayer and "|cff88dd99" .. r.name .. " (you)|r" or r.name)
+        b.count:SetText(r.count)
+        b.average:SetText(r.count > 0 and ("%.1f"):format(r.average) or "—")
+        b.score:SetText(r.qualified and ("%.2f"):format(r.score) or "|cffc2aa85" .. r.count .. " / 20|r")
     end
-    local prev = button(list, "Previous", 14, 365, 85, function() move(-1) end)
-    local nextPage = button(list, "Next", 321, 365, 85, function() move(1) end)
-    view.nextPage = nextPage
-    list:EnableMouseWheel(true)
-    list:SetScript("OnMouseWheel", function(_, delta) move(delta > 0 and -1 or 1) end)
-    local hint = label(list, "GameFontHighlightSmall", 100, 371, 220, "CENTER")
+    view.scroll, view.entries, view.scrollBar = addon.scrollRows(list, 13, 76, 385, 279, 31, makeRow, updateRow)
+    local hint = label(list, "GameFontHighlightSmall", 15, 371, 390, "CENTER")
     local empty = panel(view, 14, 93, 664, 406)
     local message = label(empty, "GameFontNormalLarge", 10, 174, 644, "CENTER")
     local help = label(empty, "GameFontHighlight", 10, 207, 644, "CENTER")
@@ -247,7 +229,8 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         self.standingsTab:update()
         self.awardsTab:update()
         if key ~= self.key or scope ~= self.scope then
-            self.key, self.scope, self.selected, self.offset = key, scope, nil, 0
+            self.key, self.scope, self.selected = key, scope, nil
+            self.scroll:SetVerticalScroll(0)
             self.awards.scroll:SetVerticalScroll(0)
         end
         self.total = #rows
@@ -273,35 +256,14 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
             if self.ascending then b.arrow:SetTexCoord(0, 1, 1, 0) else b.arrow:SetTexCoord(0, 1, 0, 1) end
         end
         sortRows(rows, self.field, self.ascending)
-        self.offset = math.min(self.offset, math.floor((#rows-1)/pageSize)*pageSize)
-        local selected = rows[self.offset+1]
-        for i, row in ipairs(rows) do
-            if row.name == self.selected then
-                selected = row
-                self.offset = math.floor((i-1)/pageSize)*pageSize
-                break
-            end
+        local selected = rows[1]
+        for _, row in ipairs(rows) do
+            if row.name == self.selected then selected = row; break end
         end
         self.selected = selected.name
         showDetails(selected)
-        for i, b in ipairs(self.entries) do
-            local r = rows[self.offset+i]
-            b:SetShown(r ~= nil)
-            if r then
-                b.player, b.tip = r.name, r.name .. "\n" .. report(r)
-                b.glow:SetShown(r == selected)
-                b.rank:SetText(r.rank and ("|c" .. (medals[r.rank] or "ffffffff") .. r.rank .. "|r") or "—")
-                b.name:SetText(r.isPlayer and "|cff88dd99" .. r.name .. " (you)|r" or r.name)
-                b.count:SetText(r.count)
-                b.average:SetText(r.count > 0 and ("%.1f"):format(r.average) or "—")
-                b.score:SetText(r.qualified and ("%.2f"):format(r.score) or "|cffc2aa85" .. r.count .. " / 20|r")
-            end
-        end
-        prev:SetShown(self.offset > 0)
-        nextPage:SetShown(self.offset + pageSize < #rows)
-        if #rows > pageSize then
-            hint:SetText(("%d–%d of %d"):format(self.offset+1, math.min(self.offset+pageSize, #rows), #rows))
-        elseif db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
+        self.scroll:render(rows)
+        if db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")
         else hint:SetText("20 loot rolls to qualify") end
     end

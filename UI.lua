@@ -49,6 +49,60 @@ function addon.sectionTabs(view, label, refresh)
     end
 end
 
+function addon.scrollRegion(parent, x, y, width, height, step)
+    -- The template creates its own bar; wire up exactly one ourselves.
+    local scroll = CreateFrame("ScrollFrame", nil, parent)
+    scroll:SetPoint("TOPLEFT", x, -y)
+    scroll:SetSize(width, height)
+    scroll:EnableMouseWheel(true)
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(width, height)
+    scroll:SetScrollChild(child)
+    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 3, -2)
+    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 3, 2)
+    ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+    scroll:SetPanExtent(step)
+    bar:Hide()
+    function scroll:setContentHeight(extent)
+        local size = math.max(height, extent)
+        local offset = math.min(self:GetVerticalScroll(), size-height)
+        child:SetHeight(size)
+        self:UpdateScrollChildRect()
+        self:SetVerticalScroll(offset)
+        bar:SetShown(size > height)
+    end
+    return scroll, child, bar
+end
+
+function addon.scrollRows(parent, x, y, width, height, step, makeRow, updateRow)
+    local scroll, child, bar = addon.scrollRegion(parent, x, y, width, height, step)
+    local slots, items, previous = {}, {}
+    for i = 1, math.ceil(height/step)+1 do slots[i] = makeRow(child, width) end
+    local function draw(offset, force)
+        local first = math.floor(offset/step)+1
+        if not force and first == previous then return end
+        previous = first
+        for i, slot in ipairs(slots) do
+            local index = first+i-1
+            local item = items[index]
+            if not force and GameTooltip:IsOwned(slot) then GameTooltip:Hide() end
+            slot:SetShown(item ~= nil)
+            if item then
+                slot:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(index-1)*step)
+                updateRow(slot, item)
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", function(_, offset) draw(offset) end)
+    function scroll:render(list)
+        items = list
+        self:setContentHeight(#items*step)
+        draw(self:GetVerticalScroll(), true)
+    end
+    return scroll, slots, bar
+end
+
 local function tooltip(self)
     if not self.tip then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
