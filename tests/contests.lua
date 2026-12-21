@@ -1,5 +1,5 @@
 test("chat and loot history merge; personal ignore is reversible from History and Settings", function()
-    local saved, old = RollGodDB, C_LootHistory
+    local saved, old, setRef = RollGodDB, C_LootHistory, SetItemRef
     RollGodDB = {records = {}, peers = {}, sharing = false}
     local ok, err = pcall(function()
         local f = RollGodEventFrame
@@ -27,9 +27,20 @@ test("chat and loot history merge; personal ignore is reversible from History an
         window.tabs[5]:OnMouseUp("LeftButton", true)
         assertEquals("Need priority", list.entries[1].cells[4]:GetText())
         assertEquals("Lost", list.entries[2].cells[4]:GetText())
-        list.entries[2]:Click("RightButton")
+        local item = list.entries[2]
+        local ref, text, mouse
+        SetItemRef = function(...) ref, text, mouse = ... end
+        item:GetScript("OnEnter")(item)
+        assert(GameTooltip:GetOwner() == item)
+        item:GetScript("OnLeave")(item)
+        item:Click("LeftButton")
+        assertEquals("item:13368::::::::60:1486::1:::::::", ref)
+        assertEquals(link, text)
+        assertEquals("LeftButton", mouse)
+        item:Click("RightButton")
         assert(RollGodDB.filters[13368])
         assertEquals("Nothing recorded yet.", list.entries[1].cells[1]:GetText())
+        assert(not list.entries[1].itemRef)
         list.showIgnored:Click()
         assertEquals(13368, list.entries[1].id)
         list.entries[1]:Click("RightButton")
@@ -38,6 +49,8 @@ test("chat and loot history merge; personal ignore is reversible from History an
         window.tabs[6]:OnMouseUp("LeftButton", true)
         list.manageButton:Click()
         assertEquals(12735, list.entries[2].id)
+        list.entries[2]:Click("LeftButton")
+        assert(ref:match("^item:12735"))
         list.entries[2].action:Click()
         assert(RollGodDB.filters[12735] == false)
         list.input:SetText("13368")
@@ -46,7 +59,7 @@ test("chat and loot history merge; personal ignore is reversible from History an
         assertEquals(2, #record.history)
         window.tabs[5]:OnMouseUp("LeftButton", true)
     end)
-    RollGodDB, C_LootHistory = saved, old
+    RollGodDB, C_LootHistory, SetItemRef = saved, old, setRef
     if RollGodFrame then RollGodFrame:Hide() end
     assert(ok, err)
 end)

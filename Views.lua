@@ -1,10 +1,6 @@
 local _, addon = ...
 local size = 10
 local results = {win = "Won", solo = "Uncontested", loss = "Lost", priority = "Need priority"}
-local function itemName(id)
-    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
-    return (name ~= "Unknown" and name) or addon.defaults[id] or ("Item " .. id)
-end
 
 local function history(db, record, showIgnored)
     local rows = {}
@@ -27,8 +23,9 @@ local function rules(db)
 end
 
 local function describe(record, roll, id)
-    local lines = {roll.item or roll.instance or roll.zone or "Manual roll"}
-    if roll.item and (roll.instance or roll.zone) then lines[#lines+1] = roll.instance or roll.zone end
+    local lines = {}
+    if not id then lines[1] = roll.item or "Manual roll" end
+    if roll.instance or roll.zone then lines[#lines+1] = roll.instance or roll.zone end
     if roll.outcome then
         lines[#lines+1] = ("%s  •  Winning roll: %d  •  %d numeric rolls"):format(results[roll.outcome], roll.winning, roll.competitors)
         if roll.outcome == "win" and roll.runner and roll.runner > 0 then
@@ -76,21 +73,13 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         b:SetSize(624, 30)
         b:SetPoint("TOPLEFT", 20, -45 - (i-1)*30)
         b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-        b:RegisterForClicks("RightButtonUp")
         b.cells = {label(b, "GameFontHighlight", 4, 8, 262), label(b, "GameFontHighlight", 268, 8, 64, "RIGHT"),
             label(b, "GameFontHighlight", 334, 8, 42, "RIGHT"), label(b, "GameFontHighlight", 381, 8, 110, "RIGHT"),
             label(b, "GameFontHighlightSmall", 495, 9, 124, "RIGHT")}
         b.action = button(b, "", 507, 3, 110, function() change(b.id) end)
-        b:SetScript("OnClick", function(self)
+        addon.itemButton(b, function(self)
             if self.id and currentPage() == 5 then change(self.id) end
         end)
-        b:SetScript("OnEnter", function(self)
-            if not self.tip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         list.entries[i] = b
     end
 
@@ -163,10 +152,12 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
             b:SetAlpha(1)
             b.action:SetShown(editing and row ~= nil)
             b.cells[1]:SetWidth(general and 610 or 262)
+            local link
             local cells = {"Nothing recorded yet."}
             if row and journal then
                 local roll = addon.readRoll(record, row)
-                b.id = addon.itemID(roll.item)
+                link = roll.item
+                b.id = addon.itemID(link)
                 b.tip = describe(record, roll, b.id)
                 local ignored = addon.ignored(db, b.id)
                 if ignored then b:SetAlpha(.5) end
@@ -178,9 +169,10 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
             elseif row and editing then
                 b.id = row
                 local ignored = addon.ignored(db, row)
-                cells = {itemName(row), row, "", addon.defaults[row] and "Default" or "Personal"}
+                cells = {"", row, "", addon.defaults[row] and "Default" or "Personal"}
                 b.action:SetText(ignored and "Include" or "Ignore")
             elseif row then cells = {row} end
+            cells[1] = addon.itemDisplay(b, link, b.id, 18) or cells[1]
             for j, cell in ipairs(b.cells) do cell:SetText(cells[j] or "") end
         end
     end

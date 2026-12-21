@@ -30,6 +30,66 @@ local function tooltip(self)
     GameTooltip:Show()
 end
 
+-- FontStrings display link text but don't handle chat-link interactions.
+-- Prefer the actual drop (suffix, bonuses, etc.) over the generic item ID.
+local function itemHover(b)
+    if not b.itemRef then return tooltip(b) end
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink(b.itemRef)
+    if b.tip then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(b.tip, 1, .82, 0, true)
+    end
+    GameTooltip:Show()
+end
+
+function addon.itemButton(b, rightClick)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, mouse)
+        if mouse == "RightButton" then
+            if rightClick then rightClick(self) end
+        elseif self.itemRef then
+            SetItemRef(self.itemRef, self.itemLink, mouse)
+        end
+    end)
+    b:SetScript("OnEnter", itemHover)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnHide", function(self)
+        if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+    end)
+    b:SetScript("OnEvent", function(self, _, id, success)
+        if self.pending == id then
+            self:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+            if success then addon.invalidateWindow() end
+        end
+    end)
+end
+
+function addon.itemDisplay(b, link, id, size)
+    if b.pending then b:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
+    b.pending, b.itemRef, b.itemLink = nil, nil, nil
+    if not id or id == 0 then return link end
+    if not addon.itemID(link) then
+        local name, cached = C_Item.GetItemInfo(id)
+        if not cached then
+            b.pending = id
+            b:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+        end
+        local fallback = addon.defaults[id] or ("Item " .. id)
+        link = name ~= "Unknown" and cached or ("|Hitem:%d|h[%s]|h"):format(id, fallback)
+    end
+    -- Chat capture strips color resets, including those after named colors.
+    if link:match("^|cnIQ%d+:") and not link:match("|r$") then link = link .. "|r" end
+    b.itemRef, b.itemLink = link:match("|H(item:[^|]+)|h"), link
+    -- Render a normal quality color even on FontStrings without named colors.
+    -- Keep the original link untouched for chat and modified clicks.
+    local quality = tonumber(link:match("|cnIQ(%d+):"))
+    local color = quality and ITEM_QUALITY_COLORS[quality]
+    local display = color and (color.hex .. (link:match("|h(.-)|h") or link) .. "|r") or link
+    local icon = C_Item.GetItemIconByID(id)
+    return icon and ("|T%d:%d:%d|t  %s"):format(icon, size, size, display) or display
+end
+
 local cardAtlas = "Profession-overview-Card"
 local card = C_Texture.GetAtlasInfo(cardAtlas)
 -- Exclude the baked-in frame and bevel before stretching the artwork.

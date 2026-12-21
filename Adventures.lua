@@ -24,10 +24,6 @@ local function row(parent, x, y, w, h)
     return b
 end
 
-local function itemText(roll)
-    return roll.value .. "  " .. roll.kind .. "   " .. (roll.item or "")
-end
-
 local function showExtreme(card, h)
     card.value:SetText(h and h.value or "—")
     card.name:SetText(h and (h.names[1] .. (#h.names > 1 and " +" .. (#h.names-1) or "")) or "No loot rolls")
@@ -130,8 +126,19 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh)
     local personal = panel(view, 228, 425, 450, 74)
     label(personal, "GameFontNormal", 14, 10, 170):SetText("My loot highlights")
     local manual = label(personal, "GameFontHighlightSmall", 195, 11, 240, "RIGHT")
-    local best = label(personal, "GameFontHighlight", 14, 30, 420)
-    local worst = label(personal, "GameFontHighlight", 14, 49, 420)
+    local function highlight(y)
+        local b = CreateFrame("Button", nil, personal)
+        b:SetPoint("TOPLEFT", 14, -y)
+        b:SetSize(420, 19)
+        local text = label(b, "GameFontHighlight", 0, 0, 420)
+        addon.itemButton(b)
+        function b:display(roll, empty)
+            local item = addon.itemDisplay(self, roll and roll.item, roll and (roll.id or addon.itemID(roll.item)), 15)
+            text:SetText(roll and (roll.value .. "  " .. roll.kind .. "   " .. (item or "")) or empty)
+        end
+        return b
+    end
+    view.best, view.worst = highlight(30), highlight(49)
 
     function view:render(key, now, visits, db)
         local runs, index = {}, 1
@@ -205,9 +212,8 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh)
         local m = run.totals.Manual
         manual:SetText(m and ("Manual: %d rolls, %.1f avg"):format(m.count, m.sum/m.count) or "")
         local _, high, low = addon.personalRun(db, run)
-        best:SetText(high and itemText(high) or "No personal loot rolls this visit.")
-        worst:SetText(low and low.value ~= high.value and itemText(low) or "")
-        personal.tip = best:GetText() .. "\n" .. (worst:GetText() or "")
+        view.best:display(high, "No personal loot rolls this visit.")
+        view.worst:display(low and low.value ~= high.value and low, "")
     end
     return view
 end
