@@ -31,7 +31,7 @@ local function buildChart(p, label)
         b:SetSize(62, 163)
         b:SetPoint("TOPLEFT", 22 + (i-1)*62, -40)
         b.range = (10*i-9) .. "–" .. (10*i)
-        label(b, "GameFontHighlightSmall", 0, 144, 62, "CENTER"):SetText(b.range)
+        label(b, "GameFontHighlightSmall", 0, 148, 62, "CENTER"):SetText(b.range)
         b.bar = b:CreateTexture(nil, "ARTWORK")
         b.bar:SetPoint("BOTTOM", 0, 28)
         b.bar:SetWidth(39)
@@ -47,16 +47,17 @@ local function buildChart(p, label)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.bins[i] = b
     end
-    local function line(r, g, b, alpha)
-        local t = p:CreateTexture(nil, "OVERLAY")
-        t:SetColorTexture(r, g, b, alpha)
-        t:SetSize(620, 1)
-        t:SetPoint("TOPLEFT", 22, -175)
-        return t
-    end
-    line(.85, .68, .43, .6)
-    p.marker = line(.55, .91, 1, .95)
-    p.expected:SetTextColor(.55, .91, 1)
+    -- Leave room below the bar rims for the Professions recipe divider.
+    local baseline = p:CreateTexture(nil, "ARTWORK")
+    baseline:SetAtlas("RecipeList-Divider")
+    baseline:SetSize(640, 5)
+    baseline:SetPoint("CENTER", p, "TOP", 0, -181)
+    baseline:SetVertexColor(.94, .72, .5, .82)
+    p.marker = p:CreateTexture(nil, "ARTWORK")
+    p.marker:SetAtlas("perks-divider")
+    p.marker:SetSize(640, 3)
+    p.marker:SetVertexColor(.68, .87, .96, .72)
+    p.expected:SetTextColor(.68, .87, .96)
 end
 
 local function drawChart(p, kind, s, rows)
@@ -69,7 +70,7 @@ local function drawChart(p, kind, s, rows)
     local scale = s and 112 / math.max(unpack(s.bins)) or 0
     local expected = s and scale * s.count / 10 or 0
     p.marker:SetShown(s ~= nil)
-    p.marker:SetPoint("TOPLEFT", 22, -175 + expected)
+    p.marker:SetPoint("CENTER", p, "TOP", 0, -175 + expected)
     for i, b in ipairs(p.bins) do
         b.count, b.total = s and s.bins[i] or 0, s and s.count or 0
         local height = b.count * scale
