@@ -141,6 +141,86 @@ local function breakdown(list, label)
     return f
 end
 
+local function buildSettings(list, label, button, divider, refresh)
+    local f = CreateFrame("Frame", nil, list)
+    f:SetAllPoints()
+    local function title(y, text)
+        label(f, "GameFontNormalLarge", 24, y, 420):SetText(text)
+    end
+    local function note(y, text)
+        local line = label(f, "GameFontHighlightSmall", 29, y, 604)
+        line:SetText(text)
+        return line
+    end
+    local function check(y, text, action)
+        local box = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+        box:SetPoint("TOPLEFT", 23, -y)
+        label(box, "GameFontHighlight", 32, 9, 370):SetText(text)
+        box:SetHitRectInsets(0, -200, 0, 0)
+        box:SetScript("OnClick", function(self)
+            action(self:GetChecked() and "on" or "off")
+            refresh()
+        end)
+        return box
+    end
+    title(17, "Minimap")
+    f.icon = check(41, "Show minimap icon", addon.minimapCommand)
+    f.reset = button(f, "Reset icon", 491, 45, 147, function() addon.minimapCommand("reset"); refresh() end)
+    note(78, "Drag to move the die. Left-click to open Roll God or right-click for settings.")
+    divider(f, 101, 620)
+
+    title(117, "Guild sharing")
+    f.sharing = check(140, "Share roll and adventure summaries", addon.syncCommand)
+    note(176, "Item links and opponent lists stay private. Turning sharing off stops sending and receiving.")
+    f.status = note(196, "")
+    f.status:SetTextColor(.88, .75, .53)
+    divider(f, 221, 620)
+
+    title(236, "Personal data")
+    note(265, "Keep 30 days of rolls, the last 30 visits and lifetime totals.")
+    list.manageButton = button(f, "Ignored items", 491, 253, 147, function()
+        list.manage, list.offset = true, 0
+        refresh()
+    end)
+    note(285, "Your ignored items never change guild standings or shared recaps.")
+    divider(f, 310, 620)
+
+    local name = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    name:SetSize(213, 24)
+    name:SetPoint("TOPLEFT", 264, -327)
+    name:SetAutoFocus(false)
+    name:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    label(f, "GameFontNormal", 29, 333, 224):SetText("Guildmate’s full name")
+    local help = "Forget one cached guild report on this character. Future reports can replace it."
+    local feedback = note(365, help)
+    f.forget = button(f, "Forget report", 491, 327, 147, function()
+        local player = name:GetText():match("^%s*(.-)%s*$")
+        if player == "" then return end
+        local message = addon.syncCommand("forget " .. player:lower())
+        name:SetText("")
+        name:ClearFocus()
+        feedback:SetText(message)
+        refresh()
+    end)
+    f.name = name
+    f.forget:Disable()
+    name:SetScript("OnTextChanged", function(self)
+        f.forget:SetEnabled(self:GetText():find("%S") ~= nil)
+        feedback:SetText(help)
+    end)
+    f:SetScript("OnHide", function()
+        name:ClearFocus()
+        name:SetText("")
+        feedback:SetText(help)
+    end)
+    function f:update()
+        self.icon:SetChecked(not RollGodDB.hideMinimap)
+        self.sharing:SetChecked(RollGodDB.sharing ~= false)
+        self.status:SetText(addon.syncCommand(""))
+    end
+    return f
+end
+
 local function historyControls(list, label, button, divider, refresh)
     local bar = CreateFrame("Frame", nil, list)
     bar:SetAllPoints()
@@ -270,21 +350,8 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         list.entries[i] = b
     end
 
-    local settings = CreateFrame("Frame", nil, list)
-    settings:SetAllPoints()
-    local toggle = button(settings, "", 24, 165, 165, function()
-        addon.syncCommand(RollGodDB.sharing == false and "on" or "off")
-        refresh()
-    end)
-    label(settings, "GameFontNormal", 24, 225, 300):SetText("Minimap")
-    local visibility = button(settings, "", 24, 254, 165, function() addon.minimapCommand(""); refresh() end)
-    button(settings, "Reset icon", 200, 254, 130, function() addon.minimapCommand("reset"); refresh() end)
-    local function manage(enabled)
-        list.manage, list.offset = enabled, 0
-        refresh()
-    end
-    list.manageButton = button(settings, "Ignored items", 24, 320, 165, function() manage(true) end)
-    label(settings, "GameFontHighlightSmall", 200, 327, 420):SetText("Personal filters never change guild standings.")
+    local settings = buildSettings(list, label, button, divider, refresh)
+    list.settings = settings
     local controls = CreateFrame("Frame", nil, list)
     controls:SetSize(620, 30)
     controls:SetPoint("TOPLEFT", 22, -42)
@@ -310,7 +377,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     list.input = input
     button(controls, "Ignore ID", 210, 0, 100, add)
     button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
-    button(controls, "Back", 510, 0, 110, function() manage(false) end)
+    button(controls, "Back", 510, 0, 110, function() list.manage, list.offset = false, 0; refresh() end)
     function list:render(db, record)
         local journal = currentPage() == 5
         if journal then self.manage = false end
@@ -319,12 +386,10 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         local general = not journal and not editing
         settings:SetShown(general)
         controls:SetShown(editing)
-        heading:SetText(journal and "Personal rolls  •  Last 30 days" or editing and "Ignored items  •  Personal only" or "Guild sharing")
-        visibility:SetText(RollGodDB.hideMinimap and "Show minimap icon" or "Hide minimap icon")
-        toggle:SetText(RollGodDB.sharing == false and "Enable sharing" or "Disable sharing")
-        local rows = journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {
-            addon.syncCommand(""), "Share roll summaries with guildmates. Item links and individual rolls stay private.",
-            "Turning sharing off stops sending and receiving. Others may retain earlier summaries."}
+        heading:SetShown(not general)
+        heading:SetText(journal and "Personal rolls  •  Last 30 days" or "Ignored items  •  Personal only")
+        if general then settings:update() end
+        local rows = journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {}
         local perPage = editing and size-1 or historySize
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
@@ -359,11 +424,10 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
             b:SetPoint("TOPLEFT", 20, -(journal and not selected and 110 or 45) - (i-1)*30)
             b.row = journal and row or nil
 
-            b:SetShown(row ~= nil or (i == 1 and #rows == 0))
+            b:SetShown(not general and (row ~= nil or (i == 1 and #rows == 0)))
             b.id, b.tip, b.hasDetails = nil, nil, false
             b:SetAlpha(1)
             b.action:SetShown(editing and row ~= nil)
-            b.cells[1]:SetWidth(general and 610 or 262)
             local link
             local filtered = journal and next(self.bar.filters)
             local cells = {filtered and "No matching rolls." or "Nothing recorded yet."}
@@ -388,7 +452,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
                 local ignored = addon.ignored(db, row)
                 cells = {"", row, "", addon.defaults[row] and "Default" or "Personal"}
                 b.action:SetText(ignored and "Include" or "Ignore")
-            elseif row then cells = {row} end
+            end
             if b.hasDetails and not selected then b.cells[4]:SetTextColor(1, .82, .35)
             else b.cells[4]:SetTextColor(1, 1, 1) end
             cells[1] = addon.itemDisplay(b, link, b.id, 18) or cells[1]

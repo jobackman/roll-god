@@ -21,13 +21,13 @@ The score weights your average as if you started with 20 rolls of 50.5. This kee
 - **Guild** lets you sort the standings and select a player to see their Need and Greed averages, qualification progress and latest report.
 - **My Luck** shows your averages, roll distribution and longest streaks. Select Loot, Need, Greed or Manual to see the breakdown.
 - **Adventures** keeps your last 30 dungeon and raid visits. Select a visit to see the highest and lowest rolls, participant stats and your own loot highlights.
-- **Roll History** keeps 30 days of results. Click a row with a gold result to see who rolled, passed, and won. Hover over **Highlights** for close calls and rivalries. A Greed attempt blocked by Need has no numeric roll and never lowers your average.
+- **Roll History** keeps 30 days of results. Search by item name or ID, or filter by choice, quality and result. Click a row with a gold result to see who rolled, passed, and won. Hover over **Highlights** for close calls and rivalries. A Greed attempt blocked by Need has no numeric roll and never lowers your average.
 
 Right-click an item in **Roll History** to ignore it. Use **Show ignored** to bring it back, or manage the list under **Settings → Ignored items**. Frayed Abomination Stitching and Corruptor's Scourgestone are excluded by default. Personal changes never affect guild standings or shared run results.
 
 Roll God works solo. For guild standings, each player needs the addon. Sharing is **on by default** and uses in-game guild messages. Only summaries are shared; individual rolls and item links stay on your character. Standings show the latest reports you've received, so you may see offline guildmates or miss players you haven't been online with.
 
-Right-click the minimap die to open Settings and turn off sharing. This doesn't erase summaries already received by others.
+Right-click the minimap die to open Settings and turn off sharing. This doesn't erase summaries already received by others. **Forget report** removes one guildmate’s cached standings from your character until they share again.
 
 ## Development
 
