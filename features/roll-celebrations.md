@@ -1,6 +1,6 @@
 # Live guild roll celebrations
 
-**Status:** Local preview available in a development checkout only. Preview controls and assets are excluded from release packages. Live roll triggers and guild delivery are still proposed.
+**Status:** Personal celebrations are wired to live loot events. The six fixture buttons remain development-only; live guild delivery is not implemented.
 
 ## What pops up?
 
@@ -17,14 +17,14 @@ Make an exceptional roll a brief guild moment. Single-roll previews run just und
 
 Both local and guild versions name the roller and show the quality-colored item. For a tie, put the roller at the left die and the other roller at the right die; highlight the confirmed winner. For larger ties, show “3-way tie at 100” (etc.) only when the count is verified. Don't invent an opponent name if it's unavailable. Keep the joke about the dice, not the player. A 1 is a bad roll, not necessarily a loss.
 
-Start with these designs, then consider variants after a guild night. Use original layouts with the client’s built-in Need dice icon and fonts; don’t bundle Blizzard artwork or third-party audio. Anchor the banner near the top center with some padding and avoid full-screen flashes. Right-click dismisses it and stops its sound; other clicks pass through except on the item-link subtitle. Hovering holds the fully revealed banner so the item can be inspected; leaving resumes the countdown. Personal and guild celebration sounds have separate toggles, both on by default. Use built-in WoW cues at the reveal: a human male cry for either natural 1, the same victory cue for a personal tie win and the guild showdown, and the quest-abandon cue for a personal tie loss. No custom clips or downloads. Offer **Guild + me**, **Me only**, and **Off** for display. Display settings don't control what you publish; the existing guild sharing switch does. Preview all six locally from settings without recording rolls or sending messages.
+Start with these designs, then consider variants after a guild night. Use original layouts with the client’s built-in Need dice icon and fonts; don’t bundle Blizzard artwork or third-party audio. Anchor the banner near the top center with some padding and avoid full-screen flashes. Right-click dismisses it and stops its sound; other clicks pass through except on the item-link subtitle. Hovering holds the fully revealed banner so the item can be inspected; leaving resumes the countdown. Personal and guild celebration sounds have separate toggles, both on by default. Use built-in WoW cues at the reveal: a human male cry for either natural 1, the same victory cue for a personal tie win and the guild showdown, and the quest-abandon cue for a personal tie loss. No custom clips or downloads. For now, **Show my roll celebrations** and **My celebration sounds** are the live controls. Add a guild display option when guild delivery is ready. Display settings don't control what you publish; the existing guild sharing switch does. Preview all six locally from settings without recording rolls or sending messages.
 
 ## Capture and timing
 
 - Use the existing own-roll capture in [Capture.lua](../Capture.lua) and confirmed outcomes in [Contests.lua](../Contests.lua). Hook accepted records in [Core.lua](../Core.lua), including outcome enrichment (`"updated"`). Reuse the loot history handle for matching, not item name or number. Keep stats and history unchanged.
 - Prefer the Forever quality marker already used by [Stats.lua](../Stats.lua); if missing, try cached item info and allow a short lookup within the event's live window. Don't guess quality or show a delayed popup once the moment has passed.
 - A 1 is ready as soon as its quality and number are known. For a 100 with a history handle, wait briefly for the final outcome so a tied result **replaces**, rather than follows, the generic 100 banner. Use a confirmed same-priority Need tie with winning roll 100 and a known winner. Never infer the winner from roll order or sort order.
-- Tune the deadline against live Forever traces: if the result is still missing, show the generic 100 once. No follow-up popup on late enrichment and no replay after reload. A roll without a handle can get a number-only banner; don't match it to another notification by item and value alone.
+- The initial deadline is 1.25 seconds; tune it against live Forever traces. If the result is still missing, show the generic 100 once. No follow-up popup on late enrichment and no replay after reload. A roll without a handle can get a number-only banner; don't match it to another notification by item and value alone.
 
 ## Guild delivery
 

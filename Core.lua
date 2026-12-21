@@ -131,5 +131,6 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             count = count + 1
             last = roll
         end
+        if recorded then addon.onCelebrationRoll(roll, recorded) end
     end
 end)

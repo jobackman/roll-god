@@ -1,20 +1,17 @@
 local _, addon = ...
-local banner
+local banner, queue = nil, {}
+local show, showNext
 local duration, fade = 3.8, .75
 local tieDuration, reveal, oneReveal = 4.9, 1.15, .34
 local feather = "Interface\\AddOns\\RollGod\\media\\CelebrationFeather"
 local needDice = "Interface\\Buttons\\UI-GroupLoot-Dice-Up"
-local roller, opponent = "Johan", "Mira Stormhand"
-local itemID, itemName = 13368, "Bonescraper"
-local itemRef = "item:" .. itemID
-local item = "|cff0070dd|H" .. itemRef .. "|h[" .. itemName .. "]|h|r"
 local styles = {
     one = {"YOU DIED", .94, .22, .21, "rolled 1"},
-    guildOne = {roller, .83, .67, 1},
+    guildOne = {nil, .83, .67, 1},
     hundred = {"NOT EVEN CLOSE", 1, .77, .31, "rolled 100"},
     win = {"NEVER IN DOUBT", 1, .85, .45, "won a tie at 100"},
     loss = {"100 WASN’T ENOUGH", 1, .59, .54, "lost a tie at 100"},
-    showdown = {roller:upper() .. " WINS", 1, .85, .45},
+    showdown = {nil, 1, .85, .45},
 }
 local tieIntro = {"100 VS 100", .91, .86, .77}
 local mySounds, guildSounds = "celebrationSounds", "guildCelebrationSounds"
@@ -92,20 +89,21 @@ local function lightDie(f, color)
     end
 end
 
-local function previewItemTooltip(link)
-    local _, cached = C_Item.GetItemInfo(itemID)
-    local ref = cached and cached:match("|H(item:[^|]+)|h")
+local function itemTooltip(link)
+    local _, cached = C_Item.GetItemInfo(link.preview and link.itemID or link.itemRef)
     GameTooltip:SetOwner(link, "ANCHOR_RIGHT")
-    if ref then
-        link.itemRef, link.itemLink = ref, cached
-        GameTooltip:SetHyperlink(ref)
+    if cached then
+        -- Live drops already carry the exact instance link (including modifiers).
+        local display = link.preview and cached or link.itemLink
+        link.itemRef = display:match("|H(item:[^|]+)|h") or link.itemRef
+        link.itemLink = display
+        GameTooltip:SetHyperlink(link.itemRef)
     else
-        -- Keep a useful tooltip even if the server doesn't return the fixture's stats.
-        GameTooltip:SetText(itemName, 0, .44, .87)
+        GameTooltip:SetText(link.itemName)
         GameTooltip:AddLine("Item stats unavailable.", 1, 1, 1)
     end
     GameTooltip:Show()
-    return ref ~= nil
+    return cached ~= nil
 end
 
 local function build()
@@ -153,20 +151,19 @@ local function build()
     local link = CreateFrame("Button", nil, f)
     link:SetPoint("CENTER", f.subtitle, "CENTER")
     link:SetHeight(22)
-    link.itemRef, link.itemLink = itemRef, item
     addon.itemButton(link, function() f:Hide() end)
     link:RegisterForClicks("LeftButtonUp", "RightButtonDown")
     link:SetScript("OnEnter", function(self)
-        if not previewItemTooltip(self) then
+        if not itemTooltip(self) then
             self:RegisterEvent("ITEM_DATA_LOAD_RESULT")
-            C_Item.RequestLoadItemDataByID(itemID)
+            C_Item.RequestLoadItemDataByID(self.itemID)
         end
     end)
     link:SetScript("OnEvent", function(self, _, id, success)
-        if id ~= itemID then return end
+        if id ~= self.itemID then return end
         self:UnregisterEvent("ITEM_DATA_LOAD_RESULT")
         if success and self:IsVisible() and GameTooltip:GetOwner() == self then
-            previewItemTooltip(self)
+            itemTooltip(self)
         end
     end)
     local function stopWaiting(self) self:UnregisterEvent("ITEM_DATA_LOAD_RESULT") end
@@ -176,7 +173,6 @@ local function build()
     f.itemButton = link
     f.badge = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.badge:SetPoint("TOP", 0, -8)
-    f.badge:SetText("ROLL GOD  /  PREVIEW")
     f.badge:SetTextColor(.75, .68, .59)
     f.left, f.right = die(f, "TOPLEFT"), die(f, "TOPRIGHT")
     f.leftName, f.rightName = caption(f, 15), caption(f, 15)
@@ -193,6 +189,7 @@ local function build()
             StopSound(self.soundHandle)
             self.soundHandle = nil
         end
+        if #queue > 0 then C_Timer.After(0, showNext) end
     end)
     return f
 end
@@ -203,8 +200,8 @@ local function position(frame, x, y, scale, alpha)
     frame:SetAlpha(alpha)
 end
 
-local function setHeadline(f, style)
-    f.title:SetText(style[1])
+local function setHeadline(f, style, text)
+    f.title:SetText(text or style[1])
     f.title:SetTextColor(style[2], style[3], style[4])
     f.halo:SetVertexColor(style[2], style[3], style[4])
     f.rule:SetVertexColor(style[2], style[3], style[4], .8)
@@ -228,15 +225,15 @@ local function drawOne(f, t)
     f.rule:SetWidth(320)
 end
 
-local function rollSummary(result)
-    return ("%s needed on %s  •  %s"):format(roller, item, result)
+local function rollSummary(f, result)
+    return ("%s needed on %s  •  %s"):format(f.roller, f.item, result)
 end
 
 local function revealTie(f)
     f.revealed = true
     local style = styles[f.kind]
-    setHeadline(f, style)
-    if style[5] then f.subtitle:SetText(rollSummary(style[5])) end
+    setHeadline(f, style, f.kind == "showdown" and (f.roller:upper() .. " WINS") or nil)
+    if style[5] then f.subtitle:SetText(rollSummary(f, style[5])) end
     local winner, loser = f.left, f.right
     local winnerName, loserName = f.leftName, f.rightName
     if f.kind == "loss" then
@@ -293,14 +290,14 @@ local function animate(f, elapsed)
         return
     end
     draw(f, t)
-    if t >= f.settledAt and not f.itemButton:IsShown() then
+    if t >= f.settledAt and f.itemButton.itemRef and not f.itemButton:IsShown() then
         f.itemButton:SetWidth(math.min(f.subtitle:GetWidth(), f.subtitle:GetStringWidth()))
         f.itemButton:Show()
     end
 end
 
--- Fixture only. Deliberately disconnected from capture, storage and sync.
-local function previewCelebration(kind)
+show = function(data)
+    local kind, item = data.kind, data.item
     local style = styles[kind]
     if not style then return end
     banner = banner or build()
@@ -308,14 +305,20 @@ local function previewCelebration(kind)
     f:Hide()
     local showdown = kind == "showdown"
     local tied = showdown or kind == "win" or kind == "loss"
-    f.kind, f.elapsed = kind, 0
+    f.kind, f.elapsed, f.preview = kind, 0, data.preview
+    f.roller, f.item = data.roller, item
+    local link = f.itemButton
+    link.itemID, link.itemLink, link.preview = addon.itemID(item), item, data.preview
+    link.itemRef, link.itemName = item:match("|H(item:[^|]+)|h(%b[])|h")
     f.tied, f.duration, f.revealed = tied, tied and tieDuration or duration, false
     f.playedSound = false
     f.left.mark:Hide()
     f.right.mark:Hide()
     f:SetScale(math.min(1, UIParent:GetWidth() / 540))
-    setHeadline(f, tied and tieIntro or style)
     local guildOne = kind == "guildOne"
+    local count = data.tieCount or (data.preview and 2 or nil)
+    local title = guildOne and data.roller or tied and count and count > 2 and (count .. "-WAY TIE AT 100") or nil
+    setHeadline(f, tied and tieIntro or style, title)
     local memorial = kind == "one" or guildOne
     f.settledAt = memorial and oneReveal + 1.45 or (tied and reveal or .29) + .65
     f.fadeLength = memorial and .95 or fade
@@ -323,21 +326,24 @@ local function previewCelebration(kind)
     f.pressF:SetShown(guildOne)
     f.subtitle:SetAlpha(1)
     f.rule:SetAlpha(1)
-    f.badge:SetText((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW")
+    f.badge:SetText(not data.preview and "ROLL GOD" or
+        ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
     if tied then
-        f.subtitle:SetText("Both rolled 100 on Need for " .. item)
+        local intro = count and ((count == 2 and "Both" or count) .. " rolled 100 on Need for ") or
+            "Tied at 100 on Need for "
+        f.subtitle:SetText(intro .. item)
     elseif guildOne then
         f.subtitle:SetText(("Needed on %s  •  rolled 1"):format(item))
     else
-        f.subtitle:SetText(rollSummary(style[5]))
+        f.subtitle:SetText(rollSummary(f, style[5]))
     end
     f.left:SetShown(tied or kind == "hundred")
     f.right:SetShown(tied)
     f.leftName:SetShown(tied)
     f.rightName:SetShown(tied)
     if tied then
-        f.leftName:SetText(roller)
-        f.rightName:SetText(opponent)
+        f.leftName:SetText(data.roller)
+        f.rightName:SetText(data.opponent or "Another roller")
         f.leftName:SetTextColor(.84, .83, .89)
         f.rightName:SetTextColor(.84, .83, .89)
     end
@@ -348,41 +354,31 @@ local function previewCelebration(kind)
     f:SetScript("OnUpdate", animate)
 end
 
--- This module and its asset are excluded from release packages.
-function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
-    if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
-    divider(content, y, 598)
-    label(content, "GameFontNormalLarge", 20, y+18, 430):SetText("Celebration previews")
-    label(content, "GameFontHighlightSmall", 25, y+44, 594):SetText("Development only. Previews never record a roll or send a guild message.")
-    local function soundCheck(x, text, setting)
-        local check = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
-        check:SetSize(24, 24)
-        check:SetPoint("TOPLEFT", x, -(y+103))
-        check:SetHitRectInsets(0, -165, 0, 0)
-        label(check, "GameFontHighlight", 27, 5, 166):SetText(text)
-        check:SetScript("OnClick", function(self)
-            RollGodDB[setting] = self:GetChecked() and true or false
-        end)
-        return check
+showNext = function()
+    if banner and banner:IsShown() then return end
+    while #queue > 0 do
+        local data = table.remove(queue, 1)
+        if data.expires >= GetTime() and RollGodDB.celebrations ~= false then return show(data) end
     end
-    f.previewSounds = soundCheck(24, "My celebration sounds", mySounds)
-    f.previewGuildSounds = soundCheck(235, "Guild celebration sounds", guildSounds)
-    f.previews = {}
-    local previews = {{"one", "Natural 1", 88}, {"guildOne", "Guildmate 1", 99}, {"hundred", "Natural 100", 102},
-        {"win", "Tie win", 77}, {"loss", "Tie loss", 77}, {"showdown", "Showdown", 96}}
-    local x = 24
-    for _, preview in ipairs(previews) do
-        local kind, text, width = unpack(preview)
-        f.previews[kind] = button(content, text, x, y+68, width, function()
-            previewCelebration(kind)
-        end)
-        x = x + width + 6
+end
+
+function addon.showCelebration(data)
+    if data.preview then return show(data) end
+    if RollGodDB.celebrations == false then return end
+    if #queue == 3 then table.remove(queue, 1) end
+    data.expires = GetTime() + 5
+    queue[#queue+1] = data
+    showNext()
+end
+
+function addon.hideCelebrationPreview()
+    if banner and banner.preview then banner:Hide() end
+end
+
+function addon.setPersonalCelebrations(enabled)
+    RollGodDB.celebrations = enabled
+    if not enabled then
+        queue = {}
+        if banner and not banner.preview then banner:Hide() end
     end
-    f:HookScript("OnHide", function()
-        if banner then banner:Hide() end
-    end)
-    return function()
-        f.previewSounds:SetChecked(soundEnabled(mySounds))
-        f.previewGuildSounds:SetChecked(soundEnabled(guildSounds))
-    end, y+145
 end

@@ -2,10 +2,9 @@ package-as: RollGod
 
 ignore:
   - .github
-  - Celebrations.lua
+  - CelebrationPreviews.lua
   - Demo.lua
   - Trace.lua
-  - media/CelebrationFeather.tga
   - README.md
   - DEVELOPMENT.md
   - DESIGN.md

@@ -234,7 +234,7 @@ test("personal and guild cues default on, play once at reveal and mute independe
     settings.scroll:SetVerticalScroll(settings.scroll:GetVerticalScrollRange())
     local playFile, playSound = PlaySoundFile, PlaySound
     local ok, err = pcall(function()
-        assert(settings.previewSounds:GetChecked() and settings.previewGuildSounds:GetChecked())
+        assert(settings.personalSounds:GetChecked() and settings.previewGuildSounds:GetChecked())
         assert(not settings.previewStatic)
         local cues = {}
         local function record(id, channel)
@@ -261,7 +261,7 @@ test("personal and guild cues default on, play once at reveal and mute independe
             assertEquals(example[3], cues[i])
         end
 
-        settings.previewSounds:Click()
+        settings.personalSounds:Click()
         assertEquals(false, RollGodDB.celebrationSounds)
         assert(settings.previewGuildSounds:GetChecked())
         preview("one")(1.3)
@@ -272,11 +272,11 @@ test("personal and guild cues default on, play once at reveal and mute independe
         assertEquals(6, #cues)
         assertEquals(victory, cues[6])
 
-        settings.previewSounds:Click()
+        settings.personalSounds:Click()
         settings.previewGuildSounds:Click()
         assertEquals(false, RollGodDB.guildCelebrationSounds)
         SlashCmdList.ROLLGOD("settings")
-        assert(settings.previewSounds:GetChecked() and not settings.previewGuildSounds:GetChecked())
+        assert(settings.personalSounds:GetChecked() and not settings.previewGuildSounds:GetChecked())
         preview("guildOne")(1.3)
         preview("showdown")(1.3)
         preview("hundred")(1.3)
