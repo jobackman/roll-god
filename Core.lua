@@ -31,6 +31,7 @@ end
 
 local function command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd == "run" or cmd == "sync" then addon.invalidateWindow() end
     if cmd == "runs" or cmd == "run" then return addon.runCommand(cmd, arg) end
     if cmd == "sync" then print(prefix .. addon.syncCommand(arg)); return end
     if cmd == "top" then
@@ -41,8 +42,9 @@ local function command(message)
         local scope = arg == "" and "all" or arg
         if labels[scope] then return showStats(scope) end
     end
-    if cmd ~= "" then
-        print(prefix .. "Usage: /rollgod stats [today, week, all], /rollgod top [today, week, all], /rollgod sync [on, off], /rollgod runs or /rollgod run [number, start, end]")
+    if cmd == "" or cmd == "ui" then return addon.toggleWindow() end
+    if cmd ~= "session" then
+        print(prefix .. "Usage: /rollgod opens the window. Commands: session, stats, top, sync, runs, run.")
         return
     end
     local status = "Rolls this session: " .. count
@@ -76,15 +78,18 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         C_Timer.NewTicker(60, function() addon.checkRun() end)
         return addon.startSync()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        addon.invalidateWindow()
         return addon.checkRun()
     elseif event == "PLAYER_LOGOUT" then
         local run = addon.currentRun(RollGodDB)
         if run and not run.outside then run.seen = now() end
         return
     elseif event == "CHAT_MSG_ADDON" then
-        return addon.receive(message, ...)
+        if addon.receive(message, ...) then addon.invalidateWindow() end
+        return
     elseif event == "PLAYER_GUILD_UPDATE" or event == "GUILD_ROSTER_UPDATE" then
         addon.refreshGuild()
+        addon.invalidateWindow()
         if event == "PLAYER_GUILD_UPDATE" and IsInGuild() then C_GuildInfo.GuildRoster() end
         return
     end
@@ -105,6 +110,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         addon.checkRun()
         addon.record(RollGodDB, key, roll)
         addon.changed(key)
+        addon.invalidateWindow()
         count = count + 1
         last = roll
     end

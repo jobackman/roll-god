@@ -4,7 +4,7 @@ local item = "|Hitem:123|h[Test Sword]|h"
 local function status()
     local previous, output = print
     print = function(line) output = line end
-    local ok, err = pcall(SlashCmdList.ROLLGOD, "")
+    local ok, err = pcall(SlashCmdList.ROLLGOD, "session")
     print = previous
     assert(ok, err)
     return tonumber(output:match("session: (%d+)")), output

@@ -94,8 +94,17 @@ function addon.receive(channelPrefix, text, channel, sender)
     local peers = RollGodDB.peers[active.key] or {}
     RollGodDB.peers[active.key] = peers
     local old = peers[name]
-    if not old or snapshot.revision > old.revision then peers[name] = snapshot end
+    local changed = not old or snapshot.revision > old.revision
+    if changed then peers[name] = snapshot end
     if hello then schedule(active, 1 + math.random() * 4) end
+    return changed
+end
+
+function addon.guildRows(scope, now)
+    if active and active.key == guildKey() then
+        return addon.standings(RollGodDB, active.key, active.player, active.roster, scope, now)
+    end
+    return {}
 end
 
 function addon.syncCommand(arg)

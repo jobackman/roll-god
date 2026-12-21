@@ -1,0 +1,223 @@
+local _, addon = ...
+local window, page, scope = nil, 1, "week"
+local periods = { {"today", "Today"}, {"week", "This Week"}, {"all", "All Time"} }
+local pages = {
+    {"Overview", 132768}, {"Guild", 133740}, {"My Luck", 237285},
+    {"Adventures", 134269}, {"Roll History", 134939}, {"Settings", 136243},
+}
+local function label(parent, font, x, y, width, align)
+    local f = parent:CreateFontString(nil, "OVERLAY", font)
+    f:SetPoint("TOPLEFT", x, -y)
+    f:SetWidth(width)
+    f:SetJustifyH(align or "LEFT")
+    f:SetWordWrap(false)
+    return f
+end
+
+local function button(parent, title, x, y, width, click)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width, 24)
+    b:SetPoint("TOPLEFT", x, -y)
+    b:SetText(title)
+    b:SetScript("OnClick", click)
+    return b
+end
+
+local function tooltip(self)
+    if not self.tip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+local function panel(parent, x, y, w, h)
+    local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    p:SetPoint("TOPLEFT", x, -y)
+    p:SetSize(w, h)
+    p:SetBackdrop({bgFile = "Interface/Tooltips/UI-Tooltip-Background",
+        edgeFile = "Interface/Tooltips/UI-Tooltip-Border", edgeSize = 12,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 }})
+    p:SetBackdropColor(.16, .105, .068, .8)
+    p:SetBackdropBorderColor(.65, .46, .26)
+    local bg = p:CreateTexture(nil, "BORDER")
+    bg:SetAllPoints()
+    bg:SetAtlas("Profession-overview-Card")
+    p:SetScript("OnEnter", tooltip)
+    p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return p
+end
+
+local function award(parent, title, icon, x, y, width, height, hero)
+    local p = panel(parent, x, y, width, height)
+    local size = hero and 68 or 46
+    if hero then
+        local mark = p:CreateTexture(nil, "BORDER")
+        mark:SetPoint("RIGHT", -30, 0)
+        mark:SetSize(128, 128)
+        mark:SetTexture(icon)
+        mark:SetTexCoord(.085, .915, .085, .915)
+        mark:SetDesaturated(true)
+        mark:SetBlendMode("ADD")
+        mark:SetVertexColor(1, .76, .38, .16)
+    end
+    local art = p:CreateTexture(nil, "ARTWORK")
+    art:SetSize(size, size)
+    art:SetPoint("LEFT", hero and 34 or 18, 0)
+    art:SetTexture(icon)
+    art:SetTexCoord(.07, .93, .07, .93)
+    local edge = p:CreateTexture(nil, "OVERLAY")
+    edge:SetPoint("CENTER", art)
+    edge:SetSize(size + 6, size + 6)
+    edge:SetAtlas("Professions-Slot-Frame")
+    local left = hero and 126 or 79
+    local w = width - left - 12
+    label(p, hero and "GameFontNormalLarge" or "GameFontNormal", left, hero and 27 or 21, w):SetText(title)
+    p.name = label(p, hero and "GameFontHighlightHuge" or "GameFontHighlightLarge", left, hero and 54 or 43, w)
+    p.detail = label(p, "GameFontHighlight", left, hero and 91 or 69, w)
+    p.detail:SetTextColor(.9, .78, .59)
+    return p
+end
+
+local function buildOverview(f)
+    local o = CreateFrame("Frame", nil, f)
+    o:SetPoint("TOPLEFT", 0, -12)
+    o:SetPoint("BOTTOMRIGHT")
+    o.crown = award(o, "The Roll God", 132768, 14, 81, 664, 142, true)
+    o.Need = award(o, "Need Champion", 132965, 14, 226, 330, 108)
+    o.Greed = award(o, "Greed Champion", 133785, 348, 226, 330, 108)
+    label(o, "GameFontNormalLarge", 19, 350, 600):SetText("My Loot Rolls")
+    o.personal = {}
+    for i, data in ipairs({{"Natural 100s", 135907}, {"Natural 1s", 136129}, {"Hot Streak", 135805}}) do
+        local p = panel(o, 14 + (i-1)*223, 375, 218, 112)
+        label(p, "GameFontNormal", 4, 17, 210, "CENTER"):SetText(data[1])
+        local icon = p:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(34, 34)
+        icon:SetPoint("TOPLEFT", 48, -42)
+        icon:SetTexture(data[2])
+        p.value = label(p, "GameFontHighlightHuge", 96, 47, 105)
+        p.note = label(p, "GameFontHighlightSmall", 4, 85, 210, "CENTER")
+        o.personal[i] = p
+    end
+    return o
+end
+
+local function showAward(p, rows, kind, fallback)
+    local names, score, detail, entries = {}, nil, nil, {}
+    for _, row in ipairs(rows) do
+        local s = kind and row[kind]
+        local eligible = (not kind and row.qualified) or (s and (s.count or 0) >= 10)
+        if eligible then
+            local value = kind and s.sum / s.count or row.score
+            if not score or value > score then score, names, entries = value, {}, {} end
+            if value == score then
+                detail = kind and ("%.1f average  •  %d rolls"):format(value, s.count)
+                    or ("%.2f score  •  %.1f average  •  %d loot rolls"):format(value, row.average, row.count)
+                names[#names+1] = row.name
+                entries[#entries+1] = row.name .. ": " .. detail
+            end
+        end
+    end
+    local rule = kind and ("Highest average with at least 10 " .. kind .. " rolls.")
+        or "At least 20 Need and Greed rolls combined. The score includes 20 extra rolls at 50.5 to balance sample sizes."
+    p.tip = rule .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
+    p.name:SetText(#names > 1 and (names[1] .. " + " .. (#names-1) .. " tied") or names[1] or fallback)
+    if #names > 1 then detail = ("%.2f %s  •  Shared by %d"):format(score, kind and "average" or "score", #names) end
+    p.detail:SetText(detail or (kind and "10 rolls to qualify" or "20 loot rolls to qualify"))
+end
+
+local function overview(o, rows, stats, key)
+    local loot = stats.Loot
+    local count = loot and loot.count or 0
+    local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
+    showAward(o.crown, rows, nil, fallback)
+    if #rows > 0 and not rows[1].qualified then
+        o.crown.detail:SetText(("Your progress: %d / 20 loot rolls"):format(count))
+    end
+    for _, kind in ipairs({"Need", "Greed"}) do showAward(o[kind], rows, kind, "Unclaimed") end
+    local values = loot and {loot.hundreds, loot.ones, loot.bestHot} or {}
+    for i, p in ipairs(o.personal) do
+        p.value:SetText(values[i] or "—")
+        p.note:SetText(i == 3 and "Consecutive rolls above 75" or (count .. " loot rolls"))
+    end
+end
+
+local function refresh()
+    local f = window
+    local key, guild = addon.identity()
+    local now = math.floor(GetServerTime())
+    local stats = addon.stats(RollGodDB, key, scope, now)
+    local rows = addon.guildRows(scope, now)
+    f.heading:SetText(page == 1 and guild or pages[page][1])
+    for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
+    f.period:SetShown(page <= 3)
+    f.overview:SetShown(page == 1)
+    f.list:SetShown(page ~= 1)
+    if page == 1 then overview(f.overview, rows, stats, key) else f.list:render(rows, stats, key) end
+    local total = 0
+    for _, r in ipairs(rows) do total = total + r.count end
+    local status = #rows == 0 and (key == "solo" and "Personal rolls only" or "Waiting for guild reports") or ("%d reporting  •  %d guild loot rolls"):format(#rows, total)
+    if RollGodDB.sharing == false then status = status .. "  •  Sync off" end
+    f.footer:SetText(page <= 2 and status or guild)
+end
+
+local function build()
+    local f = CreateFrame("Frame", "RollGodFrame", UIParent, "ButtonFrameTemplate")
+    f:Hide()
+    f:SetSize(692, 552)
+    f:SetPoint("CENTER", -25, 0)
+    f.Inset:ClearAllPoints()
+    f.Inset:SetPoint("TOPLEFT", 5, -81)
+    f.Inset:SetPoint("BOTTOMRIGHT", -5, 37)
+    f:SetTitle("Roll God")
+    f:SetPortraitToAsset(237285)
+    f:SetMovable(true)
+    f:SetClampedToScreen(true)
+    f:SetToplevel(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    table.insert(UISpecialFrames, f:GetName())
+    f.heading = label(f, "GameFontNormalLarge", 46, 51, 435)
+    f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
+    f.overview = buildOverview(f)
+    f.list = addon.buildList(f, panel, label, button, function() return page end, refresh)
+    f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
+    f.period:SetPoint("TOPRIGHT", -18, -45)
+    f.period:SetWidth(145)
+    f.period:SetupMenu(function(_, root)
+        for _, period in ipairs(periods) do
+            root:CreateRadio(period[2], function() return period[1] == scope end,
+                function() scope = period[1]; f.list.offset = 0; refresh() end)
+        end
+    end)
+    f.tabs = {}
+    for i, data in ipairs(pages) do
+        local t = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+        t:SetPoint("TOPLEFT", f, "TOPRIGHT", -3, i == 6 and -484 or -73 - (i-1)*56)
+        t.Icon:SetSize(40, 40)
+        t.Icon:SetTexture(data[2])
+        t.tooltipText = data[1]
+        t:SetCustomOnMouseUpHandler(function(_, mouse, inside)
+            if mouse == "LeftButton" and inside then page = i; f.list.offset = 0; refresh() end
+        end)
+        f.tabs[i] = t
+    end
+    f:SetScript("OnShow", refresh)
+    return f
+end
+
+-- Coalesce actual roll and guild changes, not unrelated chat traffic.
+function addon.invalidateWindow()
+    if not window or not window:IsShown() or window.pending then return end
+    window.pending = true
+    C_Timer.After(.3, function()
+        window.pending = nil
+        if window:IsShown() then refresh() end
+    end)
+end
+
+function addon.toggleWindow()
+    window = window or build()
+    window:SetShown(not window:IsShown())
+end
