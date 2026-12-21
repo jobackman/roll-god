@@ -41,7 +41,8 @@ test("My Luck defaults to manual when appropriate and keeps loot categories sepa
         assertEquals(2, bins[1].count)
         assertEquals(1, bins[2].count)
         assertEquals(1, bins[10].count)
-        assert(not bins[3].bar:IsShown())
+        assert(bins[1].rim:IsShown())
+        assert(not bins[3].bar:IsShown() and not bins[3].rim:IsShown())
         bins[1]:GetScript("OnEnter")(bins[1])
         assertEquals(bins[1], GameTooltip:GetOwner())
         bins[1]:GetScript("OnLeave")(bins[1])
@@ -61,6 +62,14 @@ test("My Luck defaults to manual when appropriate and keeps loot categories sepa
         assertEquals(0, bins[3].count)
         assertEquals(1, bins[8].count)
         assert(v.chart.marker:IsShown() and not v.chart.empty:IsShown())
+        for i = 1, 8 do
+            event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(4200+i, 99, "[Sword]", YOU))
+        end
+        v.cards.Greed.select:Click()
+        assert(bins[8].rim:IsShown())
+        event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(4209, 99, "[Sword]", YOU))
+        v.cards.Greed.select:Click()
+        assert(bins[8].bar:IsShown() and not bins[8].rim:IsShown())
     end)
     v.selected = nil
     f:Hide()

@@ -37,6 +37,11 @@ local function buildChart(p, label)
         b.bar:SetWidth(39)
         b.bar:SetColorTexture(1, 1, 1)
         b.bar:SetGradient("VERTICAL", CreateColor(.49, .26, .055), CreateColor(.98, .72, .24))
+        b.rim = CreateFrame("Frame", nil, b, "BackdropTemplate")
+        b.rim:SetPoint("TOPLEFT", b.bar, -3, 3)
+        b.rim:SetPoint("BOTTOMRIGHT", b.bar, 3, -3)
+        b.rim:SetBackdrop({edgeFile = "Interface/Tooltips/UI-Tooltip-Border", edgeSize = 10})
+        b.rim:SetBackdropBorderColor(.85, .58, .25)
         b.value = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         b:SetScript("OnEnter", hover)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -70,6 +75,8 @@ local function drawChart(p, kind, s, rows)
         local height = b.count * scale
         b.bar:SetShown(b.count > 0)
         if b.count > 0 then b.bar:SetHeight(height) end
+        -- Two 10px corners need 14px of fill plus the 3px overhang on each end.
+        b.rim:SetShown(height >= 14)
         -- Keep the reference line from cutting through counts above short bars.
         local lift = expected > height and expected - height < 16 and expected or height
         b.value:SetPoint("BOTTOM", 0, 31 + lift)
