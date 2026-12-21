@@ -67,7 +67,7 @@ function addon.appendRoll(record, roll)
 end
 
 function addon.rollFields(row)
-    return row[1], kinds[row[2]], row[3]
+    return row[1], kinds[row[2]], row[3], outcomes[row[8]]
 end
 
 function addon.readRoll(record, row)

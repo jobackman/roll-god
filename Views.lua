@@ -1,13 +1,32 @@
 local _, addon = ...
-local size = 10
+local size, historySize = 10, 8
 local results = {win = "Won", solo = "Uncontested", loss = "Lost", priority = "Need priority"}
 
-local function history(db, record, showIgnored)
+local function matches(record, row, link, id, filters)
+    local _, kind, _, outcome = addon.rollFields(row)
+    if filters.kind and filters.kind ~= kind then return false end
+    if filters.result and (kind == "Manual" or filters.result ~= (outcome or "unknown")) then return false end
+    if filters.quality then
+        if kind == "Manual" then return false end
+        local item = record.byItem and record.byItem[id]
+        local quality = link and tonumber(link:match("|cnIQ(%d+):")) or (item and item.quality)
+        if filters.quality ~= (quality or "unknown") then return false end
+    end
+    if filters.query then
+        local name = link and (link:match("|h%[(.-)%]|h") or link)
+        if not name or not (tostring(id) == filters.query or name:lower():find(filters.query, 1, true)) then return false end
+    end
+    return true
+end
+
+local function history(db, record, showIgnored, filters)
     local rows = {}
     local all = record and record.history or {}
     for i = #all, 1, -1 do
         local row = all[i]
-        if showIgnored or not addon.ignored(db, addon.itemID(addon.rowItem(record, row))) then
+        local link = addon.rowItem(record, row)
+        local id = addon.itemID(link)
+        if (showIgnored or not addon.ignored(db, id)) and (not filters or matches(record, row, link, id, filters)) then
             rows[#rows+1] = row
         end
     end
@@ -122,7 +141,67 @@ local function breakdown(list, label)
     return f
 end
 
-function addon.buildList(parent, panel, label, button, currentPage, refresh)
+local function historyControls(list, label, button, divider, refresh)
+    local bar = CreateFrame("Frame", nil, list)
+    bar:SetAllPoints()
+    bar.filters = {}
+    function bar:set(key, value)
+        self.filters[key] = value
+        list.offset = 0
+        refresh()
+    end
+    local search = CreateFrame("EditBox", nil, bar, "SearchBoxTemplate")
+    search:SetPoint("TOPLEFT", 27, -47)
+    search:SetSize(154, 22)
+    search:SetAutoFocus(false)
+    search.Instructions:SetText("Item name or ID")
+    search:HookScript("OnTextChanged", function(self)
+        local query = self:GetText():lower():match("^%s*(.-)%s*$")
+        bar:set("query", query ~= "" and query or nil)
+    end)
+    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    search:HookScript("OnHide", function(self) self:ClearFocus() end)
+    bar.search = search
+    local menus = {}
+    local function menu(key, x, width, options)
+        local dropdown = CreateFrame("DropdownButton", nil, bar, "WowStyle1DropdownTemplate")
+        dropdown:SetPoint("TOPLEFT", x, -45)
+        dropdown:SetWidth(width)
+        dropdown:SetupMenu(function(_, root)
+            for _, option in ipairs(options) do
+                root:CreateRadio(option[1], function() return bar.filters[key] == option[2] end,
+                    function() bar:set(key, option[2]) end)
+            end
+        end)
+        menus[#menus+1] = dropdown
+    end
+    menu("kind", 189, 111, {{"All rolls"}, {"Need", "Need"}, {"Greed", "Greed"}, {"Manual", "Manual"}})
+    local qualities = {{"All qualities"}}
+    for i = 0, 8 do
+        local name = _G["ITEM_QUALITY" .. i .. "_DESC"]
+        if name then qualities[#qualities+1] = {name, i} end
+    end
+    qualities[#qualities+1] = {"Unknown", "unknown"}
+    menu("quality", 305, 125, qualities)
+    menu("result", 435, 134, {{"All results"}, {"Won", "win"}, {"Lost", "loss"},
+        {"Uncontested", "solo"}, {"Need priority", "priority"}, {"Unknown", "unknown"}})
+    bar.reset = button(bar, "Reset", 575, 46, 68, function()
+        bar.filters = {}
+        for _, dropdown in ipairs(menus) do dropdown:GenerateMenu() end
+        search:SetText("")
+        search:ClearFocus()
+        list.offset = 0
+        refresh()
+    end)
+    label(bar, "GameFontNormal", 24, 84, 250):SetText("Item / location")
+    for _, column in ipairs({{"Choice", 352}, {"Roll", 396}, {"Result", 511}, {"Date", 639}}) do
+        label(bar, "GameFontNormal", column[2]-70, 84, 70, "RIGHT"):SetText(column[1])
+    end
+    divider(bar, 103, 624)
+    return bar
+end
+
+function addon.buildList(parent, panel, label, button, divider, currentPage, refresh)
     local list = panel(parent, 14, 93, 664, 406)
     list.offset = 0
     local heading = label(list, "GameFontNormalLarge", 24, 17, 430)
@@ -146,6 +225,7 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
     show:SetScript("OnClick", function() list.offset = 0; refresh() end)
     list.showIgnored = show
     list.detail = breakdown(list, label)
+    list.bar = historyControls(list, label, button, divider, refresh)
     list:SetScript("OnHide", function(self) self.selected = nil end)
     local function collapse()
         list.selected = nil
@@ -156,7 +236,7 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         if list.selected then
             list.first = math.max(0, math.min(list.last, list.first + n * pageSize))
         else
-            list.offset = math.max(0, math.min(list.last, list.offset + n * (list.manage and size-1 or size)))
+            list.offset = math.max(0, math.min(list.last, list.offset + n * (list.manage and size-1 or historySize)))
         end
         refresh()
     end
@@ -173,7 +253,6 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
     for i = 1, size do
         local b = CreateFrame("Button", nil, list)
         b:SetSize(624, 30)
-        b:SetPoint("TOPLEFT", 20, -45 - (i-1)*30)
         b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
         b.cells = {label(b, "GameFontHighlight", 4, 8, 262), label(b, "GameFontHighlight", 268, 8, 64, "RIGHT"),
             label(b, "GameFontHighlight", 334, 8, 42, "RIGHT"), label(b, "GameFontHighlight", 381, 8, 110, "RIGHT"),
@@ -243,13 +322,13 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         heading:SetText(journal and "Personal rolls  •  Last 30 days" or editing and "Ignored items  •  Personal only" or "Guild sharing")
         visibility:SetText(RollGodDB.hideMinimap and "Show minimap icon" or "Hide minimap icon")
         toggle:SetText(RollGodDB.sharing == false and "Enable sharing" or "Disable sharing")
-        local rows = journal and history(db, record, show:GetChecked()) or editing and rules(db) or {
+        local rows = journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {
             addon.syncCommand(""), "Share roll summaries with guildmates. Item links and individual rolls stay private.",
             "Turning sharing off stops sending and receiving. Others may retain earlier summaries."}
-        local perPage = editing and size-1 or size
+        local perPage = editing and size-1 or historySize
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
-        hint:SetText(journal and (#rows .. " entries  •  Click rows with gold results  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
+        hint:SetText(journal and (#rows .. " entries  •  Gold results open details  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
         local selected
         if journal and self.selected then
             for _, row in ipairs(rows) do
@@ -261,6 +340,7 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         self.back:SetShown(selected ~= nil)
         show:SetShown(journal and not selected)
         summary:SetShown(journal and not selected)
+        self.bar:SetShown(journal and not selected)
         if selected then
             local players = selected.players
             self.last = math.floor((#players-1)/pageSize)*pageSize
@@ -275,6 +355,8 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         for i, b in ipairs(self.entries) do
             local row = (not editing or i > 1) and rows[self.offset+i-(editing and 1 or 0)] or nil
             if selected then row = i == 1 and self.selected or nil end
+            if journal and i > historySize then row = nil end
+            b:SetPoint("TOPLEFT", 20, -(journal and not selected and 110 or 45) - (i-1)*30)
             b.row = journal and row or nil
 
             b:SetShown(row ~= nil or (i == 1 and #rows == 0))
@@ -283,7 +365,8 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
             b.action:SetShown(editing and row ~= nil)
             b.cells[1]:SetWidth(general and 610 or 262)
             local link
-            local cells = {"Nothing recorded yet."}
+            local filtered = journal and next(self.bar.filters)
+            local cells = {filtered and "No matching rolls." or "Nothing recorded yet."}
             if row and journal then
                 local roll = addon.readRoll(record, row)
                 link = roll.item
@@ -299,7 +382,7 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
                     b.tip = b.tip .. (ignored and "\nRight-click to include this item." or "\nRight-click to ignore this item.")
                 end
                 cells = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind,
-                    roll.value > 0 and roll.value or "—", results[roll.outcome] or "", date("%b %d %H:%M", roll.at)}
+                    roll.value > 0 and roll.value or "—", results[roll.outcome] or (roll.kind == "Manual" and "" or "—"), date("%b %d %H:%M", roll.at)}
             elseif row and editing then
                 b.id = row
                 local ignored = addon.ignored(db, row)
