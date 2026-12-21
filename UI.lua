@@ -30,6 +30,23 @@ local function tooltip(self)
     GameTooltip:Show()
 end
 
+local cardAtlas = "Profession-overview-Card"
+local card = C_Texture.GetAtlasInfo(cardAtlas)
+-- Exclude the baked-in frame and bevel before stretching the artwork.
+-- Only the backdrop should draw a border, regardless of panel size.
+local function cardBackground(p)
+    if not card then return end
+    local dx = (card.rightTexCoord - card.leftTexCoord) * 16 / card.width
+    local dy = (card.bottomTexCoord - card.topTexCoord) * 16 / card.height
+    local bg = p:CreateTexture(nil, "BORDER")
+    bg:SetPoint("TOPLEFT", 3, -3)
+    bg:SetPoint("BOTTOMRIGHT", -3, 3)
+    -- Use the sheet directly: these coordinates are absolute, not atlas-relative.
+    bg:SetTexture(card.file or card.filename)
+    bg:SetTexCoord(card.leftTexCoord + dx, card.rightTexCoord - dx,
+        card.topTexCoord + dy, card.bottomTexCoord - dy)
+end
+
 local function panel(parent, x, y, w, h)
     local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     p:SetPoint("TOPLEFT", x, -y)
@@ -39,9 +56,7 @@ local function panel(parent, x, y, w, h)
         insets = { left = 2, right = 2, top = 2, bottom = 2 }})
     p:SetBackdropColor(.16, .105, .068, .8)
     p:SetBackdropBorderColor(.65, .46, .26)
-    local bg = p:CreateTexture(nil, "BORDER")
-    bg:SetAllPoints()
-    bg:SetAtlas("Profession-overview-Card")
+    cardBackground(p)
     p:SetScript("OnEnter", tooltip)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return p

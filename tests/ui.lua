@@ -20,6 +20,26 @@ test("all six tabs reuse the same window and show the appropriate period control
     f:Hide()
 end)
 
+test("tall and short panels use only the interior of the Professions card", function()
+    local f = openOverview()
+    local a = C_Texture.GetAtlasInfo("Profession-overview-Card")
+    for _, panel in ipairs({f.list, f.luck.chart, f.overview.crown}) do
+        local found = false
+        for _, t in ipairs({panel:GetRegions()}) do
+            if t.GetTexture and t:GetTexture() == (a.file or a.filename) then
+                local left, top, _, bottom, right = t:GetTexCoord()
+                local dx = (a.rightTexCoord - a.leftTexCoord) * 16 / a.width
+                local dy = (a.bottomTexCoord - a.topTexCoord) * 16 / a.height
+                assert(math.abs(left - a.leftTexCoord - dx) < .0001 and math.abs(right - a.rightTexCoord + dx) < .0001)
+                assert(math.abs(top - a.topTexCoord - dy) < .0001 and math.abs(bottom - a.bottomTexCoord + dy) < .0001)
+                found = true
+            end
+        end
+        assert(found)
+    end
+    f:Hide()
+end)
+
 test("My Luck defaults to manual when appropriate and keeps loot categories separate", function()
     local saved = RollGodDB
     RollGodDB = {records = {}, peers = {}}
