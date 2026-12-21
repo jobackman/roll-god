@@ -8,6 +8,13 @@ local function cutoff(scope, now)
     return today * day
 end
 
+local function streak(s, value)
+    s.hot = value > 75 and s.hot + 1 or 0
+    s.cold = value < 25 and s.cold + 1 or 0
+    s.bestHot = math.max(s.bestHot, s.hot)
+    s.bestCold = math.max(s.bestCold, s.cold)
+end
+
 local function add(totals, kind, value)
     local s = totals[kind]
     if not s then
@@ -23,10 +30,7 @@ local function add(totals, kind, value)
     if value == 100 then s.hundreds = s.hundreds + 1 end
     local bin = math.ceil(value / 10)
     s.bins[bin] = s.bins[bin] + 1
-    s.hot = value > 75 and s.hot + 1 or 0
-    s.cold = value < 25 and s.cold + 1 or 0
-    s.bestHot = math.max(s.bestHot, s.hot)
-    s.bestCold = math.max(s.bestCold, s.cold)
+    streak(s, value)
 end
 
 local function accumulate(totals, kind, value)
@@ -34,39 +38,249 @@ local function accumulate(totals, kind, value)
     if kind ~= "Manual" then add(totals, "Loot", value) end
 end
 
+-- These two quest/reputation drops were verified in Forever's Stratholme loot.
+-- The guild rule is fixed. Personal false overrides explicitly include a default.
+addon.defaults = {[12735] = "Frayed Abomination Stitching", [12843] = "Corruptor's Scourgestone"}
+function addon.ignored(db, id, guild)
+    if not id then return false end
+    if not guild and db.filters and db.filters[id] ~= nil then return db.filters[id] end
+    return addon.defaults[id] ~= nil
+end
+
+function addon.filter(db, id, ignore)
+    db.filters = db.filters or {}
+    if ignore == (addon.defaults[id] ~= nil) then db.filters[id] = nil else db.filters[id] = ignore end
+end
+
+-- Per-item lifetime contribution: count, sum, min, max, ones, hundreds, ten bins.
+-- Keep it even when its last link drops out of 30-day history.
+local function indexItem(record, roll, resultOnly)
+    if roll.kind == "Manual" then return end
+    local id = addon.itemID(roll.item) or 0
+    -- Preserve exact default streaks independently of raw totals. Arbitrary
+    -- personal subsets cannot recover the order of already pruned results.
+    if not resultOnly and roll.value > 0 and not addon.defaults[id] then
+        record.standard = record.standard or {}
+        for _, name in ipairs({roll.kind, "Loot"}) do
+            local s = record.standard[name] or {hot = 0, cold = 0, bestHot = 0, bestCold = 0}
+            streak(s, roll.value)
+            record.standard[name] = s
+        end
+    end
+    record.byItem = record.byItem or {}
+    local item = record.byItem[id] or {}
+    record.byItem[id] = item
+    if id > 0 and not item.quality then item.quality = tonumber(roll.item:match("|cnIQ(%d+):")) end
+    if id > 0 and not item.class and C_Item and C_Item.GetItemInfoInstant then
+        local _, _, _, _, _, class, subclass = C_Item.GetItemInfoInstant(id)
+        item.class, item.subclass = class, subclass
+    end
+    if roll.value > 0 and not resultOnly then
+        local v = roll.value
+        local s = item[roll.kind] or {0,0,v,v,0,0,0,0,0,0,0,0,0,0,0,0}
+        item[roll.kind] = s
+        s[1], s[2] = s[1]+1, s[2]+v
+        s[3], s[4] = math.min(s[3], v), math.max(s[4], v)
+        if v == 1 then s[5] = s[5]+1 elseif v == 100 then s[6] = s[6]+1 end
+        local bin = 6 + math.ceil(v/10)
+        s[bin] = s[bin]+1
+    end
+    if roll.outcome then
+        item[roll.outcome] = (item[roll.outcome] or 0) + 1
+        if roll.outcome == "loss" then
+            item.streak = (item.streak or 0)+1
+            item.longest = math.max(item.longest or 0, item.streak)
+        elseif roll.outcome == "win" then
+            item.streak = 0
+        end
+    end
+end
+
+local function runRoll(run, roll)
+    if roll.value == 0 then return end
+    local id = addon.itemID(roll.item)
+    if not addon.defaults[id] then accumulate(run.totals, roll.kind, roll.value) end
+    if roll.kind == "Manual" then return end
+    -- Retained visits can outlive item links in the history dictionary.
+    -- Store enough to recalculate personal highlights, never peer details.
+    run.dice = run.dice or {}
+    run.dice[#run.dice+1] = {id or 0, roll.kind == "Need" and 1 or 2, roll.value}
+    local h = {kind = roll.kind, value = roll.value, item = roll.item}
+    if not run.high or h.value > run.high.value then run.high = h end
+    if not run.low or h.value < run.low.value then run.low = h end
+end
+
+function addon.personalRun(db, run)
+    if not run.dice then return run.totals, run.high, run.low end
+    local totals, high, low = {Manual = run.totals.Manual}
+    local record = db.records[run.key]
+    local function linkFor(id, kind, value)
+        for _, h in ipairs({run.high, run.low}) do
+            if h.kind == kind and h.value == value and (addon.itemID(h.item) or 0) == id then return h.item end
+        end
+        for _, row in ipairs(record and record.history or {}) do
+            if row[6] == run.id and row[3] == value then
+                local link = addon.rowItem(record, row)
+                if addon.itemID(link) == id then return link end
+            end
+        end
+        if id > 0 then return "Item " .. id end
+    end
+    for _, die in ipairs(run.dice) do
+        local id, kind, value = die[1], die[2] == 1 and "Need" or "Greed", die[3]
+        if not addon.ignored(db, id) then
+            accumulate(totals, kind, value)
+            local h = {kind = kind, value = value, id = id}
+            if not high or value > high.value then high = h end
+            if not low or value < low.value then low = h end
+        end
+    end
+    if high then high.item = linkFor(high.id, high.kind, high.value) end
+    if low then low.item = linkFor(low.id, low.kind, low.value) end
+    return totals, high, low
+end
+
+-- Recover every still-identifiable item before pruning v1/v2 history. Never
+-- invent IDs or results for already expired rolls. Only rebuild complete runs.
+function addon.upgradeItems(db)
+    local visits = {}
+    for _, record in pairs(db.records) do
+        record.byItem, record.standard = nil, nil
+        local numeric = 0
+        for _, row in ipairs(record.history) do
+            local roll = row.at and row or addon.readRoll(record, row)
+            indexItem(record, roll)
+            if roll.value > 0 then numeric = numeric+1 end
+            if roll.runID then
+                local list = visits[roll.runID] or {}
+                list[#list+1] = roll
+                visits[roll.runID] = list
+            end
+        end
+        record.unindexed = numeric < record.revision or nil
+    end
+    for _, run in ipairs(db.runs or {}) do
+        local list = visits[run.id]
+        local totals = run.totals or {}
+        if list and #list == (totals.Loot and totals.Loot.count or 0) + (totals.Manual and totals.Manual.count or 0) then
+            run.totals, run.high, run.low, run.dice = {}, nil, nil, nil
+            for _, roll in ipairs(list) do runRoll(run, roll) end
+        end
+    end
+end
+
+-- The numeric chat line normally precedes the final drop. Enrich its existing
+-- row in place; either source may arrive first or repeat, including after reload.
 function addon.record(db, key, roll)
     local record = db.records[key]
     if not record then
         record = { history = {}, totals = {}, revision = 0 }
         db.records[key] = record
     end
-    -- Once a day is enough during a long session. Also prune on login.
+    if roll.handle then
+        for i = #record.history, 1, -1 do
+            local row = record.history[i]
+            if roll.at - row[1] > 600 then break end
+            if row[7] == roll.handle then
+                if row[8] or not roll.outcome or row[3] ~= roll.value
+                    or addon.itemID(addon.rowItem(record, row)) ~= addon.itemID(roll.item) then return end
+                addon.setResult(row, roll)
+                indexItem(record, roll, true)
+                return "updated"
+            end
+        end
+    end
     local previous = record.history[#record.history]
     if previous and addon.rollFields(previous) < cutoff("today", roll.at) then addon.pruneHistory(record, roll.at) end
-    accumulate(record.totals, roll.kind, roll.value)
     local run = db.runs and db.runs[1]
     if run and not run.ended and not run.outside and run.key == key then
         roll.runID = run.id
-        accumulate(run.totals, roll.kind, roll.value)
-        if roll.kind ~= "Manual" then
-            local highlight = { kind = roll.kind, value = roll.value, item = roll.item }
-            if not run.high or roll.value > run.high.value then run.high = highlight end
-            if not run.low or roll.value < run.low.value then run.low = highlight end
-        end
+        runRoll(run, roll)
     end
+    indexItem(record, roll)
     addon.appendRoll(record, roll)
+    if roll.value == 0 then return "updated" end -- priority loss, not a bad roll
+    accumulate(record.totals, roll.kind, roll.value)
     record.revision = record.revision + 1
+    return "new"
 end
 
-function addon.stats(db, key, scope, now)
+local function subtract(totals, kind, contribution)
+    local s = totals[kind]
+    s.count, s.sum = s.count-contribution[1], s.sum-contribution[2]
+    if s.count == 0 then totals[kind] = nil; return end
+    s.ones, s.hundreds = s.ones-contribution[5], s.hundreds-contribution[6]
+    for i = 1, 10 do s.bins[i] = s.bins[i]-contribution[6+i] end
+    -- Exact order no longer exists after pruning.
+    s.bestHot, s.bestCold, s.hot, s.cold = nil, nil, nil, nil
+    s.min, s.max = nil, nil
+end
+
+local function lifetime(db, record, guild)
+    local totals = {}
+    for kind, raw in pairs(record.totals) do
+        local s = {}
+        for k, v in pairs(raw) do s[k] = v end
+        s.bins = {unpack(raw.bins)}
+        totals[kind] = s
+    end
+    for id, item in pairs(record.byItem) do
+        if addon.ignored(db, id, guild) then
+            for _, kind in ipairs({"Need", "Greed"}) do
+                if item[kind] then
+                    subtract(totals, kind, item[kind])
+                    subtract(totals, "Loot", item[kind])
+                end
+            end
+        end
+    end
+    if not record.unindexed then
+        if guild or not next(db.filters or {}) then
+            for name, s in pairs(record.standard or {}) do
+                totals[name].bestHot, totals[name].bestCold = s.bestHot, s.bestCold
+            end
+        end
+        for id, item in pairs(record.byItem) do
+            if not addon.ignored(db, id, guild) then
+                for _, kind in ipairs({"Need", "Greed"}) do
+                    local part = item[kind]
+                    if part then
+                        for _, name in ipairs({kind, "Loot"}) do
+                            local s = totals[name]
+                            s.min, s.max = math.min(s.min or 101, part[3]), math.max(s.max or 0, part[4])
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return totals
+end
+
+function addon.stats(db, key, scope, now, guild)
     local record = db.records[key]
     if not record then return {} end
-    if scope == "all" then return record.totals end
     local since = cutoff(scope, now)
+    if scope == "all" then
+        local filtered = false
+        for id in pairs(addon.defaults) do
+            if record.byItem and record.byItem[id] and addon.ignored(db, id, guild) then filtered = true end
+        end
+        if not guild then
+            for id, ignore in pairs(db.filters or {}) do
+                if ignore and record.byItem and record.byItem[id] then filtered = true; break end
+            end
+        end
+        if not filtered then return record.totals end
+        if record.pruned or record.unindexed then return lifetime(db, record, guild) end
+        since = 0
+    end
     local totals = {}
-    for _, roll in ipairs(record.history) do
-        local at, kind, value = addon.rollFields(roll)
-        if at >= since then accumulate(totals, kind, value) end
+    for _, row in ipairs(record.history) do
+        local at, kind, value = addon.rollFields(row)
+        if at >= since and value > 0 and not addon.ignored(db, addon.itemID(addon.rowItem(record, row)), guild) then
+            accumulate(totals, kind, value)
+        end
     end
     return totals
 end

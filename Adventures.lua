@@ -133,7 +133,7 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh)
     local best = label(personal, "GameFontHighlight", 14, 30, 420)
     local worst = label(personal, "GameFontHighlight", 14, 49, 420)
 
-    function view:render(key, now, visits)
+    function view:render(key, now, visits, db)
         local runs, index = {}, 1
         for _, run in ipairs(visits or {}) do
             if run.key == key then
@@ -204,7 +204,7 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh)
         end
         local m = run.totals.Manual
         manual:SetText(m and ("Manual: %d rolls, %.1f avg"):format(m.count, m.sum/m.count) or "")
-        local high, low = run.high, run.low
+        local _, high, low = addon.personalRun(db, run)
         best:SetText(high and itemText(high) or "No personal loot rolls this visit.")
         worst:SetText(low and low.value ~= high.value and itemText(low) or "")
         personal.tip = best:GetText() .. "\n" .. (worst:GetText() or "")

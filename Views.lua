@@ -1,89 +1,188 @@
 local _, addon = ...
 local size = 10
-local function lastPage(count)
-    return math.max(0, math.floor((count-1)/size)*size)
+local results = {win = "Won", solo = "Uncontested", loss = "Lost", priority = "Need priority"}
+local function itemName(id)
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    return (name ~= "Unknown" and name) or addon.defaults[id] or ("Item " .. id)
 end
 
-local function content(page, record, offset)
-    local lines, heading = {}, nil
-    if page == 5 then
-        heading = "Personal rolls  •  Last 30 days"
-        local history = record and record.history or {}
-        offset = math.min(offset, lastPage(#history))
-        for i = #history-offset, math.max(1, #history-offset-size+1), -1 do
-            local roll = addon.readRoll(record, history[i])
-            lines[#lines+1] = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind, roll.value, date("%b %d %H:%M", roll.at)}
+local function history(db, record, showIgnored)
+    local rows = {}
+    local all = record and record.history or {}
+    for i = #all, 1, -1 do
+        local row = all[i]
+        if showIgnored or not addon.ignored(db, addon.itemID(addon.rowItem(record, row))) then
+            rows[#rows+1] = row
         end
-        return heading, lines, #history, offset
-    else
-        heading = "Guild sharing"
-        lines[1] = {addon.syncCommand("")}
-        lines[2] = {"Share roll summaries with guildmates. Item links and individual rolls stay private."}
-        lines[3] = {"Turning sharing off stops sending and receiving. Others may retain earlier summaries."}
     end
-    return heading, lines, #lines, 0
+    return rows
+end
+
+local function rules(db)
+    local ids = {}
+    for id in pairs(addon.defaults) do ids[#ids+1] = id end
+    for id in pairs(db.filters or {}) do if not addon.defaults[id] then ids[#ids+1] = id end end
+    table.sort(ids)
+    return ids
+end
+
+local function describe(record, roll, id)
+    local lines = {roll.item or roll.instance or roll.zone or "Manual roll"}
+    if roll.item and (roll.instance or roll.zone) then lines[#lines+1] = roll.instance or roll.zone end
+    if roll.outcome then
+        lines[#lines+1] = ("%s  •  Winning roll: %d  •  %d numeric rolls"):format(results[roll.outcome], roll.winning, roll.competitors)
+        if roll.outcome == "win" and roll.runner and roll.runner > 0 then
+            lines[#lines+1] = "Runner-up: " .. roll.runner
+        end
+        if roll.tied then lines[#lines+1] = "Tied highest rolls" end
+    end
+    if id then
+        local s = record.byItem and record.byItem[id]
+        if s and (s.win or s.loss or s.priority or s.solo) then
+            lines[#lines+1] = ("All time: %d contested wins, %d losses"):format(s.win or 0, s.loss or 0)
+            lines[#lines+1] = ("%d uncontested wins, %d priority losses"):format(s.solo or 0, s.priority or 0)
+            if s.longest then lines[#lines+1] = "Longest competitive losing streak: " .. s.longest end
+        end
+    end
+    return table.concat(lines, "\n")
 end
 
 function addon.buildList(parent, panel, label, button, currentPage, refresh)
     local list = panel(parent, 14, 93, 664, 406)
     list.offset = 0
-    local titles = {label(list, "GameFontNormal", 24, 21, 610),
-        label(list, "GameFontNormal", 306, 21, 85, "RIGHT"),
-        label(list, "GameFontNormal", 395, 21, 104, "RIGHT"),
-        label(list, "GameFontNormal", 506, 21, 130, "RIGHT")}
-    local entries = {}
-    for i = 1, size do
-        local b = CreateFrame("Frame", nil, list)
-        b:SetSize(624, 30)
-        b:SetPoint("TOPLEFT", 20, -43 - (i-1)*30)
-        b.cells = {label(b, "GameFontHighlight", 4, 8, 280), label(b, "GameFontHighlight", 286, 8, 85, "RIGHT"),
-            label(b, "GameFontHighlight", 375, 8, 104, "RIGHT"), label(b, "GameFontHighlight", 486, 8, 130, "RIGHT")}
-        entries[i] = b
-    end
+    local heading = label(list, "GameFontNormalLarge", 24, 17, 430)
+    local hint = label(list, "GameFontHighlightSmall", 120, 371, 424, "CENTER")
+    local show = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
+    show:SetPoint("TOPLEFT", 508, -10)
+    label(show, "GameFontHighlight", 30, 9, 118):SetText("Show ignored")
+    show:SetScript("OnClick", function() list.offset = 0; refresh() end)
+    list.showIgnored = show
     local function move(n)
-        list.offset = math.max(0, math.min(list.last, list.offset + n * size))
+        list.offset = math.max(0, math.min(list.last, list.offset + n * (list.manage and size-1 or size)))
         refresh()
     end
     local prev = button(list, "Previous", 21, 364, 95, function() move(-1) end)
     local nextPage = button(list, "Next", 548, 364, 95, function() move(1) end)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta) move(delta > 0 and -1 or 1) end)
-    local toggle = button(list, "", 24, 165, 165, function()
+    local function change(id)
+        addon.filter(list.db, id, not addon.ignored(list.db, id))
+        GameTooltip:Hide()
+        refresh()
+    end
+    list.entries = {}
+    for i = 1, size do
+        local b = CreateFrame("Button", nil, list)
+        b:SetSize(624, 30)
+        b:SetPoint("TOPLEFT", 20, -45 - (i-1)*30)
+        b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+        b:RegisterForClicks("RightButtonUp")
+        b.cells = {label(b, "GameFontHighlight", 4, 8, 262), label(b, "GameFontHighlight", 268, 8, 64, "RIGHT"),
+            label(b, "GameFontHighlight", 334, 8, 42, "RIGHT"), label(b, "GameFontHighlight", 381, 8, 110, "RIGHT"),
+            label(b, "GameFontHighlightSmall", 495, 9, 124, "RIGHT")}
+        b.action = button(b, "", 507, 3, 110, function() change(b.id) end)
+        b:SetScript("OnClick", function(self)
+            if self.id and currentPage() == 5 then change(self.id) end
+        end)
+        b:SetScript("OnEnter", function(self)
+            if not self.tip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        list.entries[i] = b
+    end
+
+    local settings = CreateFrame("Frame", nil, list)
+    settings:SetAllPoints()
+    local toggle = button(settings, "", 24, 165, 165, function()
         addon.syncCommand(RollGodDB.sharing == false and "on" or "off")
         refresh()
     end)
-    local minimap = label(list, "GameFontNormal", 24, 225, 300)
-    minimap:SetText("Minimap")
-    local visibility = button(list, "", 24, 254, 165, function()
-        addon.minimapCommand("")
+    label(settings, "GameFontNormal", 24, 225, 300):SetText("Minimap")
+    local visibility = button(settings, "", 24, 254, 165, function() addon.minimapCommand(""); refresh() end)
+    button(settings, "Reset icon", 200, 254, 130, function() addon.minimapCommand("reset"); refresh() end)
+    local function manage(enabled)
+        list.manage, list.offset = enabled, 0
         refresh()
-    end)
-    local reset = button(list, "Reset icon", 200, 254, 130, function()
-        addon.minimapCommand("reset")
+    end
+    list.manageButton = button(settings, "Ignored items", 24, 320, 165, function() manage(true) end)
+    label(settings, "GameFontHighlightSmall", 200, 327, 420):SetText("Personal filters never change guild standings.")
+    local controls = CreateFrame("Frame", nil, list)
+    controls:SetSize(620, 30)
+    controls:SetPoint("TOPLEFT", 22, -42)
+    local input = CreateFrame("EditBox", nil, controls, "InputBoxTemplate")
+    input:SetAutoFocus(false)
+    input:SetSize(192, 24)
+    input:SetPoint("TOPLEFT", 6, 0)
+    input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local function add()
+        local text = input:GetText()
+        local id = tonumber(text:match("|Hitem:(%d+)") or text:match("^%s*(%d+)%s*$"))
+        if not id or id < 1 or id > 2147483647 then hint:SetText("Enter an item ID or link."); return end
+        addon.filter(list.db, id, true)
+        input:SetText("")
+        input:ClearFocus()
         refresh()
+    end
+    input:SetScript("OnEnterPressed", add)
+    input:SetScript("OnReceiveDrag", function()
+        local kind, id = GetCursorInfo()
+        if kind == "item" then input:SetText(tostring(id)); ClearCursor() end
     end)
-    function list:render(record)
-        local page = currentPage()
-        local heading, lines, total, offset = content(page, record, self.offset)
-        if type(heading) == "string" then heading = {heading} end
-        for i, t in ipairs(titles) do t:SetText(heading[i] or "") end
-        self.last = lastPage(total)
-        self.offset = offset
-        if #lines == 0 then lines[1] = {"Nothing recorded yet."} end
-        for i, b in ipairs(entries) do
-            local data = lines[i]
-            b:SetShown(data ~= nil)
-            b.cells[1]:SetWidth(data and data[2] and 280 or 610)
-            for j, cell in ipairs(b.cells) do cell:SetText(data and data[j] or "") end
-        end
+    list.input = input
+    button(controls, "Ignore ID", 210, 0, 100, add)
+    button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
+    button(controls, "Back", 510, 0, 110, function() manage(false) end)
+    function list:render(db, record)
+        local journal = currentPage() == 5
+        if journal then self.manage = false end
+        self.db = db
+        local editing = self.manage == true
+        local general = not journal and not editing
+        settings:SetShown(general)
+        controls:SetShown(editing)
+        show:SetShown(journal)
+        heading:SetText(journal and "Personal rolls  •  Last 30 days" or editing and "Ignored items  •  Personal only" or "Guild sharing")
+        visibility:SetText(RollGodDB.hideMinimap and "Show minimap icon" or "Hide minimap icon")
+        toggle:SetText(RollGodDB.sharing == false and "Enable sharing" or "Disable sharing")
+        local rows = journal and history(db, record, show:GetChecked()) or editing and rules(db) or {
+            addon.syncCommand(""), "Share roll summaries with guildmates. Item links and individual rolls stay private.",
+            "Turning sharing off stops sending and receiving. Others may retain earlier summaries."}
+        local perPage = editing and size-1 or size
+        self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
+        self.offset = math.min(self.last, self.offset)
+        hint:SetText(journal and (#rows .. " entries  •  Right-click an item to filter it") or editing and "Default exclusions always apply to guild competition." or "")
         prev:SetShown(self.offset > 0)
         nextPage:SetShown(self.offset < self.last)
-        minimap:SetShown(page == 6)
-        visibility:SetShown(page == 6)
-        reset:SetShown(page == 6)
-        visibility:SetText(RollGodDB.hideMinimap and "Show minimap icon" or "Hide minimap icon")
-        toggle:SetShown(page == 6)
-        toggle:SetText(RollGodDB.sharing == false and "Enable sharing" or "Disable sharing")
+        for i, b in ipairs(self.entries) do
+            local row = (not editing or i > 1) and rows[self.offset+i-(editing and 1 or 0)] or nil
+            b:SetShown(row ~= nil or (i == 1 and #rows == 0))
+            b.id, b.tip = nil, nil
+            b:SetAlpha(1)
+            b.action:SetShown(editing and row ~= nil)
+            b.cells[1]:SetWidth(general and 610 or 262)
+            local cells = {"Nothing recorded yet."}
+            if row and journal then
+                local roll = addon.readRoll(record, row)
+                b.id = addon.itemID(roll.item)
+                b.tip = describe(record, roll, b.id)
+                local ignored = addon.ignored(db, b.id)
+                if ignored then b:SetAlpha(.5) end
+                if b.id then
+                    b.tip = b.tip .. (ignored and "\nRight-click to include this item." or "\nRight-click to ignore this item.")
+                end
+                cells = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind,
+                    roll.value > 0 and roll.value or "—", results[roll.outcome] or "", date("%b %d %H:%M", roll.at)}
+            elseif row and editing then
+                b.id = row
+                local ignored = addon.ignored(db, row)
+                cells = {itemName(row), row, "", addon.defaults[row] and "Default" or "Personal"}
+                b.action:SetText(ignored and "Include" or "Ignore")
+            elseif row then cells = {row} end
+            for j, cell in ipairs(b.cells) do cell:SetText(cells[j] or "") end
+        end
     end
     return list
 end

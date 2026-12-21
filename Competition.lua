@@ -6,15 +6,16 @@ local function week(day)
     return day - (day + 3) % 7
 end
 
--- RollGod1: H (hello + request) or S (snapshot), UTC day, revision,
+-- RollGod2: H (hello + request) or S (snapshot), UTC day, revision,
 -- then count/sum pairs by scope and kind. Never transmit names or history.
 function addon.encode(db, key, now, hello)
-    local record = db.records[key]
-    local fields = { hello and "H" or "S", math.floor(now / 86400), record and record.revision or 0 }
+    -- Revision tracks eligible rolls, never the number of unfiltered records.
+    local fields = { hello and "H" or "S", math.floor(now / 86400), 0 }
     for _, scope in ipairs(scopes) do
-        local stats = addon.stats(db, key, scope, now)
+        local stats = addon.stats(db, key, scope, now, true)
         for _, kind in ipairs(kinds) do
             local s = stats[kind]
+            if scope == "all" and s then fields[3] = fields[3] + s.count end
             fields[#fields + 1] = s and s.count or 0
             fields[#fields + 1] = s and s.sum or 0
         end
@@ -63,7 +64,7 @@ function addon.standings(db, key, player, roster, scope, now)
         rows[#rows + 1] = { name = name, isPlayer = name == player, received = received, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
             score = (sum + 1010) / (count + 20), qualified = count >= 20 }
     end
-    add(player, addon.stats(db, key, scope, now))
+    add(player, addon.stats(db, key, scope, now, true))
     for name, peer in pairs(db.peers[key] or {}) do
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then

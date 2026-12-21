@@ -80,5 +80,5 @@ function addon.capture(event, message)
         recent[#recent + 1] = id
         if #recent > 64 then table.remove(recent, 1) end
     end
-    return { kind = kind, value = value, item = item }
+    return { kind = kind, value = value, item = item, handle = id ~= "0" and tonumber(id) or nil }
 end

@@ -23,8 +23,8 @@ local function showStats(scope)
     for _, kind in ipairs({ "Loot", "Need", "Greed", "Manual" }) do
         local s = totals[kind]
         if s then
-            print(("%s: %d rolls, avg %.1f, range %d–%d, 1s: %d, 100s: %d, best streaks (>75 / <25): %d / %d")
-                :format(kind, s.count, s.sum / s.count, s.min, s.max, s.ones, s.hundreds, s.bestHot, s.bestCold))
+            print(("%s: %d rolls, avg %.1f, range %s–%s, 1s: %d, 100s: %d, best streaks (>75 / <25): %s / %s")
+                :format(kind, s.count, s.sum / s.count, s.min or "?", s.max or "?", s.ones, s.hundreds, s.bestHot or "?", s.bestCold or "?"))
         end
     end
 end
@@ -71,6 +71,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         SlashCmdList.ROLLGOD = addon.command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
         self:RegisterEvent("CHAT_MSG_LOOT")
+        self:RegisterEvent("LOOT_HISTORY_UPDATE_DROP")
         self:RegisterEvent("PLAYER_LOGIN")
         return
     elseif event == "PLAYER_LOGIN" then
@@ -105,9 +106,15 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
 
     -- Forever can protect unrelated chat during combat. Even comparing a
     -- secret message with a reset notice or indexing a string method can fail.
-    if issecretvalue(message) or type(message) ~= "string" then return end
-    if event == "CHAT_MSG_SYSTEM" and addon.resetNotice(message) then addon.invalidateWindow() end
-    local roll = addon.capture(event, message)
+    local roll
+    if event == "LOOT_HISTORY_UPDATE_DROP" then
+        local ok, result = pcall(addon.dropResult, message, ...)
+        if ok then roll = result end
+    else
+        if issecretvalue(message) or type(message) ~= "string" then return end
+        if event == "CHAT_MSG_SYSTEM" and addon.resetNotice(message) then addon.invalidateWindow() end
+        roll = addon.capture(event, message)
+    end
     if roll then
         roll.at = now()
         roll.zone = GetRealZoneText()
@@ -117,10 +124,12 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         end
         local key = addon.identity()
         addon.checkRun()
-        addon.record(RollGodDB, key, roll)
-        addon.changed(key)
-        addon.invalidateWindow()
-        count = count + 1
-        last = roll
+        local recorded = addon.record(RollGodDB, key, roll)
+        if recorded then addon.invalidateWindow() end
+        if recorded == "new" then
+            addon.changed(key)
+            count = count + 1
+            last = roll
+        end
     end
 end)

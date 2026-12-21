@@ -221,7 +221,7 @@ test("overview distinguishes empty, provisional and shared crowns", function()
             local group = (":%d:%d:0:0:0:0"):format(count, count*70)
             local packet = ("S:%d:%d"):format(day, count) .. group:rep(3)
             local frame = RollGodEventFrame
-            frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod1", packet, "GUILD", GetGuildRosterInfo(index))
+            frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", packet, "GUILD", GetGuildRosterInfo(index))
             openOverview()
         end
         report(2, 19)

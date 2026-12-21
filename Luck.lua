@@ -139,7 +139,7 @@ function addon.buildLuck(parent, panel, label, refresh)
         end
         local s = stats[kind]
         drawChart(self.chart, kind, s, rows)
-        self.range.value:SetText(s and (s.min .. " – " .. s.max) or "—")
+        self.range.value:SetText(s and s.min and (s.min .. " – " .. s.max) or "—")
         self.range.note:SetText(s and ("1s: %d    100s: %d"):format(s.ones, s.hundreds) or "Lowest to highest")
         self.hot.value:SetText(s and s.bestHot or "—")
         self.cold.value:SetText(s and s.bestCold or "—")

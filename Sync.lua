@@ -1,5 +1,5 @@
 local _, addon = ...
-local prefix = "RollGod1"
+local prefix = "RollGod2"
 local active, registered
 
 local function guildKey()

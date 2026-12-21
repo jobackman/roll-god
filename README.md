@@ -21,7 +21,9 @@ The score weights your average as if you started with 20 rolls of 50.5. This kee
 - **Guild** lets you sort the standings and select a player to see their Need and Greed averages, qualification progress and latest report.
 - **My Luck** shows your averages, roll distribution and longest streaks. Select Loot, Need, Greed or Manual to see the breakdown.
 - **Adventures** keeps your last 30 dungeon and raid visits. Select a visit to see the highest and lowest rolls, participant stats and your own loot highlights.
-- **Roll History** keeps 30 days of individual results, with item links when available. All-time totals survive after those entries expire.
+- **Roll History** keeps 30 days of results. Hover over an item for its contest record. A Greed attempt blocked by Need has no numeric roll and never lowers your average.
+
+Right-click an item in **Roll History** to ignore it. Use **Show ignored** to bring it back, or manage the list under **Settings → Ignored items**. Frayed Abomination Stitching and Corruptor's Scourgestone are excluded by default. Personal changes never affect guild standings or shared run results.
 
 Roll God works solo. For guild standings, each player needs the addon. Sharing is **on by default** and uses in-game guild messages. Only summaries are shared; individual rolls and item links stay on your character. Standings show the latest reports you've received, so you may see offline guildmates or miss players you haven't been online with.
 

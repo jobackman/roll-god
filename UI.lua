@@ -154,7 +154,9 @@ local function overview(o, rows, stats, key)
     local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
     showAward(o.crown, rows, nil, fallback)
     if #rows > 0 and not rows[1].qualified then
-        o.crown.detail:SetText(("Your progress: %d / 20 loot rolls"):format(count))
+        for _, row in ipairs(rows) do
+            if row.isPlayer then o.crown.detail:SetText(("Your progress: %d / 20 loot rolls"):format(row.count)) end
+        end
     end
     for _, kind in ipairs({"Need", "Greed"}) do showAward(o[kind], rows, kind, "Unclaimed") end
     local values = loot and {loot.hundreds, loot.ones, loot.bestHot} or {}
@@ -189,9 +191,9 @@ local function refresh()
     elseif page == 3 then
         f.luck:render(stats, rows)
     elseif page == 4 then
-        f.adventures:render(key, now, db.runs)
+        f.adventures:render(key, now, db.runs, db)
     else
-        f.list:render(db.records[key])
+        f.list:render(db, db.records[key])
     end
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end

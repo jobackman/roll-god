@@ -35,9 +35,10 @@ local function serialize(v)
     if type(v) == "string" then return ("%q"):format(v) end
     if type(v) ~= "table" then return tostring(v) end
     local fields = {"{\r\n"}
-    for _, value in ipairs(v) do fields[#fields+1] = serialize(value) .. ",\r\n" end
+    local n = 0
+    for i, value in ipairs(v) do n = i; fields[#fields+1] = serialize(value) .. ",\r\n" end
     for k, value in pairs(v) do
-        if type(k) ~= "number" then fields[#fields+1] = "[" .. serialize(k) .. "] = " .. serialize(value) .. ",\r\n" end
+        if type(k) ~= "number" or k > n then fields[#fields+1] = "[" .. serialize(k) .. "] = " .. serialize(value) .. ",\r\n" end
     end
     return table.concat(fields) .. "}"
 end
@@ -45,7 +46,11 @@ local function sizes()
     return {#serialize(db.records), #serialize(db.peers), #serialize(db.runs), #serialize(db)}
 end
 local before = sizes()
+local peers = db.peers
 assert(addon.open(db, now))
+-- Compare equal populations after fresh reports under the new rules.
+db.peers = peers
+for _, peer in pairs(peers.guild) do addon.packSnapshot(peer) end
 local after = sizes()
 for i, label in ipairs({"5,000 rolls", "1,000 snapshots", "30 raids", "Total"}) do
     print(("%-16s %8d -> %8d bytes (%5.1f%% smaller)"):format(label, before[i], after[i], 100*(1-after[i]/before[i])))

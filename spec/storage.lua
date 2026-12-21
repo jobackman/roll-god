@@ -14,12 +14,14 @@ local run = {id = 3, peers = {Ada = {started = 80, id = 4, sent = 99, needs = 1,
 local db = {schemaVersion = 1, records = {guild = record}, peers = {guild = {Ada = peer}, old = {B = {}}},
     runs = {run}, sharing = false, hideMinimap = true}
 assert(addon.open(db, now) and addon.open(db, now))
-assert(db.schemaVersion == 2 and db.sharing == false and db.hideMinimap)
+assert(db.schemaVersion == 3 and db.sharing == false and db.hideMinimap)
 assert(#record.history == 3 and record.revision == 50 and record.totals.Need.sum == 3300)
 assert(#record.items == 2 and #record.places == 2 and not record.history[1].item)
 local first = addon.readRoll(record, record.history[1])
 assert(first.zone == "Courtyard" and first.instance == "Library" and first.instanceType == "party")
 assert(addon.stats(db, "guild", "today", now).Need.sum == 132)
+assert(not next(db.peers)) -- incompatible pre-filter snapshots require a fresh report
+db.peers = {guild = {Ada = addon.packSnapshot(peer)}, old = {B = {}}}
 local rows = addon.standings(db, "guild", "Me", {Ada = true}, "all", now)
 assert(rows[1].name == "Ada" and rows[1].average == 90 and rows[1].received == now)
 local s = addon.participant(run.peers.Ada)

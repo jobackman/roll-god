@@ -53,13 +53,33 @@ ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/scree
 
 ## SavedVariables and migration
 
-`Storage.lua` upgrades schema 1 on load without replaying rolls or changing
-lifetime totals, revisions, settings, or the sync protocol. A newer, unknown
-schema stops initialization. Back up the character's SavedVariables before
-downgrading: older builds cannot read schema 2.
+Schema 3 indexes identifiable items from v1/v2 history before pruning.
+Original numeric totals and settings are retained. Already expired legacy
+rolls cannot be reclassified, and old results with no winner remain unknown.
+Old guild snapshots cannot be filtered, so they are cleared on upgrade and
+repopulated by RollGod2 clients. Old clients cannot exchange reports with
+this version. Previous builds cannot read schema 3: back up before downgrading.
+
+`Contests.lua` reads resolved LOOT_HISTORY_UPDATE_DROP events. The live
+Stratholme trace confirmed the drop key matches the numeric loot chat link ID.
+Either source may arrive first. A 10-minute matching window lets a second
+source enrich an existing row. Priority losses are stored with value 0 and
+excluded from all numeric stats. The local item ledger distinguishes wins,
+losses, uncontested wins and priority losses. Neither competitor names nor
+their individual rolls are shared. Replay the 23 anonymized drops with
+`lua5.1 spec/contests.lua`.
+
+Personal overrides are per character. The guild rules always exclude items
+12735 and 12843. Run participant comparisons use those same fixed rules;
+personal highlights apply overrides. Lifetime per-item histograms survive
+pruning. When roll order is no longer available, an exact custom-filter
+streak may be unavailable (shown as a dash). Default streaks are tracked
+separately. The trace is diagnostic only and never imported automatically.
 
 - History rows: timestamp, kind (1 Need, 2 Greed, 3 Manual), value, place
   reference, item reference, optional visit ID. Zero means no reference.
+  Optional suffix: drop key, outcome code, winning roll, competing numeric
+  count, tied-high flag and runner-up roll for a win.
   Use `addon.readRoll(record, row)` for display and `addon.rollFields(row)`
   for aggregation. Place and exact item-link dictionaries are per record;
   pruning expired rolls rebuilds them independently of the 30-visit journal.
@@ -91,7 +111,7 @@ Each should see the other in `/rollgod top`. Try a manual roll and check
 the other player's sync status for a fresh snapshot without a score change.
 Check a numeric loot roll separately for a change in qualification progress.
 
-The RollGod1 standings packet sends only the local character's counts and sums
+The RollGod2 standings packet sends only the local character's counts and sums
 for Need, Greed and manual rolls across all three scopes. No items, individual
 rolls or third-party records are sent. A login hello includes a snapshot and
 requests one reply. Updates coalesce with a 10-second minimum send interval.

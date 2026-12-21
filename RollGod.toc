@@ -11,6 +11,7 @@
 #@end-non-debug@
 
 Capture.lua
+Contests.lua
 Storage.lua
 Stats.lua
 Runs.lua

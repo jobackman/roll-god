@@ -9,7 +9,7 @@ event(frame, "GUILD_ROSTER_UPDATE")
 local function seed(name, needs, needSum, greeds, greedSum)
     local counts = (":%d:%d:%d:%d:0:0"):format(needs, needSum, greeds, greedSum)
     local packet = ("S:%d:%d"):format(math.floor(now / 86400), needs + greeds) .. counts:rep(2) .. (":0"):rep(6)
-    event(frame, "CHAT_MSG_ADDON", "RollGod1", packet, "GUILD", name)
+    event(frame, "CHAT_MSG_ADDON", "RollGod2", packet, "GUILD", name)
 end
 seed("Lucy On", 21, 1428, 26, 1690)
 seed("Thorgrim", 13, 936, 29, 1305)

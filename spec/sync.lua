@@ -22,7 +22,7 @@ local function client(index)
         C_ChatInfo = {
             IsAddonMessagePrefixRegistered = function() return true end,
             SendAddonMessage = function(prefix, text, channel)
-                assert(prefix == "RollGod1" and channel == "GUILD" and #text <= 220)
+                assert(prefix == "RollGod2" and channel == "GUILD" and #text <= 220)
                 table.insert(c.sent, text)
                 return 0
             end,
@@ -59,13 +59,13 @@ a:roll("Manual", 100)
 assert(not a:rows("all")[1].qualified)
 local helloA, helloB = a:flush(), b:flush()
 local function deliver(c, packet, sender)
-    return c.addon.receive("RollGod1", packet, "GUILD", sender)
+    return c.addon.receive("RollGod2", packet, "GUILD", sender)
 end
 for _, bad in ipairs({ "", "H:1", helloA .. ":0", helloA .. "x", string.rep("0", 221),
     (helloA:gsub(":19:1235", ":19:9999")), (helloA:gsub(":20:", ":99:", 1)) }) do
     assert(not b.addon.decode(bad, now))
 end
-b.addon.receive("RollGod1", helloA, "PARTY", a.name)
+b.addon.receive("RollGod2", helloA, "PARTY", a.name)
 b.addon.receive("Other", helloA, "GUILD", a.name)
 deliver(b, helloA, "Stranger")
 b.protected = helloA

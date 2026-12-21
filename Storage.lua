@@ -3,7 +3,7 @@ local day = 86400
 local kinds = {"Need", "Greed", "Manual"}
 local kindID = {Need = 1, Greed = 2, Manual = 3}
 
--- Schema 2. Keep exact links (including suffixes) and localized location names
+-- Schema 3. Keep exact links (including suffixes) and localized location names
 -- even after a visit drops out of the journal. Only the forward lists persist.
 local indexes = setmetatable({}, {__mode = "k"})
 local function intern(list, value, key)
@@ -26,6 +26,28 @@ local function locationKey(place)
     return table.concat(place, "\031")
 end
 
+local outcomes = {"win", "loss", "solo", "priority"}
+local codes = {win = 1, loss = 2, solo = 3, priority = 4}
+
+function addon.setResult(row, roll)
+    if not roll.handle then return end
+    row[6] = row[6] or 0
+    row[7] = roll.handle
+    if roll.outcome then
+        row[8], row[9] = codes[roll.outcome], roll.winning
+        row[10], row[11] = roll.competitors, roll.tied and 1 or 0
+        row[12] = roll.runner
+    end
+end
+
+function addon.itemID(item)
+    return item and tonumber(item:match("|Hitem:(%d+)"))
+end
+
+function addon.rowItem(record, row)
+    return record.items and record.items[row[5]]
+end
+
 -- Dense arrays avoid repeated field names. Zero means no reference.
 function addon.appendRoll(record, roll)
     local location, item = 0, 0
@@ -39,7 +61,9 @@ function addon.appendRoll(record, roll)
         record.items = record.items or {}
         item = intern(record.items, roll.item)
     end
-    record.history[#record.history+1] = {roll.at, kindID[roll.kind], roll.value, location, item, roll.runID}
+    local row = {roll.at, kindID[roll.kind], roll.value, location, item, roll.runID}
+    addon.setResult(row, roll)
+    record.history[#record.history+1] = row
 end
 
 function addon.rollFields(row)
@@ -49,7 +73,9 @@ end
 function addon.readRoll(record, row)
     local at, kind, value = addon.rollFields(row)
     local place = record.places and record.places[row[4]]
-    local roll = {at = at, kind = kind, value = value, runID = row[6], item = record.items and record.items[row[5]]}
+    local roll = {at = at, kind = kind, value = value, runID = row[6] ~= 0 and row[6] or nil,
+        item = addon.rowItem(record, row), handle = row[7], outcome = outcomes[row[8]], winning = row[9],
+        competitors = row[10], tied = row[11] == 1, runner = row[12]}
     if place then
         if place[1] ~= "" then roll.instance = place[1] end
         if place[2] ~= "" then roll.instanceType = place[2] end
@@ -70,6 +96,7 @@ function addon.pruneHistory(record, now)
             addon.appendRoll(kept, row.at and row or addon.readRoll(record, row))
         end
     end
+    if #kept.history < #record.history then record.pruned = true end
     record.history, record.places, record.items = kept.history, kept.places, kept.items
 end
 
@@ -117,20 +144,21 @@ function addon.participant(row)
 end
 
 function addon.open(db, now)
-    if (db.schemaVersion or 1) > 2 then return false end
+    if (db.schemaVersion or 1) > 3 then return false end
     db.records, db.peers = db.records or {}, db.peers or {}
-    for _, record in pairs(db.records) do addon.pruneHistory(record, now) end
-    if db.schemaVersion ~= 2 then
-        for _, peers in pairs(db.peers) do
-            for _, peer in pairs(peers) do addon.packSnapshot(peer) end
-        end
+    if db.schemaVersion ~= 3 then
+        addon.upgradeItems(db)
+        -- v1 guild snapshots have no item identity. Never rank those against
+        -- filtered v2 reports or let stale revisions block the new protocol.
+        db.peers = {}
         for _, run in ipairs(db.runs or {}) do
             for name, peer in pairs(run.peers or {}) do
                 if not peer[1] then run.peers[name] = addon.packParticipant(peer) end
             end
         end
-        db.schemaVersion = 2
+        db.schemaVersion = 3
     end
+    for _, record in pairs(db.records) do addon.pruneHistory(record, now) end
     return true
 end
 

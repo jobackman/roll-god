@@ -89,16 +89,16 @@ end
 
 local function recap(run)
     print("|cffffd100Roll God|r " .. heading(run))
-    local stats = run.totals
+    local stats, high, low = addon.personalRun(RollGodDB, run)
     if not next(stats) then print("No personal rolls this run.") end
     for _, kind in ipairs({ "Loot", "Need", "Greed", "Manual" }) do
         local s = stats[kind]
         if s then print(("%s: %d rolls, avg %.1f, range %d-%d"):format(kind, s.count, s.sum / s.count, s.min, s.max)) end
     end
-    if run.high then
-        print("Best loot roll: " .. run.high.value .. " " .. run.high.kind .. " " .. (run.high.item or ""))
-        if run.low.value ~= run.high.value then
-            print("Worst loot roll: " .. run.low.value .. " " .. run.low.kind .. " " .. (run.low.item or ""))
+    if high then
+        print("Best loot roll: " .. high.value .. " " .. high.kind .. " " .. (high.item or ""))
+        if low.value ~= high.value then
+            print("Worst loot roll: " .. low.value .. " " .. low.kind .. " " .. (low.item or ""))
         end
     end
     addon.runHighlights(run)

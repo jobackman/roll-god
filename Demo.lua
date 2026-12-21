@@ -8,8 +8,9 @@ local names = {"Aldric Ashford", "Mira Goldleaf", "Thorin", "Sable", "Fenn", "Br
     "Gromm", "Rowan", "Evangeline Silverbrook", "Pippin", "Iona", "Silas", "Vera", "Old Tom"}
 local instances = {"Molten Core", "Stratholme", "Stratholme", "Blackrock Depths", "Zul'Farrak",
     "Scholomance", "Blackwing Lair", "Dire Maul", "The Deadmines"}
-local items = {"|cff0070dd[Traveler's Compass]|r", "|cff1eff00[Ivory Band]|r", "|cffa335ee[Emberstone Pendant]|r",
-    "|cff0070dd[Runed Gauntlets]|r", "|cff1eff00[Willow Staff]|r"}
+local items = {"|cnIQ3:|Hitem:13368|h[Bonescraper]|h|r", "|cnIQ2:|Hitem:2776|h[Gold Ore]|h|r",
+    "|cnIQ3:|Hitem:16709|h[Shadowcraft Pants]|h|r", "|cnIQ3:|Hitem:22411|h[Helm of the Executioner]|h|r",
+    "|cnIQ2:|Hitem:12808|h[Essence of Undeath]|h|r"}
 local active, menu
 
 local function build(mode)
@@ -54,8 +55,19 @@ local function build(mode)
         for k = 1, n do
             local v = (k*37 + i*11 + k*k*3) % 100 + 1
             if k == 1 then v = 1 elseif k == 2 then v = 100 elseif k <= 5 then v = 80+k end
+            local won = v > 68
             addon.record(db, key, {kind = k%3 == 0 and "Need" or "Greed", value = v,
+                handle = i*100+k, outcome = won and "win" or "loss", competitors = 4,
+                winning = won and v or v+7, runner = won and v-5 or 0,
                 at = start + k*60, item = items[(k-1)%#items+1]})
+        end
+        if i == 1 then
+            addon.record(db, key, {kind = "Greed", value = 85, at = finish-8, handle = 190,
+                item = "|cnIQ2:|Hitem:12735|h[Frayed Abomination Stitching]|h|r",
+                outcome = "win", winning = 85, runner = 71, competitors = 2})
+            addon.record(db, key, {kind = "Greed", value = 0, at = finish-7, handle = 191,
+                item = "|cnIQ3:|Hitem:13373|h[Band of Flesh]|h|r",
+                outcome = "priority", winning = 24, competitors = 1})
         end
         for k = 1, 4 do
             addon.record(db, key, {kind = "Manual", value = (k*19+i*7)%100+1, at = finish-5+k, instance = run.name})

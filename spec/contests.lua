@@ -1,0 +1,74 @@
+local addon = {}
+for _, file in ipairs({"Storage.lua", "Stats.lua", "Contests.lua", "Competition.lua"}) do
+    assert(loadfile(file))("RollGod", addon)
+end
+issecretvalue = function(v) return v == "protected" end
+local now, db = 21004*86400+30, {}
+addon.open(db, now)
+local run = {id = 1, key = "guild", totals = {}}
+db.runs = {run}
+local examples = dofile("spec/stratholme.lua")
+local outcomes = {}
+for i, data in ipairs(examples) do
+    local drop = {lootListKey = i, itemHyperlink = ("|cnIQ%d:|Hitem:%d|h[Item]|h|r"):format(data[2], data[1]), rollInfos = {}}
+    for j = 3, #data do
+        local me, state, value, winner = data[j]:match("^(%*?)(%d):([%d%-]+)(!?)$")
+        local r = {isSelf = me == "*", state = tonumber(state), roll = tonumber(value), isWinner = winner == "!"}
+        drop.rollInfos[#drop.rollInfos+1] = r
+        if r.isWinner then drop.winner = r end
+    end
+    local roll = assert(addon.contest(drop))
+    roll.at = now
+    outcomes[roll.outcome] = (outcomes[roll.outcome] or 0)+1
+    if data[1] == 2776 then assert(roll.tied and roll.winning == 85 and roll.value == 25) end
+    local chat = {handle = i, item = roll.item, kind = roll.kind, value = roll.value, at = now}
+    if i%2 == 0 and roll.value > 0 then assert(addon.record(db, "guild", chat) == "new") end
+    assert(addon.record(db, "guild", roll))
+    assert(not addon.record(db, "guild", roll))
+    if roll.value > 0 then assert(not addon.record(db, "guild", chat)) end
+    drop.currentLeader, drop.winner = drop.winner, nil
+    assert(not addon.contest(drop))
+    drop.winner = "protected"
+    assert(not addon.contest(drop))
+end
+local r = db.records.guild
+assert(#r.history == 23 and r.revision == 18 and r.totals.Loot.count == 18)
+assert(outcomes.win == 7 and outcomes.solo == 1 and outcomes.loss == 10 and outcomes.priority == 5)
+assert(r.byItem[12735].win == 3 and r.byItem[12735].quality == 2)
+assert(r.byItem[12808].longest == 2 and r.byItem[12843].priority == 1)
+assert(run.totals.Loot.count == 12)
+local packet = addon.encode(db, "guild", now)
+assert(addon.decode(packet, now).revision == 12)
+local function check(n, at, scope)
+    local s = addon.stats(db, "guild", scope, at)
+    assert(s.Loot.count == n, tostring(s.Loot.count))
+    assert(addon.stats(db, "guild", scope, at, true).Loot.count == 12)
+    assert(addon.personalRun(db, run).Loot.count == n)
+    return s.Loot
+end
+check(12, now, "week")
+addon.filter(db, 12735, false)
+check(15, now, "today")
+addon.filter(db, 12808, true)
+local before = check(13, now, "all")
+assert(addon.encode(db, "guild", now) == packet)
+local best = addon.stats(db, "guild", "all", now, true).Loot.bestHot
+local late = now+31*86400
+addon.open(db, late)
+assert(#r.history == 0 and not r.items)
+local after = check(13, late, "all")
+assert(addon.stats(db, "guild", "all", late, true).Loot.bestHot == best)
+assert(after.sum == before.sum and after.min == before.min and after.max == before.max)
+assert(not after.bestHot and table.concat(before.bins) == table.concat(after.bins))
+addon.filter(db, 12808, false)
+addon.filter(db, 12843, false)
+check(18, late, "all")
+-- Migration indexes still-available history without inventing outcomes.
+local old = {schemaVersion = 2, records = {guild = r}}
+r.history, r.totals, r.revision = {}, {}, 0
+addon.record(old, "guild", {at = now, item = "|Hitem:12735|h[Test]|h", kind = "Greed", value = 99})
+addon.open(old, late)
+assert(not addon.stats(old, "guild", "all", late).Loot)
+addon.filter(old, 12735, false)
+assert(addon.stats(old, "guild", "all", late).Loot.sum == 99 and not r.byItem[12735].win)
+print("Stratholme replay, contest deduplication, lifetime item filtering and guild isolation passed")
