@@ -12,7 +12,7 @@ test("settings previews roll banners without recording or sharing", function()
     local ok, err = pcall(function()
         C_ChatInfo.SendAddonMessage = function() error("preview sent a guild message") end
         RollGodDB.records = trap
-        for _, example in ipairs({{"one", "YOU DIED"}, {"guildOne", "RIP Johan"}, {"hundred", "NOT EVEN CLOSE"},
+        for _, example in ipairs({{"one", "YOU DIED"}, {"guildOne", "Johan"}, {"hundred", "NOT EVEN CLOSE"},
             {"win", "NEVER IN DOUBT", "right"}, {"loss", "100 WASN’T ENOUGH", "left"},
             {"showdown", "JOHAN WINS", "right"}}) do
             settings.previews[example[1]]:Click()
@@ -32,6 +32,7 @@ test("settings previews roll banners without recording or sharing", function()
             assert(not f.left.mark:IsShown() and not f.right.mark:IsShown())
             assertEquals(tied, f.leftName:IsShown())
             assertEquals(tied, f.rightName:IsShown())
+            assertEquals(example[1] == "guildOne", f.pressF:IsShown())
             if tied then
                 assertEquals("Johan", f.leftName:GetText())
                 assertEquals("Mira Stormhand", f.rightName:GetText())
@@ -41,13 +42,19 @@ test("settings previews roll banners without recording or sharing", function()
                 end
                 assert(not f.left.glow:IsShown() and not f.right.glow:IsShown())
             elseif example[1] == "one" or example[1] == "guildOne" then
-                assertEquals("Johan needed on |cffa335eeFoo|r  •  rolled 1", subtitle)
+                if example[1] == "guildOne" then
+                    assertEquals("PRESS F FOR", f.pressF:GetText())
+                    assertEquals("Needed on |cffa335eeFoo|r  •  rolled 1", subtitle)
+                else
+                    assertEquals("Johan needed on |cffa335eeFoo|r  •  rolled 1", subtitle)
+                end
                 assert(not f.left:IsShown() and not f.right:IsShown())
             end
             assertEquals(0, f:GetAlpha())
             local tick = f:GetScript("OnUpdate")
             if example[1] == "one" or example[1] == "guildOne" then
-                assert(f.oneNumber:IsShown() and f.oneNumber:GetText() == "1")
+                assertEquals(example[1] == "one", f.oneNumber:IsShown())
+                assertEquals("1", f.oneNumber:GetText())
                 tick(f, .20)
                 assertEquals(0, f.headline:GetAlpha())
                 tick(f, .65)
@@ -56,6 +63,7 @@ test("settings previews roll banners without recording or sharing", function()
                 assert(f.subtitle:GetAlpha() < alpha)
                 tick(f, 1)
                 assertEquals(1, f.headline:GetAlpha())
+                if example[1] == "guildOne" then assertEquals(1, f.pressF:GetAlpha()) end
                 assertEquals(1, f.subtitle:GetAlpha())
                 assertEquals(0, f.oneNumber:GetAlpha())
             else
@@ -97,21 +105,7 @@ test("settings previews roll banners without recording or sharing", function()
         animate(f, .6)
         assert(f:GetAlpha() > 0 and f:GetAlpha() < 1)
 
-        settings.previewStatic:SetChecked(true)
-        settings.previews.loss:Click()
-        assertEquals("100 WASN’T ENOUGH", f.title:GetText())
-        assert(f.left.mark:IsShown() and not f.right.mark:IsShown())
-        settings.previews.one:Click()
-        assertEquals(1, f:GetAlpha())
-        assert(not f.left:IsShown() and not f.right:IsShown())
-        assert(not f.leftName:IsShown() and not f.rightName:IsShown())
-        assert(not f.oneNumber:IsShown() and f.headline:GetAlpha() == 1)
-        local tick = f:GetScript("OnUpdate")
-        local scale = f.headline:GetScale()
-        tick(f, 2.8)
-        assertEquals(1, f:GetAlpha())
-        assertEquals(scale, f.headline:GetScale())
-        tick(f, 1.1)
+        animate(f, .5)
         assert(not f:IsShown() and not f:GetScript("OnUpdate"))
         settings.previews.hundred:Click()
         assert(f:IsShown() and not f.left.mark:IsShown() and not f.right:IsShown())
@@ -121,65 +115,74 @@ test("settings previews roll banners without recording or sharing", function()
     end)
     RollGodDB.records = records
     C_ChatInfo.SendAddonMessage = send
-    settings.previewStatic:SetChecked(false)
     window:Hide()
     assert(ok, err)
 end)
 
-test("optional personal cues play once at impact or reveal and never for guild previews", function()
+test("personal and guild cues default on, play once at reveal and mute independently", function()
+    local mine, guild = RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds
+    RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds = nil, nil
     SlashCmdList.ROLLGOD("settings")
     local window = RollGodFrame
     local settings = window.list.settings
     settings.scroll:SetVerticalScroll(settings.scroll:GetVerticalScrollRange())
-    local opt = RollGodDB.celebrationSounds
     local playFile, playSound = PlaySoundFile, PlaySound
     local ok, err = pcall(function()
-        local files, kits = {}, {}
-        PlaySoundFile = function(id, channel)
+        assert(settings.previewSounds:GetChecked() and settings.previewGuildSounds:GetChecked())
+        assert(not settings.previewStatic)
+        local cues = {}
+        local function record(id, channel)
             assertEquals("SFX", channel)
             assert(type(id) == "number", "only use game audio")
-            files[#files+1] = id
+            cues[#cues+1] = id
         end
-        PlaySound = function(id, channel)
-            assertEquals("SFX", channel)
-            kits[#kits+1] = id
-        end
+        PlaySoundFile, PlaySound = record, record
         local function preview(kind)
             settings.previews[kind]:Click()
             local f = RollGodCelebrationBanner
             return function(t) f:GetScript("OnUpdate")(f, t) end
         end
-        settings.previewSounds:SetChecked(false)
-        RollGodDB.celebrationSounds = nil
-        preview("one")(.5)
-        assertEquals(0, #files)
-        settings.previewSounds:Click()
-        assert(RollGodDB.celebrationSounds)
-        local tick = preview("one")
-        tick(.30)
-        assertEquals(0, #files)
-        tick(.10)
-        tick(.40)
-        assertEquals(1, #files)
-        assertEquals(540736, files[1])
-        assertEquals(0, #kits)
+        local victory = SOUNDKIT.UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE
+        for i, example in ipairs({{"one", .30, 540736}, {"guildOne", .30, 540736},
+            {"win", 1, victory}, {"loss", 1, SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST},
+            {"showdown", 1, victory}}) do
+            local tick = preview(example[1])
+            tick(example[2])
+            assertEquals(i-1, #cues)
+            tick(.2)
+            tick(.4)
+            assertEquals(i, #cues)
+            assertEquals(example[3], cues[i])
+        end
 
-        tick = preview("loss")
-        tick(.8)
-        assertEquals(0, #kits)
-        tick(.4)
-        tick(.4)
-        assertEquals(1, #kits)
-        assertEquals(SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST, kits[1])
+        settings.previewSounds:Click()
+        assertEquals(false, RollGodDB.celebrationSounds)
+        assert(settings.previewGuildSounds:GetChecked())
+        preview("one")(1.3)
+        preview("loss")(1.3)
+        preview("win")(1.3)
+        assertEquals(5, #cues)
+        preview("showdown")(1.3)
+        assertEquals(6, #cues)
+        assertEquals(victory, cues[6])
+
+        settings.previewSounds:Click()
+        settings.previewGuildSounds:Click()
+        assertEquals(false, RollGodDB.guildCelebrationSounds)
+        SlashCmdList.ROLLGOD("settings")
+        assert(settings.previewSounds:GetChecked() and not settings.previewGuildSounds:GetChecked())
         preview("guildOne")(1.3)
         preview("showdown")(1.3)
-        preview("win")(1.3)
         preview("hundred")(1.3)
-        assertEquals(1, #files)
-        assertEquals(1, #kits)
+        assertEquals(6, #cues)
+        preview("win")(1.3)
+        preview("one")(1.3)
+        assertEquals(8, #cues)
+        assertEquals(victory, cues[7])
+        assertEquals(540736, cues[8])
     end)
     PlaySoundFile, PlaySound = playFile, playSound
-    RollGodDB.celebrationSounds = opt
+    RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds = mine, guild
     window:Hide()
     assert(ok, err)
 end)

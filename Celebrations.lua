@@ -8,25 +8,37 @@ local roller, opponent = "Johan", "Mira Stormhand"
 local item = "|cffa335eeFoo|r"
 local styles = {
     one = {"YOU DIED", .94, .22, .21, "rolled 1"},
-    guildOne = {"RIP " .. roller, .83, .67, 1, "rolled 1"},
+    guildOne = {roller, .83, .67, 1},
     hundred = {"NOT EVEN CLOSE", 1, .77, .31, "rolled 100"},
     win = {"NEVER IN DOUBT", 1, .85, .45, "won a tie at 100"},
     loss = {"100 WASN’T ENOUGH", 1, .59, .54, "lost a tie at 100"},
     showdown = {roller:upper() .. " WINS", 1, .85, .45},
 }
 local tieIntro = {"100 VS 100", .91, .86, .77}
-local maleCry = 540736 -- Blizzard's human male /cry (HumanMaleCry01.ogg)
-local cueTime = {one = oneReveal, loss = reveal}
+local mySounds, guildSounds = "celebrationSounds", "guildCelebrationSounds"
+local humanCry = 540736 -- HumanMaleCry01.ogg
+local victoryCue = "UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE"
+local cues = {
+    one = {at = oneReveal, setting = mySounds, file = humanCry},
+    guildOne = {at = oneReveal, setting = guildSounds, file = humanCry},
+    win = {at = reveal, setting = mySounds, kit = victoryCue},
+    loss = {at = reveal, setting = mySounds, kit = "IG_QUEST_LOG_ABANDON_QUEST"},
+    showdown = {at = reveal, setting = guildSounds, kit = victoryCue},
+}
+
+local function soundEnabled(setting)
+    return RollGodDB[setting] ~= false
+end
 
 local function playCue(f, t)
-    local at = cueTime[f.kind]
-    if f.playedSound or not at or t < at then return end
+    local cue = cues[f.kind]
+    if f.playedSound or not cue or t < cue.at then return end
     f.playedSound = true
-    if not RollGodDB.celebrationSounds then return end
-    if f.kind == "one" then
-        PlaySoundFile(maleCry, "SFX")
-    elseif SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST then
-        PlaySound(SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST, "SFX")
+    if not soundEnabled(cue.setting) then return end
+    if cue.file then
+        PlaySoundFile(cue.file, "SFX")
+    elseif SOUNDKIT and SOUNDKIT[cue.kit] then
+        PlaySound(SOUNDKIT[cue.kit], "SFX")
     end
 end
 
@@ -106,6 +118,10 @@ local function build()
     f.oneNumber:SetPoint("CENTER", 0, 38)
     f.oneNumber:SetText("1")
     f.oneNumber:SetTextColor(1, .94, .84)
+    f.pressF = caption(f, 15)
+    f.pressF:SetPoint("CENTER", 0, 38)
+    f.pressF:SetText("PRESS F FOR")
+    f.pressF:SetTextColor(.91, .84, 1)
     f.subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.subtitle:SetPoint("CENTER", 0, -49)
     f.subtitle:SetWidth(460)
@@ -146,9 +162,10 @@ end
 
 local function drawOne(f, t)
     local age = t - oneReveal
-    local headline = f.still and 1 or ease(age / 1.25)
-    local detail = f.still and 1 or ease((age - .50) / .95)
+    local headline = ease(age / 1.25)
+    local detail = ease((age - .50) / .95)
     f.oneNumber:SetAlpha(ease(t / .24) * (1 - ease(age / .82)))
+    f.pressF:SetAlpha(headline)
     position(f.headline, 0, 4, 1.16, headline)
     f.subtitle:SetAlpha(detail)
     f.halo:SetAlpha(.12 * headline)
@@ -183,7 +200,7 @@ local function draw(f, t)
     local memorial = k == "one" or k == "guildOne"
     if f.tied and t >= reveal and not f.revealed then revealTie(f) end
     playCue(f, t)
-    f:SetAlpha(f.still and 1 or math.min(1, t / (memorial and .40 or .16),
+    f:SetAlpha(math.min(1, t / (memorial and .40 or .16),
         (f.duration - t) / (memorial and .95 or fade)))
     if memorial then return drawOne(f, t) end
     local beat = f.revealed and reveal or .29
@@ -192,7 +209,7 @@ local function draw(f, t)
     if t < beat then trail = hit end
     local windup = not f.revealed and math.max(0, 1 - t / beat) or 0
     position(f.headline, 0, -8 + 6 * windup - 3 * hit, 1 + hit * .12 - windup * .22, 1)
-    f.halo:SetAlpha(f.still and .11 or .11 + .32 * trail^2)
+    f.halo:SetAlpha(.11 + .32 * trail^2)
     f.rule:SetWidth(90 + 210 * math.min(1, t / .60) + 35 * hit)
     if k == "hundred" then
         local drop = math.max(0, 1 - t / .22)
@@ -210,14 +227,14 @@ local function draw(f, t)
 end
 
 -- Fixture only. Deliberately disconnected from capture, storage and sync.
-local function previewCelebration(kind, still)
+local function previewCelebration(kind)
     local style = styles[kind]
     if not style then return end
     banner = banner or build()
     local f = banner
     local showdown = kind == "showdown"
     local tied = showdown or kind == "win" or kind == "loss"
-    f.kind, f.still, f.elapsed = kind, still, 0
+    f.kind, f.elapsed = kind, 0
     f.tied, f.duration, f.revealed = tied, tied and tieDuration or duration, false
     f.playedSound = false
     f.left.mark:Hide()
@@ -225,13 +242,15 @@ local function previewCelebration(kind, still)
     f:SetScale(math.min(1, UIParent:GetWidth() / 540))
     setHeadline(f, tied and tieIntro or style)
     local guildOne = kind == "guildOne"
-    local memorial = kind == "one" or guildOne
-    f.oneNumber:SetShown(memorial and not still)
+    f.oneNumber:SetShown(kind == "one")
+    f.pressF:SetShown(guildOne)
     f.subtitle:SetAlpha(1)
     f.rule:SetAlpha(1)
     f.badge:SetText((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW")
     if tied then
         f.subtitle:SetText("Both rolled 100 on Need for " .. item)
+    elseif guildOne then
+        f.subtitle:SetText(("Needed on %s  •  rolled 1"):format(item))
     else
         f.subtitle:SetText(rollSummary(style[5]))
     end
@@ -247,12 +266,12 @@ local function previewCelebration(kind, still)
     end
     lightDie(f.left, kind == "hundred" and "gold" or nil)
     lightDie(f.right)
-    draw(f, still and (tied and reveal + .65 or .90) or 0)
+    draw(f, 0)
     f:Show()
     f:SetScript("OnUpdate", function(self, elapsed)
         self.elapsed = self.elapsed + elapsed
         if self.elapsed >= self.duration then self:Hide()
-        elseif not self.still then draw(self, self.elapsed) end
+        else draw(self, self.elapsed) end
     end)
 end
 
@@ -261,28 +280,27 @@ function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
     divider(content, y, 598)
     label(content, "GameFontNormalLarge", 20, y+18, 430):SetText("Celebration previews")
     label(content, "GameFontHighlightSmall", 25, y+44, 594):SetText("Development only. Previews never record a roll or send a guild message.")
-    local sounds = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
-    sounds:SetSize(24, 24)
-    sounds:SetPoint("TOPLEFT", 24, -(y+103))
-    sounds:SetHitRectInsets(0, -104, 0, 0)
-    label(sounds, "GameFontHighlight", 27, 5, 107):SetText("Personal sounds")
-    sounds:SetScript("OnClick", function(self)
-        RollGodDB.celebrationSounds = self:GetChecked() and true or nil
-    end)
-    f.previewSounds = sounds
-    local still = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
-    still:SetSize(24, 24)
-    still:SetPoint("TOPLEFT", 213, -(y+103))
-    still:SetHitRectInsets(0, -102, 0, 0)
-    label(still, "GameFontHighlight", 27, 5, 110):SetText("Static previews")
-    f.previewStatic, f.previews = still, {}
+    local function soundCheck(x, text, setting)
+        local check = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+        check:SetSize(24, 24)
+        check:SetPoint("TOPLEFT", x, -(y+103))
+        check:SetHitRectInsets(0, -165, 0, 0)
+        label(check, "GameFontHighlight", 27, 5, 166):SetText(text)
+        check:SetScript("OnClick", function(self)
+            RollGodDB[setting] = self:GetChecked() and true or false
+        end)
+        return check
+    end
+    f.previewSounds = soundCheck(24, "My celebration sounds", mySounds)
+    f.previewGuildSounds = soundCheck(235, "Guild celebration sounds", guildSounds)
+    f.previews = {}
     local previews = {{"one", "Natural 1", 88}, {"guildOne", "Guildmate 1", 99}, {"hundred", "Natural 100", 102},
         {"win", "Tie win", 77}, {"loss", "Tie loss", 77}, {"showdown", "Showdown", 96}}
     local x = 24
     for _, preview in ipairs(previews) do
         local kind, text, width = unpack(preview)
         f.previews[kind] = button(content, text, x, y+68, width, function()
-            previewCelebration(kind, still:GetChecked())
+            previewCelebration(kind)
         end)
         x = x + width + 6
     end
@@ -290,6 +308,7 @@ function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
         if banner then banner:Hide() end
     end)
     return function()
-        sounds:SetChecked(RollGodDB.celebrationSounds == true)
+        f.previewSounds:SetChecked(soundEnabled(mySounds))
+        f.previewGuildSounds:SetChecked(soundEnabled(guildSounds))
     end, y+145
 end

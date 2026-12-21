@@ -58,10 +58,13 @@ CurseForge logo (`screenshots/RollGod.png`).
 ### Celebration previews (development checkout only)
 
 The six preview buttons and their assets are excluded from packaged releases.
-In a checkout, open `/rollgod settings` and scroll down to **Celebration previews**. Enable **Personal sounds**, then preview **Natural 1**
-or **Tie loss**. Natural 1 uses the human male `/cry`; Tie loss uses WoW’s
-quest-abandon cue. Both play on the reveal and use the game’s **Sound Effects**
-volume, even in Static mode. Guild previews stay silent. No downloads needed.
+In a checkout, open `/rollgod settings` and scroll down to **Celebration previews**.
+**My celebration sounds** controls **Natural 1**, **Tie win**, and **Tie loss**.
+**Guild celebration sounds** controls **Guildmate 1** and **Showdown**.
+The two natural-1 banners share the human male `/cry`; **Tie win** and
+**Showdown** share the victory cue; **Tie loss** uses the quest-abandon cue.
+Both switches default to on. The cues play at the reveal, use WoW’s **Sound Effects**
+volume, and need no extra downloads.
 
 ## SavedVariables and migration
 
