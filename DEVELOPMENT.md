@@ -118,7 +118,11 @@ the other player's sync status for a fresh snapshot without a score change.
 Check a numeric loot roll separately for a change in qualification progress.
 
 The RollGod2 standings packet sends only the local character's counts and sums
-for Need, Greed and manual rolls across all three scopes. No items, individual
+for Need, Greed and manual rolls across all three scopes. An optional `A`
+packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
+scope order. Accept it only against a matching sender, UTC day and revision,
+with consistent counts and sums. A newer snapshot replaces it. Older clients
+can still compete for the crown. No items, individual
 rolls or third-party records are sent. A login hello includes a snapshot and
 requests one reply. Updates coalesce with a 10-second minimum send interval.
 Snapshots replace older revisions, never add to them. If a member loses their

@@ -158,7 +158,7 @@ local function divider(parent, y, width)
     t:SetVertexColor(.94, .72, .5, .82)
 end
 
-local function award(parent, title, icon, x, y, width, height, hero)
+function addon.awardCard(parent, title, icon, x, y, width, height, hero)
     local p = panel(parent, x, y, width, height)
     local size = hero and 68 or 46
     if hero then
@@ -193,9 +193,9 @@ local function buildOverview(f)
     local o = CreateFrame("Frame", nil, f)
     o:SetPoint("TOPLEFT", 0, -12)
     o:SetPoint("BOTTOMRIGHT")
-    o.crown = award(o, "The Roll God", 132768, 14, 81, 664, 142, true)
-    o.Need = award(o, "Need Champion", 132965, 14, 226, 330, 108)
-    o.Greed = award(o, "Greed Champion", 133785, 348, 226, 330, 108)
+    o.crown = addon.awardCard(o, "The Roll God", 132768, 14, 81, 664, 142, true)
+    o.Need = addon.awardCard(o, "Need Champion", 132965, 14, 226, 330, 108)
+    o.Greed = addon.awardCard(o, "Greed Champion", 133785, 348, 226, 330, 108)
     label(o, "GameFontNormalLarge", 19, 350, 600):SetText("My Loot Rolls")
     o.personal = {}
     for i, data in ipairs({{"Natural 100s", 135907}, {"Natural 1s", 136129}, {"Hot Streak", 135805}}) do
@@ -212,14 +212,15 @@ local function buildOverview(f)
     return o
 end
 
-local function showAward(p, rows, kind, fallback)
+function addon.showAward(p, rows, kind, fallback, minimum, lowest, category)
+    minimum = minimum or (kind and 10 or 20)
     local names, score, detail, entries = {}, nil, nil, {}
     for _, row in ipairs(rows) do
         local s = kind and row[kind]
-        local eligible = (not kind and row.qualified) or (s and (s.count or 0) >= 10)
+        local eligible = (not kind and row.qualified) or (s and (s.count or 0) >= minimum and (not lowest or s.sum < 50.5*s.count))
         if eligible then
             local value = kind and s.sum / s.count or row.score
-            if not score or value > score then score, names, entries = value, {}, {} end
+            if not score or (lowest and value < score) or (not lowest and value > score) then score, names, entries = value, {}, {} end
             if value == score then
                 detail = kind and ("%.1f average  •  %d rolls"):format(value, s.count)
                     or ("%.2f score  •  %.1f average  •  %d loot rolls"):format(value, row.average, row.count)
@@ -228,25 +229,26 @@ local function showAward(p, rows, kind, fallback)
             end
         end
     end
-    local rule = kind and ("Highest average with at least 10 " .. kind .. " rolls.")
+    local rule = kind and ((lowest and "Lowest average below 50.5" or "Highest average")
+        .. " with at least " .. minimum .. " " .. (category or kind) .. " rolls.")
         or "At least 20 Need and Greed rolls combined. The score includes 20 extra rolls at 50.5 to balance sample sizes."
     p.tip = rule .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
     p.name:SetText(#names > 1 and (names[1] .. " + " .. (#names-1) .. " tied") or names[1] or fallback)
     if #names > 1 then detail = ("%.2f %s  •  Shared by %d"):format(score, kind and "average" or "score", #names) end
-    p.detail:SetText(detail or (kind and "10 rolls to qualify" or "20 loot rolls to qualify"))
+    p.detail:SetText(detail or (minimum .. (kind and " rolls to qualify" or " loot rolls to qualify")))
 end
 
 local function overview(o, rows, stats, key)
     local loot = stats.Loot
     local count = loot and loot.count or 0
     local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
-    showAward(o.crown, rows, nil, fallback)
+    addon.showAward(o.crown, rows, nil, fallback)
     if #rows > 0 and not rows[1].qualified then
         for _, row in ipairs(rows) do
             if row.isPlayer then o.crown.detail:SetText(("Your progress: %d / 20 loot rolls"):format(row.count)) end
         end
     end
-    for _, kind in ipairs({"Need", "Greed"}) do showAward(o[kind], rows, kind, "Unclaimed") end
+    for _, kind in ipairs({"Need", "Greed"}) do addon.showAward(o[kind], rows, kind, "Unclaimed") end
     local values = loot and {loot.hundreds, loot.ones, loot.bestHot} or {}
     for i, p in ipairs(o.personal) do
         p.value:SetText(values[i] or "—")
@@ -287,7 +289,7 @@ local function refresh()
     elseif page == 1 then
         overview(f.overview, rows, stats, key)
     elseif page == 2 then
-        f.guild:render(rows, key, guild, scope, db.sharing)
+        f.guild:render(rows, key, guild, scope, db, now)
     elseif page == 3 then
         f.luck:render(stats, rows, db, db.records[key], scope, now)
     elseif page == 4 then

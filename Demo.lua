@@ -29,7 +29,7 @@ local function build(mode)
     for i, name in ipairs(names) do
         if name ~= player and (not small or i <= 3) then
             roster[name] = true
-            local peer = {day = day, received = now - i*120}
+            local peer = {day = day, received = now - i*120, quality = {}}
             db.peers[key][name] = peer
             for j, period in ipairs({"today", "week", "all"}) do
                 local count = small and i*4 or (i == 15 and 19 or (17-i)*j+7)
@@ -39,6 +39,10 @@ local function build(mode)
                 if mode == "tie" and i <= 2 then
                     count, needs, avg, greed = 30*j, 12*j, 83, 75
                 end
+                local greens, blues = math.floor(count*.5), math.floor(count*.36)
+                local epics = count - greens - blues
+                peer.quality[period] = {greens, greens*avg, blues, blues*greed,
+                    epics, (needs-greens)*avg + (count-needs-blues)*greed}
                 peer[period] = {Need = {count = needs, sum = needs*avg},
                     Greed = {count = count-needs, sum = (count-needs)*greed}}
             end

@@ -118,9 +118,62 @@ local function details(view, panel, label, divider)
     end
 end
 
+local function buildAwards(parent, panel, label, divider)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetAllPoints()
+    f.Need = addon.awardCard(f, "Need Champion", 132965, 14, 93, 330, 108)
+    f.Greed = addon.awardCard(f, "Greed Champion", 133785, 348, 93, 330, 108)
+    label(f, "GameFontNormalLarge", 20, 220, 280):SetText("Item quality awards")
+    f.coverage = label(f, "GameFontHighlightSmall", 300, 224, 370, "RIGHT")
+    divider(f, 245, 654)
+    local rules = {
+        {2, "King of Greens", "Uncommon", "Interface\\Icons\\INV_Misc_Gem_Emerald_02", 10},
+        {3, "Blue Ribbon", "Rare", "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", 5},
+        {4, "Epic Curse", "Epic", "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", 3, true},
+    }
+    for i, rule in ipairs(rules) do
+        local color = ITEM_QUALITY_COLORS[rule[1]]
+        local title = rule[2] .. "  •  " .. color.hex .. rule[3] .. "|r"
+        f[rule[1]] = addon.awardCard(f, title, rule[4], i == 2 and 348 or 14, i == 3 and 378 or 266, 330, 108)
+    end
+    local notes = panel(f, 348, 378, 330, 108)
+    label(notes, "GameFontNormal", 16, 16, 300):SetText("How to qualify")
+    label(notes, "GameFontHighlight", 16, 40, 300):SetText("Highest average: 10 greens or 5 blues.")
+    label(notes, "GameFontHighlight", 16, 63, 300):SetText("Epic Curse: lowest average below 50.5")
+    label(notes, "GameFontHighlight", 16, 81, 300):SetText("with at least 3 Epic rolls.")
+    function f:render(rows, db, key, scope, now)
+        local reporting = 0
+        for _, r in ipairs(rows) do
+            if r.isPlayer then
+                local q = addon.lootStats(db, db.records[key], scope, now, true).qualities
+                for _, rule in ipairs(rules) do r[rule[1]] = q[rule[1]] end
+            elseif r.quality then
+                for i, rule in ipairs(rules) do
+                    r[rule[1]] = {count = r.quality[2*i-1], sum = r.quality[2*i]}
+                end
+            end
+            for _, rule in ipairs(rules) do
+                local q = r[rule[1]]
+                if q and q.count > 0 then reporting = reporting + 1; break end
+            end
+        end
+        self.coverage:SetText(("Quality data: %d of %d players"):format(reporting, #rows))
+        for _, kind in ipairs({"Need", "Greed"}) do addon.showAward(self[kind], rows, kind, "Unclaimed") end
+        for _, rule in ipairs(rules) do
+            addon.showAward(self[rule[1]], rows, rule[1], "Unclaimed", rule[5], rule[6], rule[3])
+        end
+    end
+    return f
+end
+
 function addon.buildGuild(parent, panel, label, button, divider, refresh)
     local view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints()
+    local tab = addon.sectionTabs(view, label, refresh)
+    view.section = "Standings"
+    view.standingsTab = tab("Standings", 115, 98)
+    view.awardsTab = tab("Awards", 215, 83)
+    view.awards = buildAwards(view, panel, label, divider)
     local list = panel(view, 14, 93, 420, 406)
     local title = label(list, "GameFontNormalLarge", 16, 15, 257)
     local qualified = label(list, "GameFontHighlightSmall", 275, 19, 127, "RIGHT")
@@ -173,13 +226,20 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     local empty = panel(view, 14, 93, 664, 406)
     local message = label(empty, "GameFontNormalLarge", 10, 174, 644, "CENTER")
     local help = label(empty, "GameFontHighlight", 10, 207, 644, "CENTER")
-    function view:render(rows, key, guild, scope, sharing)
+    function view:render(rows, key, guild, scope, db, now)
+        self.standingsTab:update()
+        self.awardsTab:update()
         if key ~= self.key or scope ~= self.scope then
             self.key, self.scope, self.selected, self.offset = key, scope, nil, 0
         end
         self.total = #rows
         empty:SetShown(#rows == 0)
-        list:SetShown(#rows > 0)
+        list:SetShown(#rows > 0 and self.section == "Standings")
+        self.awards:SetShown(#rows > 0 and self.section == "Awards")
+        if self.awards:IsShown() then
+            showDetails(nil)
+            return self.awards:render(rows, db, key, scope, now)
+        end
         if #rows == 0 then
             showDetails(nil)
             message:SetText(key == "solo" and "Join a guild to compete" or "Waiting for the guild roster")
@@ -223,7 +283,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         nextPage:SetShown(self.offset + pageSize < #rows)
         if #rows > pageSize then
             hint:SetText(("%d–%d of %d"):format(self.offset+1, math.min(self.offset+pageSize, #rows), #rows))
-        elseif sharing == false then hint:SetText("Sharing off  •  Saved reports only")
+        elseif db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")
         else hint:SetText("20 loot rolls to qualify") end
     end

@@ -24,7 +24,7 @@ local function schedule(state, delay)
         state.pending = false
         if active ~= state or guildKey() ~= state.key or RollGodDB.sharing == false then return end
         local now = math.floor(GetServerTime())
-        local text = addon.encode(RollGodDB, state.key, now, state.hello)
+        local text, revision = addon.encode(RollGodDB, state.key, now, state.hello)
         state.nextSend = GetTime() + 10
         local result = C_ChatInfo.SendAddonMessage(prefix, text, "GUILD")
         if result == Enum.SendAddonMessageResult.Success then
@@ -36,6 +36,10 @@ local function schedule(state, delay)
                     addon.currentRun(RollGodDB).request = nil
                 end
             end
+        end
+        if result == Enum.SendAddonMessageResult.Success then
+            local quality = addon.encodeQuality(RollGodDB, state.key, now, revision)
+            if quality then result = C_ChatInfo.SendAddonMessage(prefix, quality, "GUILD") end
         end
         if result == Enum.SendAddonMessageResult.Success then
             state.failed = false
@@ -91,12 +95,17 @@ function addon.receive(channelPrefix, text, channel, sender)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
     end
+    if type(text) == "string" and text:match("^A:") then
+        local peers = RollGodDB.peers[active.key]
+        return addon.acceptQuality(peers and peers[name], text, now)
+    end
     local snapshot, hello = addon.decode(text, now)
     if not snapshot then return end
     local peers = RollGodDB.peers[active.key] or {}
     RollGodDB.peers[active.key] = peers
     local old = peers[name]
     local changed = not old or snapshot.revision > old.revision
+        or (snapshot.revision == old.revision and snapshot.day > old.day)
     if changed then peers[name] = addon.packSnapshot(snapshot) end
     if hello then schedule(active, 1 + math.random() * 4) end
     return changed

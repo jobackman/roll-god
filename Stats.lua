@@ -93,7 +93,7 @@ end
 
 -- Numeric averages include unresolved rolls. Win rates only use confirmed
 -- contested results; never count a priority loss as a roll of zero.
-function addon.lootStats(db, record, scope, now)
+function addon.lootStats(db, record, scope, now, guild)
     local s = {qualities = {}}
     if not record then return s end
     local function add(quality, count, sum, wins, losses)
@@ -107,7 +107,7 @@ function addon.lootStats(db, record, scope, now)
     local items = record.byItem or {}
     if scope == "all" then
         for id, item in pairs(items) do
-            if not addon.ignored(db, id) then
+            if not addon.ignored(db, id, guild) then
                 local n, g = item.Need or {}, item.Greed or {}
                 add(item.quality, (n[1] or 0) + (g[1] or 0), (n[2] or 0) + (g[2] or 0),
                     item.win or 0, item.loss or 0)
@@ -117,6 +117,7 @@ function addon.lootStats(db, record, scope, now)
 
     -- Stories need ordered evidence, not lifetime sums. Group variants by
     -- item ID but keep the exact row for the highlighted drop. Newest wins ties.
+    if guild and scope == "all" then return s end
     local since = scope == "all" and now - 30*day or cutoff(scope, now)
     local attempts = {}
     local function best(key, count, row)
@@ -130,13 +131,13 @@ function addon.lootStats(db, record, scope, now)
         if at >= since and kind ~= "Manual" and value > 0 then
             local link = addon.rowItem(record, row)
             local id = addon.itemID(link)
-            if not addon.ignored(db, id) then
+            if not addon.ignored(db, id, guild) then
                 local item = items[id] or {}
                 if scope ~= "all" then
                     add(item.quality or (link and tonumber(link:match("|cnIQ(%d+):"))), 1, value,
                         outcome == "win" and 1 or 0, outcome == "loss" and 1 or 0)
                 end
-                if id then
+                if id and not guild then
                     local a = attempts[id]
                     if not a then
                         -- Even after pruning, a higher numeric total than known losses

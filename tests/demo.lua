@@ -12,6 +12,14 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("The Lucky Few", f.heading:GetText())
         tab(2)
         assert(f.guild.total > 9 and f.guild.nextPage:IsShown())
+        f.guild.awardsTab:Click()
+        local awards = f.guild.awards
+        assert(awards:IsVisible() and not f.guild.playerName:IsVisible())
+        assertEquals("18.7 average  •  11 rolls", awards[4].detail:GetText())
+        f.period:GetTabButton(1):Click()
+        assertEquals("Silas", awards[4].name:GetText()) -- only two personal Epic rolls today
+        f.period:GetTabButton(2):Click()
+        f.guild.standingsTab:Click()
         tab(3)
         assert(f.luck.chart.bins[1].total > 20)
         local competition = f.luck.competition

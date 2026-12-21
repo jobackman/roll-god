@@ -20,11 +20,28 @@ function addon.encode(db, key, now, hello)
             fields[#fields + 1] = s and s.sum or 0
         end
     end
-    return table.concat(fields, ":")
+    return table.concat(fields, ":"), fields[3]
 end
 
-function addon.decode(text, now)
-    if type(text) ~= "string" or #text > 220 or not text:match("^[HS]:%d[%d:]*$")
+-- Independent optional companion to H/S. Older clients simply ignore it.
+local qualities = {2, 3, 4}
+function addon.encodeQuality(db, key, now, revision)
+    local fields = {"A", math.floor(now / 86400), revision}
+    local any = false
+    for _, scope in ipairs(scopes) do
+        local stats = addon.lootStats(db, db.records[key], scope, now, true).qualities
+        for _, quality in ipairs(qualities) do
+            local q = stats[quality]
+            if q then any = true end
+            fields[#fields+1] = q and q.count or 0
+            fields[#fields+1] = q and q.sum or 0
+        end
+    end
+    if any then return table.concat(fields, ":") end
+end
+
+local function decodePairs(text, now, keys, pattern)
+    if type(text) ~= "string" or #text > 220 or not text:match(pattern)
         or text:find("::") or text:sub(-1) == ":" then return end
     local numbers = {}
     for digits in text:gmatch("%d+") do
@@ -36,7 +53,7 @@ function addon.decode(text, now)
     local i, previous, total = 3, nil, 0
     for _, scope in ipairs(scopes) do
         local stats = {}
-        for _, kind in ipairs(kinds) do
+        for _, kind in ipairs(keys) do
             local count, sum = numbers[i], numbers[i + 1]
             i = i + 2
             if count > 10000000 or sum < count or sum > count * 100 then return end
@@ -51,24 +68,55 @@ function addon.decode(text, now)
         end
         snapshot[scope], previous = stats, stats
     end
-    if total ~= snapshot.revision then return end
+    return snapshot, total
+end
+
+function addon.decode(text, now)
+    local snapshot, total = decodePairs(text, now, kinds, "^[HS]:%d[%d:]*$")
+    if not snapshot or total ~= snapshot.revision then return end
     return snapshot, text:sub(1, 1) == "H"
+end
+
+function addon.acceptQuality(peer, text, now)
+    if not peer or peer.quality then return end
+    local q = decodePairs(text, now, qualities, "^A:%d[%d:]*$")
+    if not q or q.day ~= peer.day or q.revision ~= peer.revision then return end
+    -- Unclassified loot must also be a possible set of rolls in each period.
+    local packed, previous = {}
+    for _, scope in ipairs(scopes) do
+        local base = addon.peerStats(peer[scope])
+        local n, sum = base.Need.count + base.Greed.count, base.Need.sum + base.Greed.sum
+        local fields = {}
+        for _, quality in ipairs(qualities) do
+            local s = q[scope][quality]
+            n, sum = n-s.count, sum-s.sum
+            fields[#fields+1], fields[#fields+2] = s.count, s.sum
+        end
+        if n < 0 or sum < n or sum > n*100 then return end
+        if previous then
+            local count, points = previous[1]-n, previous[2]-sum
+            if count < 0 or points < count or points > count*100 then return end
+        end
+        previous, packed[scope] = {n, sum}, fields
+    end
+    peer.quality = packed
+    return true
 end
 
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
-    local function add(name, stats, received)
+    local function add(name, stats, received, quality)
         local need, greed = stats.Need or {}, stats.Greed or {}
         local count = (need.count or 0) + (greed.count or 0)
         local sum = (need.sum or 0) + (greed.sum or 0)
-        rows[#rows + 1] = { name = name, isPlayer = name == player, received = received, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
+        rows[#rows + 1] = { name = name, quality = quality, isPlayer = name == player, received = received, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
             score = (sum + 1010) / (count + 20), qualified = count >= 20 }
     end
     add(player, addon.stats(db, key, scope, now, true))
     for name, peer in pairs(db.peers[key] or {}) do
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
-            add(name, addon.peerStats(peer[scope]), peer.received)
+            add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope])
         end
     end
     table.sort(rows, function(a, b)

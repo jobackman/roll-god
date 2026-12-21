@@ -18,7 +18,7 @@ The score weights your average as if you started with 20 rolls of 50.5. This kee
 
 ## Your rolls and your guild
 
-- **Guild** lets you sort the standings and select a player to see their Need and Greed averages, qualification progress and latest report.
+- **Guild** lets you sort the standings and select a player to see their Need and Greed averages, qualification progress and latest report. **Awards** shows Need and Greed champions, King of Greens, Blue Ribbon and Epic Curse.
 - **My Luck** shows your averages, distribution and streaks. Switch to **Competition** for close calls, ties and rivals, or **Loot** for averages and contested win rates by item quality. All Time keeps lifetime counts, with highlights and loot stories from the last 30 days.
 - **Adventures** keeps your last 30 dungeon and raid visits. See group stats and awards, or open **My Loot** for confirmed wins and close Need rolls from the last 30 days.
 - **Roll History** keeps 30 days of results. Search by item name or ID, or filter by choice, quality and result. Click a row with a gold result to see who rolled, passed, and won. A Greed attempt blocked by Need has no numeric roll and never lowers your average.
