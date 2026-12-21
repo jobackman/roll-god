@@ -39,6 +39,29 @@ a simulator-only guild and rolls. To inspect another tab (1–6):
 ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/screenshot.sh
 ```
 
+## SavedVariables and migration
+
+`Storage.lua` upgrades schema 1 on load without replaying rolls or changing
+lifetime totals, revisions, settings, or the sync protocol. A newer, unknown
+schema stops initialization. Back up the character's SavedVariables before
+downgrading: older builds cannot read schema 2.
+
+- History rows: timestamp, kind (1 Need, 2 Greed, 3 Manual), value, place
+  reference, item reference, optional visit ID. Zero means no reference.
+  Use `addon.readRoll(record, row)` for display and `addon.rollFields(row)`
+  for aggregation. Place and exact item-link dictionaries are per record;
+  pruning expired rolls rebuilds them independently of the 30-visit journal.
+- Guild snapshots keep count/sum pairs in Need, Greed, Manual order per
+  scope. Run reports store the 13 numeric fields in run-packet order.
+- A complete roster containing the player starts a 30-day absence timer
+  for missing members and previous guilds. A later complete roster confirms
+  removal or clears the timer. Personal totals and recaps are not affected.
+
+Run `lua5.1 scripts/storage.lua` for a synthetic before/after comparison
+(5,000 rolls, 500 distinct links, 1,000 snapshots and 30 raids). The script
+models Forever's SavedVariables formatting, then reloads the serialized
+data and checks packet equality. Real sizes depend on link reuse and length.
+
 ## Guild competition
 
 Guild sync defaults to on. Use `/rollgod sync` for status and the cached guildmate

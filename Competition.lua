@@ -67,7 +67,7 @@ function addon.standings(db, key, player, roster, scope, now)
     for name, peer in pairs(db.peers[key] or {}) do
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
-            add(name, peer[scope], peer.received)
+            add(name, addon.peerStats(peer[scope]), peer.received)
         end
     end
     table.sort(rows, function(a, b)

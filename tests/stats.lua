@@ -1,6 +1,6 @@
 test("persists manual results and reports scoped averages", function()
     local originalDB, originalPrint = RollGodDB, print
-    RollGodDB = { schemaVersion = 1, records = {} }
+    RollGodDB = { schemaVersion = 2, records = {} }
     local lines = {}
     print = function(line) lines[#lines + 1] = line end
     local ok, err = pcall(function()
@@ -11,8 +11,8 @@ test("persists manual results and reports scoped averages", function()
         end
         local _, record = next(RollGodDB.records)
         assertEquals(2, #record.history)
-        assertEquals(62, record.history[2].value)
-        assert(record.history[1].at > 0 and record.history[1].zone)
+        assertEquals(62, record.history[2][3])
+        assert(record.history[1][1] > 0 and record.places[record.history[1][4]])
         for _, cmd in ipairs({ "stats", "stats week", "stats today" }) do
             SlashCmdList.ROLLGOD(cmd)
             assert(lines[#lines]:find("Manual: 2 rolls, avg 34.5", 1, true), lines[#lines])

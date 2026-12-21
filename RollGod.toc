@@ -6,6 +6,7 @@
 ## SavedVariablesPerCharacter: RollGodDB
 
 Capture.lua
+Storage.lua
 Stats.lua
 Runs.lua
 RunSync.lua

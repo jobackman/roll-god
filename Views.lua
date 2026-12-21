@@ -1,21 +1,27 @@
 local _, addon = ...
 local size = 10
-local function content(page, record)
+local function lastPage(count)
+    return math.max(0, math.floor((count-1)/size)*size)
+end
+
+local function content(page, record, offset)
     local lines, heading = {}, nil
     if page == 5 then
         heading = "Personal rolls  •  Last 30 days"
         local history = record and record.history or {}
-        for i = #history, 1, -1 do
-            local roll = history[i]
+        offset = math.min(offset, lastPage(#history))
+        for i = #history-offset, math.max(1, #history-offset-size+1), -1 do
+            local roll = addon.readRoll(record, history[i])
             lines[#lines+1] = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind, roll.value, date("%b %d %H:%M", roll.at)}
         end
+        return heading, lines, #history, offset
     else
         heading = "Guild sharing"
         lines[1] = {addon.syncCommand("")}
         lines[2] = {"Share roll summaries with guildmates. Item links and individual rolls stay private."}
         lines[3] = {"Turning sharing off stops sending and receiving. Others may retain earlier summaries."}
     end
-    return heading, lines
+    return heading, lines, #lines, 0
 end
 
 function addon.buildList(parent, panel, label, button, currentPage, refresh)
@@ -58,14 +64,14 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
     end)
     function list:render(record)
         local page = currentPage()
-        local heading, lines = content(page, record)
+        local heading, lines, total, offset = content(page, record, self.offset)
         if type(heading) == "string" then heading = {heading} end
         for i, t in ipairs(titles) do t:SetText(heading[i] or "") end
-        self.last = math.max(0, math.floor((#lines-1)/size)*size)
-        self.offset = math.min(self.last, self.offset)
+        self.last = lastPage(total)
+        self.offset = offset
         if #lines == 0 then lines[1] = {"Nothing recorded yet."} end
         for i, b in ipairs(entries) do
-            local data = lines[self.offset+i]
+            local data = lines[i]
             b:SetShown(data ~= nil)
             b.cells[1]:SetWidth(data and data[2] and 280 or 610)
             for j, cell in ipairs(b.cells) do cell:SetText(data and data[j] or "") end

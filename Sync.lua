@@ -50,12 +50,13 @@ function addon.refreshGuild()
     local key = guildKey()
     if not key then active = nil; return end
     local player = canonical(GetUnitName("player", true))
-    local roster = {}
+    local roster, complete = {}, true
     for i = 1, GetNumGuildMembers() do
         local name = canonical(GetGuildRosterInfo(i))
-        if name then roster[name] = true end
+        if name then roster[name] = true else complete = false end
     end
     if not roster[player] then active = nil; return end
+    if complete then addon.prunePeers(RollGodDB, key, roster, math.floor(GetServerTime())) end
     if active and active.key == key then
         active.roster = roster
         return
@@ -96,7 +97,7 @@ function addon.receive(channelPrefix, text, channel, sender)
     RollGodDB.peers[active.key] = peers
     local old = peers[name]
     local changed = not old or snapshot.revision > old.revision
-    if changed then peers[name] = snapshot end
+    if changed then peers[name] = addon.packSnapshot(snapshot) end
     if hello then schedule(active, 1 + math.random() * 4) end
     return changed
 end

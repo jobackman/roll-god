@@ -37,7 +37,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         frame:GetScript("OnEvent")(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(GetUnitName("player", true), 67, 1, 100))
         local record = live.records[GetRealmName() .. ":" .. GetGuildInfo("player")]
         assertEquals(1, #record.history)
-        assertEquals(67, record.history[1].value)
+        assertEquals(67, record.history[1][3])
         tab(3)
         assert(f.luck.chart.empty:IsShown())
         cmd("demo off")

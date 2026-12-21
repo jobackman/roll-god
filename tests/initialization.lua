@@ -1,7 +1,7 @@
 test("loads on WoW Forever", function()
     local _, _, _, interface = GetBuildInfo()
     assertEquals(16001, interface)
-    assertEquals(1, RollGodDB.schemaVersion)
+    assertEquals(2, RollGodDB.schemaVersion)
 end)
 
 test("registers /rollgod and leaves character data intact", function()

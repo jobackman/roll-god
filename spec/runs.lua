@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({ "Stats.lua", "Runs.lua" }) do assert(loadfile(file))("RollGod", addon) end
+for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua" }) do assert(loadfile(file))("RollGod", addon) end
 local db, guild = {}, "Realm:Guild"
 addon.open(db, 1000)
 local dungeon = { name = "Stratholme", kind = "party", signature = "D329.1" }
@@ -7,7 +7,7 @@ local raid = { name = "Molten Core", kind = "raid", signature = "R409.9" }
 local function enter(t, where, action) return addon.visit(db, guild, t, where, action) end
 local first = enter(1000, dungeon)
 addon.record(db, guild, { at = 1001, kind = "Need", value = 99, item = "Sword" })
-assert(first.high.item == "Sword" and db.records[guild].history[1].runID == first.id)
+assert(first.high.item == "Sword" and addon.readRoll(db.records[guild], db.records[guild].history[1]).runID == first.id)
 assert(not enter(1100))
 addon.record(db, guild, { at = 1110, kind = "Manual", value = 20 })
 assert(not first.totals.Manual)

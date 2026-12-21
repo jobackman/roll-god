@@ -60,18 +60,18 @@ function addon.receiveRun(key, name, text, now)
     if not run then return end
     local s, request = decode(text, run.signature, now)
     if not s or s.sent < run.started or not inGroup(name) then return end
-    local previous = run.peers[name]
+    local previous = addon.participant(run.peers[name])
     if previous then
         if previous.started ~= s.started or previous.id ~= s.id then return end
     else
         for i = 2, #RollGodDB.runs do
             local old = RollGodDB.runs[i]
-            local peer = old.peers[name]
+            local peer = addon.participant(old.peers[name])
             if old.key == key and peer and peer.started == s.started and peer.id == s.id then return end
         end
     end
     local changed = not previous or s.count > previous.count
-    if changed then run.peers[name] = s end
+    if changed then run.peers[name] = addon.packParticipant(s) end
     return request, changed
 end
 
@@ -86,9 +86,7 @@ local awards = {
 function addon.runBreakdown(run)
     local players = { [GetUnitName("player", true)] = summary(run) }
     for name, peer in pairs(run.peers) do
-        local copy = {}
-        for k, v in pairs(peer) do copy[k] = v end
-        players[name] = copy
+        players[name] = addon.participant(peer)
     end
     local participants, rollers, highlights = {}, 0, {}
     for name, s in pairs(players) do

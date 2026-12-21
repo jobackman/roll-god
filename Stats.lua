@@ -29,25 +29,9 @@ local function add(totals, kind, value)
     s.bestCold = math.max(s.bestCold, s.cold)
 end
 
-local function accumulate(totals, roll)
-    add(totals, roll.kind, roll.value)
-    if roll.kind ~= "Manual" then add(totals, "Loot", roll.value) end
-end
-
-local function prune(record, now)
-    local history = record.history
-    local oldest = now - 30 * day
-    if not history[1] or history[1].at >= oldest then return end
-    local kept = {}
-    for _, roll in ipairs(history) do
-        if roll.at >= oldest then kept[#kept + 1] = roll end
-    end
-    record.history = kept
-end
-
-function addon.open(db, now)
-    db.records = db.records or {}
-    for _, record in pairs(db.records) do prune(record, now) end
+local function accumulate(totals, kind, value)
+    add(totals, kind, value)
+    if kind ~= "Manual" then add(totals, "Loot", value) end
 end
 
 function addon.record(db, key, roll)
@@ -58,19 +42,19 @@ function addon.record(db, key, roll)
     end
     -- Once a day is enough during a long session. Also prune on login.
     local previous = record.history[#record.history]
-    if previous and previous.at < cutoff("today", roll.at) then prune(record, roll.at) end
-    record.history[#record.history + 1] = roll
-    accumulate(record.totals, roll)
+    if previous and addon.rollFields(previous) < cutoff("today", roll.at) then addon.pruneHistory(record, roll.at) end
+    accumulate(record.totals, roll.kind, roll.value)
     local run = db.runs and db.runs[1]
     if run and not run.ended and not run.outside and run.key == key then
         roll.runID = run.id
-        accumulate(run.totals, roll)
+        accumulate(run.totals, roll.kind, roll.value)
         if roll.kind ~= "Manual" then
             local highlight = { kind = roll.kind, value = roll.value, item = roll.item }
             if not run.high or roll.value > run.high.value then run.high = highlight end
             if not run.low or roll.value < run.low.value then run.low = highlight end
         end
     end
+    addon.appendRoll(record, roll)
     record.revision = record.revision + 1
 end
 
@@ -81,7 +65,8 @@ function addon.stats(db, key, scope, now)
     local since = cutoff(scope, now)
     local totals = {}
     for _, roll in ipairs(record.history) do
-        if roll.at >= since then accumulate(totals, roll) end
+        local at, kind, value = addon.rollFields(roll)
+        if at >= since then accumulate(totals, kind, value) end
     end
     return totals
 end

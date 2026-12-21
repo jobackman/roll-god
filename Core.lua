@@ -62,8 +62,11 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
     if event == "ADDON_LOADED" then
         if message ~= addonName then return end
         self:UnregisterEvent(event)
-        RollGodDB = RollGodDB or { schemaVersion = 1 }
-        addon.open(RollGodDB, now())
+        RollGodDB = RollGodDB or {}
+        if not addon.open(RollGodDB, now()) then
+            print(prefix .. "Newer saved data detected. Update Roll God to continue.")
+            return
+        end
         SLASH_ROLLGOD1 = "/rollgod"
         SlashCmdList.ROLLGOD = addon.command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
