@@ -15,11 +15,25 @@ Each launch links this checkout as `RollGod` in a temporary AddOns directory and
 
 ## Checking capture
 
-Run `/roll`, then `/rollgod` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, Monday week start). Loot combines Need and Greed only. Streaks are consecutive results within each category.
+Run `/roll`, then `/rollgod session` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, Monday week start). Loot combines Need and Greed only. Streaks are consecutive results within each category.
 
 Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Only confirmed guild records are shared. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
 
 `tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.
+
+## Window and simulator previews
+
+`/rollgod` toggles the movable window. Escape closes it. See [DESIGN.md](DESIGN.md)
+for visual guidance. The Overview opens on This Week. Guild Need and Greed
+highlights require 10 results of that type, independent of crown qualification.
+Natural 100s, 1s and the streak are personal loot statistics.
+
+Run `./scripts/screenshot.sh` to generate `screenshots/preview.png` with
+a simulator-only guild and rolls. To inspect another tab (1–6):
+
+```sh
+ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/screenshot.sh
+```
 
 ## Guild competition
 
