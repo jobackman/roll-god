@@ -91,6 +91,56 @@ local function indexItem(record, roll, resultOnly)
     end
 end
 
+-- Only summary counts survive history pruning. Keep margins, personal ties
+-- and identifiable winners scoped to the retained history, even on All Time.
+function addon.contestStats(db, record, scope, now)
+    local s = {win = 0, loss = 0, solo = 0, priority = 0, tiesWon = 0, tiesLost = 0,
+        rivals = {}, most = 0}
+    local since = scope == "all" and now - 30*day or cutoff(scope, now)
+    if scope == "all" then
+        for id, item in pairs(record and record.byItem or {}) do
+            if not addon.ignored(db, id) then
+                for _, key in ipairs({"win", "loss", "solo", "priority"}) do
+                    s[key] = s[key] + (item[key] or 0)
+                end
+            end
+        end
+    end
+    local rivals = {}
+    local rows = record and record.history or {}
+    for i = #rows, 1, -1 do
+        local row = rows[i]
+        local at, _, value, outcome = addon.rollFields(row)
+        if at >= since and outcome and not addon.ignored(db, addon.itemID(addon.rowItem(record, row))) then
+            if scope ~= "all" then s[outcome] = s[outcome] + 1 end
+            if outcome == "win" or outcome == "loss" then
+                local roll = addon.readRoll(record, row)
+                if outcome == "win" and roll.runner and roll.runner > 0 then
+                    local gap = value - roll.runner
+                    if gap == 0 then s.tiesWon = s.tiesWon + 1 end
+                    if not s.narrow or gap < s.narrow.gap then s.narrow = {gap = gap, roll = roll} end
+                    if not s.wide or gap > s.wide.gap then s.wide = {gap = gap, roll = roll} end
+                elseif outcome == "loss" then
+                    local gap = roll.winning - value
+                    -- Two other players can tie for first without us.
+                    if gap == 0 then s.tiesLost = s.tiesLost + 1 end
+                    if not s.close or gap < s.close.gap then s.close = {gap = gap, roll = roll} end
+                    local winner = roll.players and roll.players[1]
+                    if winner and winner[4] == 2 and winner[1] ~= "" then
+                        local name = winner[1]
+                        rivals[name] = (rivals[name] or 0) + 1
+                        s.most = math.max(s.most, rivals[name])
+                    end
+                end
+            end
+        end
+    end
+    for name, count in pairs(rivals) do if count == s.most then s.rivals[#s.rivals+1] = name end end
+    table.sort(s.rivals)
+    s.count = s.win + s.loss
+    return s
+end
+
 function addon.updateItemStreak(item, outcome)
     if outcome == "loss" then
         item.streak = (item.streak or 0)+1

@@ -52,6 +52,20 @@ local function check(n, at, scope)
     return s.Loot
 end
 check(12, now, "week")
+local c = addon.contestStats(db, r, "week", now)
+assert(c.win == 2 and c.loss == 9 and c.count == 11 and c.solo == 1 and c.priority == 4)
+assert(c.close.gap == 5 and c.narrow.gap == 9 and c.wide.gap == 20)
+assert(c.tiesLost == 0 and c.tiesWon == 0 and c.most == 0)
+assert(addon.contestStats(db, r, "today", now + 86400).count == 0)
+local ties = {records = {}}
+for i, outcome in ipairs({"win", "loss", "loss"}) do
+    addon.record(ties, "guild", {at = now, kind = "Need", value = 88, winning = 88, tied = true,
+        handle = 500+i, outcome = outcome, competitors = 2, runner = i == 1 and 88 or 0,
+        players = {{i == 2 and "Z" or "A", 0, 88, i == 1 and 3 or 2}}})
+end
+local tied = addon.contestStats(ties, ties.records.guild, "today", now)
+assert(tied.tiesWon == 1 and tied.tiesLost == 2 and tied.most == 1)
+assert(table.concat(tied.rivals, ",") == "A,Z")
 addon.filter(db, 12735, false)
 check(15, now, "today")
 addon.filter(db, 12808, true)
@@ -68,6 +82,9 @@ assert(not after.bestHot and table.concat(before.bins) == table.concat(after.bin
 addon.filter(db, 12808, false)
 addon.filter(db, 12843, false)
 check(18, late, "all")
+local lifetime = addon.contestStats(db, r, "all", late)
+assert(lifetime.win == 7 and lifetime.loss == 10 and lifetime.priority == 5 and lifetime.solo == 1)
+assert(not lifetime.close and not lifetime.wide and lifetime.most == 0)
 -- Migration indexes still-available history without inventing outcomes.
 local old = {schemaVersion = 2, records = {guild = r}}
 r.history, r.totals, r.revision = {}, {}, 0

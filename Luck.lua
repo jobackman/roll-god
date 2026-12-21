@@ -86,12 +86,105 @@ local function drawChart(p, kind, s, rows)
     end
 end
 
-function addon.buildLuck(parent, panel, label, refresh)
+local function buildCompetition(parent, panel, label, divider)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetAllPoints()
+    local rate = panel(f, 14, 93, 220, 121)
+    rate.tip = "Wins divided by contested wins and losses. Unknown outcomes, uncontested wins and priority losses are excluded."
+    label(rate, "GameFontNormalLarge", 5, 16, 210, "CENTER"):SetText("Contested win rate")
+    f.rate = label(rate, "GameFontHighlightHuge", 5, 45, 210, "CENTER")
+    f.rate:SetTextColor(1, .82, .35)
+    f.count = label(rate, "GameFontHighlight", 5, 86, 210, "CENTER")
+    local totals = panel(f, 238, 93, 440, 121)
+    local function total(key, title, x, y)
+        label(totals, "GameFontNormal", x, y, 143):SetText(title)
+        f[key] = label(totals, "GameFontHighlightLarge", x+143, y-2, 48, "RIGHT")
+    end
+    total("win", "Contested wins", 18, 24)
+    total("loss", "Contested losses", 230, 24)
+    divider(totals, 57, 412)
+    total("solo", "Uncontested wins", 18, 81)
+    total("priority", "Lost to Need", 230, 81)
+    totals.tip = "Lost to Need counts Greed choices blocked by Need before a numeric roll."
+
+    local highlights = panel(f, 14, 218, 664, 281)
+    label(highlights, "GameFontNormalLarge", 21, 17, 300):SetText("Competition highlights")
+    f.period = label(highlights, "GameFontHighlightSmall", 341, 21, 300, "RIGHT")
+    divider(highlights, 44, 626)
+    local function story(key, title, y)
+        label(highlights, "GameFontNormal", 22, y+10, 141):SetText(title)
+        local b = CreateFrame("Button", nil, highlights)
+        b:SetPoint("TOPLEFT", 164, -y)
+        b:SetSize(298, 36)
+        addon.itemButton(b)
+        b.item = label(b, "GameFontHighlight", 0, 7, 298)
+        b.score = label(highlights, "GameFontHighlight", 465, y+10, 100, "RIGHT")
+        b.margin = label(highlights, "GameFontNormal", 570, y+10, 71, "RIGHT")
+        function b:update(entry)
+            local roll = entry and entry.roll
+            local link = roll and roll.item
+            local display = addon.itemDisplay(self, link, addon.itemID(link), 22)
+            self.item:SetText(display or (roll and "Loot" or "—"))
+            self.score:SetText(roll and (roll.value .. " vs " .. (key == "close" and roll.winning or roll.runner)) or "")
+            self.margin:SetText(entry and (entry.gap == 0 and "Tie" or (key == "close" and "−" or "+") .. entry.gap) or "")
+            self.tip = roll and (roll.kind .. "  •  " .. date("%b %d %H:%M", roll.at)) or nil
+        end
+        f[key] = b
+    end
+    story("close", "Closest defeat", 54)
+    story("narrow", "Narrowest win", 96)
+    story("wide", "Biggest win", 138)
+    divider(highlights, 186, 626)
+    label(highlights, "GameFontNormal", 22, 204, 230):SetText("Tied for first")
+    label(highlights, "GameFontNormal", 271, 204, 364):SetText("Most losses to")
+    f.ties = label(highlights, "GameFontHighlightLarge", 22, 231, 234)
+    f.rival = label(highlights, "GameFontHighlightLarge", 271, 231, 365)
+    function f:render(s, scope)
+        self.rate:SetText(s.count > 0 and ("%.1f%%"):format(100*s.win/s.count) or "—")
+        self.count:SetText(s.count > 0 and (s.count .. (s.count == 1 and " contest" or " contests")) or "No contested rolls")
+        for _, key in ipairs({"win", "loss", "solo", "priority"}) do self[key]:SetText(s[key]) end
+        self.period:SetText(scope == "all" and "Last 30 days" or scope == "today" and "Today" or "This Week")
+        for _, key in ipairs({"close", "narrow", "wide"}) do self[key]:update(s[key]) end
+        self.ties:SetText(("%d won  •  %d lost"):format(s.tiesWon, s.tiesLost))
+        local names = table.concat(s.rivals, ", ")
+        self.rival:SetText(s.most > 0 and ((#s.rivals > 1 and (#s.rivals .. " players") or names)
+            .. "  •  " .. s.most .. (#s.rivals > 1 and " each" or "")) or "—")
+        highlights.tip = #s.rivals > 1 and ("Shared by " .. names) or nil
+    end
+    return f
+end
+
+function addon.buildLuck(parent, panel, label, divider, refresh)
     local view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints()
+    local distribution = CreateFrame("Frame", nil, view)
+    distribution:SetAllPoints()
+    view.competition = buildCompetition(view, panel, label, divider)
+    local function tab(title, x, competing)
+        local b = CreateFrame("Button", nil, view)
+        b:SetSize(107, 30)
+        b:SetPoint("TOPLEFT", x, -44)
+        b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+        local text = label(b, "GameFontHighlight", 0, 8, 107, "CENTER")
+        local line = b:CreateTexture(nil, "ARTWORK")
+        line:SetAtlas("RecipeList-Divider")
+        line:SetPoint("BOTTOM", 0, 0)
+        line:SetSize(107, 5)
+        text:SetText(title)
+        function b:update()
+            local active = view.competing == competing
+            line:SetShown(active)
+            if active then text:SetTextColor(1, .82, .35) else text:SetTextColor(1, 1, 1) end
+        end
+        b:SetScript("OnClick", function() view.competing = competing; refresh() end)
+        return b
+    end
+    view.competing = false
+    view.distributionTab = tab("Distribution", 125, false)
+    view.competitionTab = tab("Competition", 234, true)
     view.cards = {}
     for i, kind in ipairs(kinds) do
-        local card = panel(view, 14 + (i-1)*167, 93, 163, 91)
+        local card = panel(distribution, 14 + (i-1)*167, 93, 163, 91)
         card.tip = descriptions[kind] .. "\nAverage of all matching rolls in this period."
         label(card, "GameFontNormal", 4, 12, 155, "CENTER"):SetText(kind)
         card.average = label(card, "GameFontHighlightHuge", 4, 32, 155, "CENTER")
@@ -104,10 +197,10 @@ function addon.buildLuck(parent, panel, label, refresh)
         card.select:SetScript("OnLeave", function() GameTooltip:Hide() end)
         view.cards[kind] = card
     end
-    view.chart = panel(view, 14, 188, 664, 213)
+    view.chart = panel(distribution, 14, 188, 664, 213)
     buildChart(view.chart, label)
     local function record(index, title, icon)
-        local p = panel(view, 14 + (index-1)*223, 405, 218, 94)
+        local p = panel(distribution, 14 + (index-1)*223, 405, 218, 94)
         local art = p:CreateTexture(nil, "ARTWORK")
         art:SetSize(36, 36)
         art:SetPoint("LEFT", 17, 0)
@@ -122,7 +215,15 @@ function addon.buildLuck(parent, panel, label, refresh)
     view.cold = record(3, "Longest cold streak", 135846)
     view.hot.note:SetText("In a row above 75")
     view.cold.note:SetText("In a row below 25")
-    function view:render(stats, rows)
+    function view:render(stats, rows, db, record, scope, now)
+        distribution:SetShown(not self.competing)
+        self.competition:SetShown(self.competing == true)
+        self.distributionTab:update()
+        self.competitionTab:update()
+        if self.competing then
+            self.competition:render(addon.contestStats(db, record, scope, now), scope)
+            return
+        end
         local kind = self.selected or (not stats.Loot and stats.Manual and "Manual" or "Loot")
         for name, card in pairs(self.cards) do
             local data = stats[name]

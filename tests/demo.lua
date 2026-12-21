@@ -14,6 +14,17 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assert(f.guild.total > 9 and f.guild.nextPage:IsShown())
         tab(3)
         assert(f.luck.chart.bins[1].total > 20)
+        local competition = f.luck.competition
+        f.luck.competitionTab:Click()
+        assert(competition:IsShown() and not f.luck.chart:IsVisible())
+        assertEquals("46.2%", competition.rate:GetText())
+        assertEquals("42", competition.win:GetText())
+        assertEquals("49", competition.loss:GetText())
+        assertEquals("1", competition.priority:GetText())
+        assertEquals("Tie", competition.close.margin:GetText())
+        assert(competition.wide.itemRef and competition.rival:GetText():find("Bramble"))
+        f.luck.distributionTab:Click()
+        assert(not competition:IsShown() and f.luck.chart:IsVisible())
         tab(4)
         assertEquals(9, #f.adventures.runs)
         local raid = f.adventures.current
@@ -59,6 +70,10 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assert(f.adventures.empty:IsShown())
         tab(3)
         assert(f.luck.chart.empty:IsShown())
+        f.luck.competitionTab:Click()
+        assertEquals("—", competition.rate:GetText())
+        assert(not competition.wide.itemRef and competition.rival:GetText() == "—")
+        f.luck.distributionTab:Click()
         assert(RollGodDB == live and not next(live.records) and not next(live.peers) and not next(live.runs))
         local frame = RollGodEventFrame
         frame:GetScript("OnEvent")(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(GetUnitName("player", true), 67, 1, 100))

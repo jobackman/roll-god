@@ -251,11 +251,11 @@ local function refresh()
     elseif page == 2 then
         f.guild:render(rows, key, guild, scope, db.sharing)
     elseif page == 3 then
-        f.luck:render(stats, rows)
+        f.luck:render(stats, rows, db, db.records[key], scope, now)
     elseif page == 4 then
         f.adventures:render(key, now, db.runs, db)
     else
-        f.list:render(db, db.records[key])
+        f.list:render(db, db.records[key], now)
     end
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end
@@ -286,7 +286,7 @@ local function build()
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
     f.overview = buildOverview(f)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
-    f.luck = addon.buildLuck(f, panel, label, refresh)
+    f.luck = addon.buildLuck(f, panel, label, divider, refresh)
     f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)
     f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")

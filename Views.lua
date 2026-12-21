@@ -74,38 +74,14 @@ local function verdict(roll)
     return results[roll.outcome] .. " by " .. margin .. (roll.tied and "  •  Tied highest rolls" or "")
 end
 
--- Ignore excluded items even with Show ignored checked. Never cache names in totals.
-local function highlights(record, rows)
-    local close, narrow, wide, rivals, most = nil, nil, nil, {}, 0
-    for _, row in ipairs(rows) do
-        if row[8] then
-            local roll = addon.readRoll(record, row)
-            if roll.outcome == "win" and roll.runner and roll.runner > 0 then
-                local gap = roll.value - roll.runner
-                if not narrow or gap < narrow.gap then narrow = {gap = gap, roll = roll} end
-                if not wide or gap > wide.gap then wide = {gap = gap, roll = roll} end
-            elseif roll.outcome == "loss" then
-                local gap = roll.winning - roll.value
-                if not close or gap < close.gap then close = {gap = gap, roll = roll} end
-                local winner = roll.players and roll.players[1]
-                if winner and winner[4] == 2 and winner[1] ~= "" then
-                    local name = winner[1]
-                    rivals[name] = (rivals[name] or 0) + 1
-                    most = math.max(most, rivals[name])
-                end
-            end
-        end
-    end
+local function highlights(s)
     local function line(title, entry)
         if not entry then return title .. ": —" end
         return title .. ": " .. (entry.roll.item or "Loot") .. "  (" .. verdict(entry.roll) .. ")"
     end
-    local names = {}
-    for name, count in pairs(rivals) do if count == most then names[#names+1] = name end end
-    table.sort(names)
-    return table.concat({line("Closest defeat", close), line("Narrowest win", narrow),
-        line("Biggest win", wide), "Most losses to: " .. (most > 0 and
-            (table.concat(names, ", ") .. "  (" .. most .. ")") or "—")}, "\n")
+    return table.concat({line("Closest defeat", s.close), line("Narrowest win", s.narrow),
+        line("Biggest win", s.wide), "Most losses to: " .. (s.most > 0 and
+            (table.concat(s.rivals, ", ") .. "  (" .. s.most .. ")") or "—")}, "\n")
 end
 
 local function breakdown(list, label)
@@ -296,7 +272,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     summary:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Competitive rolls  •  Last 30 days")
-        GameTooltip:AddLine(highlights(list.record, history(list.db, list.record, false)), 1, 1, 1, true)
+        GameTooltip:AddLine(highlights(addon.contestStats(list.db, list.record, "all", list.now)), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     summary:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -380,7 +356,8 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     button(controls, "Ignore ID", 210, 0, 100, add)
     button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
     button(controls, "Back", 510, 0, 110, function() list.manage, list.offset = false, 0; refresh() end)
-    function list:render(db, record)
+    function list:render(db, record, now)
+        self.now = now
         local journal = currentPage() == 5
         if journal then self.manage = false end
         self.db, self.record = db, record
