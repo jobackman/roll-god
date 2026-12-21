@@ -58,12 +58,12 @@ local function build(mode)
             local won = v > 68
             local link = items[(k-1)%#items+1]
             if not won and (k == 1 or k == 7) then link = "|cnIQ4:|Hitem:873|h[Staff of Jordan]|h|r" end
-            local state = k%3 == 0 and 0 or 3
+            local state = (k%3 == 0 or k == 1 or k == 7 or k == 11) and 0 or 3
             local me = {player, state, v, won and 3 or 1}
             local gap = (k*11+i*3)%29+1
             if k == 4 or k == 7 then gap = 0 end
             local rival = {names[5+k%6], state, won and v-gap or v+gap, won and 0 or 2}
-            addon.record(db, key, {kind = k%3 == 0 and "Need" or "Greed", value = v,
+            addon.record(db, key, {kind = state == 0 and "Need" or "Greed", value = v,
                 players = {won and me or rival, won and rival or me,
                     {names[2], state, math.max(1, v-gap-5), 0}, {names[3], state, 1, 0}, {names[4], 5, 0, 0}},
                 handle = i*100+k, outcome = won and "win" or "loss", competitors = 4,

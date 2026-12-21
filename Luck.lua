@@ -96,7 +96,7 @@ local function storyItem(b, row, tip)
     if b.row then b.tip = tip .. "\nClick for contest details." end
 end
 
-local function buildCompetition(parent, panel, label, divider, openContest)
+local function buildCompetition(parent, panel, label, divider, openContest, refresh)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
     local rate = panel(f, 14, 93, 220, 121)
@@ -119,7 +119,16 @@ local function buildCompetition(parent, panel, label, divider, openContest)
 
     local highlights = panel(f, 14, 218, 664, 281)
     label(highlights, "GameFontNormalLarge", 21, 17, 300):SetText("Competition highlights")
-    f.period = label(highlights, "GameFontHighlightSmall", 341, 21, 300, "RIGHT")
+    f.period = label(highlights, "GameFontHighlightSmall", 294, 19, 205, "RIGHT")
+    local filter = CreateFrame("DropdownButton", nil, highlights, "WowStyle1DropdownTemplate")
+    filter:SetPoint("TOPRIGHT", -20, -11)
+    filter:SetWidth(132)
+    filter:SetupMenu(function(_, root)
+        for _, option in ipairs({{"All rolls"}, {"Need", "Need"}, {"Greed", "Greed"}}) do
+            root:CreateRadio(option[1], function() return f.kind == option[2] end,
+                function() f.kind = option[2]; refresh() end)
+        end
+    end)
     divider(highlights, 44, 626)
     local function story(key, title, y)
         label(highlights, "GameFontNormal", 22, y+10, 141):SetText(title)
@@ -127,7 +136,8 @@ local function buildCompetition(parent, panel, label, divider, openContest)
         b:SetPoint("TOPLEFT", 164, -y)
         b:SetSize(298, 36)
         addon.itemButton(b, nil, openContest)
-        b.item = label(b, "GameFontHighlight", 0, 7, 298)
+        b.item = label(b, "GameFontHighlight", 0, 7, 251)
+        b.kind = label(b, "GameFontHighlightSmall", 251, 11, 47, "RIGHT")
         b.score = label(highlights, "GameFontHighlight", 465, y+10, 100, "RIGHT")
         b.margin = label(highlights, "GameFontNormal", 570, y+10, 71, "RIGHT")
         function b:update(entry)
@@ -135,6 +145,7 @@ local function buildCompetition(parent, panel, label, divider, openContest)
             local link = roll and roll.item
             local display = addon.itemDisplay(self, link, addon.itemID(link), 22)
             self.item:SetText(display or (roll and "Loot" or "—"))
+            self.kind:SetText(roll and roll.kind or "")
             self.score:SetText(roll and (roll.value .. " vs " .. (key == "close" and roll.winning or roll.runner)) or "")
             self.margin:SetText(entry and (entry.gap == 0 and "Tie" or (key == "close" and "−" or "+") .. entry.gap) or "")
             if not entry or entry.gap == 0 then self.margin:SetTextColor(1, .82, .35)
@@ -154,7 +165,7 @@ local function buildCompetition(parent, panel, label, divider, openContest)
     f.rival = label(highlights, "GameFontHighlightLarge", 271, 231, 365)
     function f:render(s, scope)
         self.rate:SetText(s.count > 0 and ("%.1f%%"):format(100*s.win/s.count) or "—")
-        self.count:SetText(s.count > 0 and (s.count .. (s.count == 1 and " contest" or " contests")) or "No contested rolls")
+        self.count:SetText("Need + Greed  •  " .. s.count .. (s.count == 1 and " contest" or " contests"))
         for _, key in ipairs({"win", "loss", "solo", "priority"}) do self[key]:SetText(s[key]) end
         self.period:SetText(periodLabel(scope))
         for _, key in ipairs({"close", "narrow", "wide"}) do self[key]:update(s[key]) end
@@ -197,7 +208,7 @@ local function buildLoot(parent, panel, label, divider, openContest)
     label(stories, "GameFontNormalLarge", 22, 16, 300):SetText("Loot stories")
     f.period = label(stories, "GameFontHighlightSmall", 340, 20, 300, "RIGHT")
     divider(stories, 43, 624)
-    local function story(key, title, y, unit, help)
+    local function story(key, title, y, unit, empty, help)
         label(stories, "GameFontNormal", 22, y+10, 143):SetText(title)
         local b = CreateFrame("Button", nil, stories)
         b:SetSize(474, 36)
@@ -209,15 +220,19 @@ local function buildLoot(parent, panel, label, divider, openContest)
             local row = entry and entry.row
             local link = row and addon.rowItem(record, row)
             local display = addon.itemDisplay(self, link, addon.itemID(link), 22)
-            self.item:SetText(display or "—")
-            self.count:SetText(entry and (entry.count .. " " .. unit .. (entry.count == 1 and "" or unit == "loss" and "es" or "s")) or "")
+            self.item:SetText(display or empty)
+            self.item:SetAlpha(display and 1 or .58)
+            self.count:SetText(entry and (entry.count .. " " .. unit .. (entry.count == 1 and "" or key == "chasing" and "es" or "s")) or "")
             storyItem(self, row, help)
         end
         f[key] = b
     end
-    story("most", "Most contested", 51, "contest", "The item with the most contested wins and losses.")
-    story("chasing", "Still chasing", 93, "loss", "At least two contested losses with no recorded win or unresolved roll in the period.")
-    story("finally", "Finally yours", 135, "attempt", "The longest run of contested losses followed by a contested win, including the winning roll.")
+    story("most", "Most contested", 51, "contest", "No repeated contests.",
+        "At least two contested Need or Greed rolls for the same item.")
+    story("chasing", "Still chasing", 93, "Need loss", "No repeated Need losses.",
+        "At least two contested Need losses with no win or unresolved roll. Winning on Greed ends the chase.")
+    story("finally", "Finally yours", 135, "Need attempt", "No comeback wins yet.",
+        "A contested Need win after one or more Need losses. Greed losses do not count.")
     function f:render(record, s, scope)
         for key, cells in pairs(self.rows) do
             local q = s.qualities[key]
@@ -238,7 +253,7 @@ function addon.buildLuck(parent, panel, label, divider, refresh, openContest)
     view:SetAllPoints()
     local distribution = CreateFrame("Frame", nil, view)
     distribution:SetAllPoints()
-    view.competition = buildCompetition(view, panel, label, divider, openContest)
+    view.competition = buildCompetition(view, panel, label, divider, openContest, refresh)
     view.loot = buildLoot(view, panel, label, divider, openContest)
     local function tab(title, x, width)
         local b = CreateFrame("Button", nil, view)
@@ -307,7 +322,7 @@ function addon.buildLuck(parent, panel, label, divider, refresh, openContest)
             self.loot:render(record, addon.lootStats(db, record, scope, now), scope)
             return
         elseif self.section == "Competition" then
-            self.competition:render(addon.contestStats(db, record, scope, now), scope)
+            self.competition:render(addon.contestStats(db, record, scope, now, self.competition.kind), scope)
             return
         end
         local kind = self.selected or (not stats.Loot and stats.Manual and "Manual" or "Loot")

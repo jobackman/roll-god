@@ -97,9 +97,13 @@ Use three subtabs rather than squeezing them all onto one page:
 - **Distribution:** ten textured bars for 1–10 through 91–100. Start at zero.
   Mark the expected count (total ÷ 10); show range, count and percentage on hover.
 - **Competition:** contested win rate and outcome counts, with closest margins,
-  ties and rivals. Keep the signs on margins so colour is not the only signal.
+  ties and rivals. Filter highlights by Need or Greed; keep the totals combined.
+  Keep the signs on margins so colour is not the only signal.
 - **Loot:** show numeric rolls and confirmed contests separately by quality.
-  Use ordered history for repeated attempts; unknown outcomes break streaks.
+  Most contested requires two contests of either kind. Chases require two Need
+  losses; comebacks require a contested Need win after a Need loss. Greed losses
+  are neutral. Any win or unknown outcome breaks the streak. Exclude ignored
+  items from both tabs.
   On All Time label the 30-day limit on stories and competition highlights.
   Open the exact contest from either tab when player details are available.
 - **Luck timeline:** rolling average against 50.5. Label the window size and

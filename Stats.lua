@@ -147,13 +147,16 @@ function addon.lootStats(db, record, scope, now)
                     end
                     if outcome == "loss" or outcome == "win" then
                         a.contests = a.contests + 1
-                        best("most", a.contests, row)
+                        if a.contests >= 2 then best("most", a.contests, row) end
                     end
                     if outcome == "loss" then
-                        a.streak, a.last = a.streak + 1, row
+                        -- Greed losses neither advance nor interrupt a Need chase.
+                        if kind == "Need" then a.streak, a.last = a.streak + 1, row end
                     else
-                        if outcome == "win" and a.streak > 0 then best("finally", a.streak + 1, row) end
-                        -- A solo win or an unknown outcome also breaks the evidence chain.
+                        if kind == "Need" and outcome == "win" and a.streak > 0 then
+                            best("finally", a.streak + 1, row)
+                        end
+                        -- Any win (even Greed or solo) or unknown breaks the chain.
                         a.streak, a.onlyLosses = 0, false
                     end
                 end
@@ -168,7 +171,7 @@ end
 
 -- Only summary counts survive history pruning. Keep margins, personal ties
 -- and identifiable winners scoped to the retained history, even on All Time.
-function addon.contestStats(db, record, scope, now)
+function addon.contestStats(db, record, scope, now, highlightKind)
     local s = {win = 0, loss = 0, solo = 0, priority = 0, tiesWon = 0, tiesLost = 0,
         rivals = {}, most = 0}
     local since = scope == "all" and now - 30*day or cutoff(scope, now)
@@ -185,10 +188,11 @@ function addon.contestStats(db, record, scope, now)
     local rows = record and record.history or {}
     for i = #rows, 1, -1 do
         local row = rows[i]
-        local at, _, value, outcome = addon.rollFields(row)
+        local at, kind, value, outcome = addon.rollFields(row)
         if at >= since and outcome and not addon.ignored(db, addon.itemID(addon.rowItem(record, row))) then
             if scope ~= "all" then s[outcome] = s[outcome] + 1 end
-            if outcome == "win" or outcome == "loss" then
+            -- Lifetime counts combine both choices; only filter the dated highlights.
+            if (not highlightKind or kind == highlightKind) and (outcome == "win" or outcome == "loss") then
                 local roll = addon.readRoll(record, row)
                 if outcome == "win" and roll.runner and roll.runner > 0 then
                     local gap = value - roll.runner

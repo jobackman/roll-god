@@ -60,27 +60,43 @@ local loot = addon.lootStats(db, r, "week", now)
 local green, blue = loot.qualities[2], loot.qualities[3]
 assert(green.count == 8 and green.contests == 8 and green.wins == 1)
 assert(blue.count == 4 and blue.contests == 3 and blue.wins == 1)
-assert(loot.chasing.count == 2 and loot.chasing.row == loot.most.row and not loot.finally)
+assert(loot.most.count == 2 and not loot.chasing and not loot.finally) -- Essence was Greed
 assert(not addon.lootStats(db, r, "today", now+86400).most)
 local stories = {records = {}}
-local function attempt(i, result)
-    addon.record(stories, "guild", {at = now+i, kind = "Greed", value = 40, handle = i,
+local function attempt(i, result, kind)
+    addon.record(stories, "guild", {at = now+i, kind = kind or "Need", value = 40, handle = i,
         item = "|cnIQ4:|Hitem:873:" .. i .. "|h[Staff]|h|r", outcome = result,
         competitors = 2, winning = result == "loss" and 80 or 40, runner = 30})
     return addon.lootStats(stories, stories.records.guild, "today", now+10)
 end
-attempt(1, "loss")
+assert(not attempt(1, "loss").most)
 assert(attempt(2, "loss").chasing.count == 2)
+addon.filter(stories, 873, true)
+local ignored = addon.lootStats(stories, stories.records.guild, "today", now+10)
+assert(not ignored.chasing and not ignored.most)
+addon.filter(stories, 873, false)
 assert(not attempt(3, nil).chasing)
 assert(not attempt(4, "win").finally)
 attempt(5, "loss")
 attempt(6, "loss")
-local won = attempt(7, "win")
-assert(won.finally.count == 3 and not won.chasing and won.most.count == 6)
-assert(won.qualities[4].count == 7 and won.qualities[4].contests == 6)
+assert(attempt(7, "loss", "Greed").most.count == 6)
+local won = attempt(8, "win")
+assert(won.finally.count == 3 and not won.chasing and won.most.count == 7)
+assert(won.qualities[4].count == 8 and won.qualities[4].contests == 7)
 addon.filter(stories, 873, true)
 local hidden = addon.lootStats(stories, stories.records.guild, "all", now+10)
-assert(not hidden.most and not next(hidden.qualities))
+assert(not hidden.most and not hidden.finally and not next(hidden.qualities))
+for _, scope in ipairs({"today", "all"}) do
+    local excluded = addon.contestStats(stories, stories.records.guild, scope, now+10)
+    assert(excluded.count == 0 and not excluded.close and not excluded.wide and not excluded.narrow)
+end
+stories = {records = {}}
+attempt(1, "loss", "Greed")
+assert(not attempt(2, "loss").chasing)
+assert(attempt(3, "loss").chasing.count == 2)
+local greedWin = attempt(4, "win", "Greed")
+assert(not greedWin.chasing and not greedWin.finally)
+assert(not attempt(5, "win").finally)
 assert(addon.contestStats(db, r, "today", now + 86400).count == 0)
 local ties = {records = {}}
 for i, outcome in ipairs({"win", "loss", "loss"}) do
@@ -91,6 +107,9 @@ end
 local tied = addon.contestStats(ties, ties.records.guild, "today", now)
 assert(tied.tiesWon == 1 and tied.tiesLost == 2 and tied.most == 1)
 assert(table.concat(tied.rivals, ",") == "A,Z")
+local greed = addon.contestStats(ties, ties.records.guild, "today", now, "Greed")
+assert(greed.count == 3 and not greed.close and not greed.narrow and not greed.wide)
+assert(greed.most == 0 and greed.tiesWon == 0 and greed.tiesLost == 0)
 addon.filter(db, 12735, false)
 check(15, now, "today")
 addon.filter(db, 12808, true)

@@ -23,6 +23,15 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("1", competition.priority:GetText())
         assertEquals("Tie", competition.close.margin:GetText())
         assert(competition.wide.itemRef and competition.rival:GetText():find("Bramble"))
+        competition.kind = "Need"
+        tab(3)
+        assertEquals("Need", competition.close.kind:GetText())
+        assertEquals("46.2%", competition.rate:GetText())
+        competition.kind = "Greed"
+        tab(3)
+        assertEquals("Greed", competition.wide.kind:GetText())
+        competition.kind = nil
+        tab(3)
         local highlight = competition.wide.row
         competition.wide:Click()
         assert(f.list.detail:IsVisible() and f.list.selected == highlight)
