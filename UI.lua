@@ -217,6 +217,13 @@ function addon.invalidateWindow()
     end)
 end
 
+function addon.openSettings()
+    window = window or build()
+    page = #pages
+    window.list.offset = 0
+    if window:IsShown() then refresh() else window:Show() end
+end
+
 function addon.toggleWindow()
     window = window or build()
     window:SetShown(not window:IsShown())

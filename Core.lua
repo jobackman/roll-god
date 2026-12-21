@@ -32,6 +32,8 @@ end
 local function command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd == "run" or cmd == "sync" then addon.invalidateWindow() end
+    if cmd == "settings" then return addon.openSettings() end
+    if cmd == "minimap" then return addon.minimapCommand(arg) end
     if cmd == "runs" or cmd == "run" then return addon.runCommand(cmd, arg) end
     if cmd == "sync" then print(prefix .. addon.syncCommand(arg)); return end
     if cmd == "top" then
@@ -44,7 +46,7 @@ local function command(message)
     end
     if cmd == "" or cmd == "ui" then return addon.toggleWindow() end
     if cmd ~= "session" then
-        print(prefix .. "Usage: /rollgod opens the window. Commands: session, stats, top, sync, runs, run.")
+        print(prefix .. "Usage: /rollgod opens the window. Commands: session, stats, top, sync, runs, run, settings, minimap.")
         return
     end
     local status = "Rolls this session: " .. count
@@ -76,6 +78,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
         self:RegisterEvent("PLAYER_LOGOUT")
         C_Timer.NewTicker(60, function() addon.checkRun() end)
+        addon.initLaunchers()
         return addon.startSync()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
         addon.invalidateWindow()

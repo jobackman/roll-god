@@ -23,7 +23,11 @@ Each character has separate records per realm/guild, plus a private unguilded bu
 
 ## Window and simulator previews
 
-`/rollgod` toggles the movable window. Escape closes it. See [DESIGN.md](DESIGN.md)
+`/rollgod` or a left-click on the minimap die toggles the movable window.
+Escape closes it. Right-click the die, use `/rollgod settings`, or choose
+Options → AddOns → Roll God → Open Settings to open the same Settings tab.
+Drag the die to move it. Position and visibility are saved per character.
+Use `/rollgod minimap [on, off, reset]` to restore, hide or reposition it. See [DESIGN.md](DESIGN.md)
 for visual guidance. The Overview opens on This Week. Guild Need and Greed
 highlights require 10 results of that type, independent of crown qualification.
 Natural 100s, 1s and the streak are personal loot statistics.

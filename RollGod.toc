@@ -11,5 +11,6 @@ RunSync.lua
 Competition.lua
 Sync.lua
 Core.lua
+Launchers.lua
 Views.lua
 UI.lua
