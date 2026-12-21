@@ -29,7 +29,7 @@ local function showStats(scope)
     end
 end
 
-local function command(message)
+function addon.command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd == "run" or cmd == "sync" then addon.invalidateWindow() end
     if cmd == "settings" then return addon.openSettings() end
@@ -65,7 +65,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         RollGodDB = RollGodDB or { schemaVersion = 1 }
         addon.open(RollGodDB, now())
         SLASH_ROLLGOD1 = "/rollgod"
-        SlashCmdList.ROLLGOD = command
+        SlashCmdList.ROLLGOD = addon.command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
         self:RegisterEvent("CHAT_MSG_LOOT")
         self:RegisterEvent("PLAYER_LOGIN")

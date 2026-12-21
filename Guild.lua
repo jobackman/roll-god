@@ -173,7 +173,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     local empty = panel(view, 14, 93, 664, 406)
     local message = label(empty, "GameFontNormalLarge", 10, 174, 644, "CENTER")
     local help = label(empty, "GameFontHighlight", 10, 207, 644, "CENTER")
-    function view:render(rows, key, guild, scope)
+    function view:render(rows, key, guild, scope, sharing)
         if key ~= self.key or scope ~= self.scope then
             self.key, self.scope, self.selected, self.offset = key, scope, nil, 0
         end
@@ -223,7 +223,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         nextPage:SetShown(self.offset + pageSize < #rows)
         if #rows > pageSize then
             hint:SetText(("%d–%d of %d"):format(self.offset+1, math.min(self.offset+pageSize, #rows), #rows))
-        elseif RollGodDB.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
+        elseif sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")
         else hint:SetText("20 loot rolls to qualify") end
     end

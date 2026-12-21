@@ -89,6 +89,26 @@ self-reported, not cheat-proof.
   If Forever doesn't emit a reset, re-entering the same dungeon during grace
   resumes it. Use the manual controls to split it.
 
+## In-game demo (development checkout only)
+
+Type `/rollgod demo` to open the demo or return to live data. The scenario
+dropdown works on every tab. Direct commands are also available:
+
+- `/rollgod demo full`: populated guild, raid, repeat visits, all roll types and paged history.
+- `/rollgod demo tie`: two players share first place.
+- `/rollgod demo close`: 19 personal loot rolls and no qualified players.
+- `/rollgod demo empty`: no rolls or visits.
+- `/rollgod demo off`: restore the live window. Reloading also clears demo mode.
+
+The demo clock is fixed to a completed Sunday UTC so Today, This Week and
+All Time work even on a Monday. The fixtures live in a separate in-memory
+table. Real rolls, guild traffic, **Settings** and all non-demo slash commands
+remain live. Demo mode is a UI preview, not a way to test capture or sync.
+
+BigWigs removes the `#@debug@` block from the TOC, and `.pkgmeta` excludes
+`Demo.lua` itself. Check both the packaged file list and the TOC after a
+local packager run with `-d -z -g forever` (no upload, no ZIP).
+
 ## Releases
 
 Run `./scripts/test.sh` locally before tagging. With a GitHub remote named

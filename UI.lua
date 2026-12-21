@@ -164,12 +164,16 @@ local function overview(o, rows, stats, key)
     end
 end
 
-local function refresh()
-    local f = window
+function addon.windowData(period)
     local key, guild = addon.identity()
     local now = math.floor(GetServerTime())
-    local stats = addon.stats(RollGodDB, key, scope, now)
-    local rows = addon.guildRows(scope, now)
+    return RollGodDB, key, guild, now, addon.guildRows(period, now)
+end
+
+local function refresh()
+    local f = window
+    local db, key, guild, now, rows = addon.windowData(scope, page)
+    local stats = addon.stats(db, key, scope, now)
     f.heading:SetText(page == 1 and guild or pages[page][1])
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
     f.period:SetShown(page <= 3)
@@ -181,18 +185,18 @@ local function refresh()
     if page == 1 then
         overview(f.overview, rows, stats, key)
     elseif page == 2 then
-        f.guild:render(rows, key, guild, scope)
+        f.guild:render(rows, key, guild, scope, db.sharing)
     elseif page == 3 then
         f.luck:render(stats, rows)
     elseif page == 4 then
-        f.adventures:render(key, now)
+        f.adventures:render(key, now, db.runs)
     else
-        f.list:render(key)
+        f.list:render(db.records[key])
     end
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end
     local status = #rows == 0 and (key == "solo" and "Personal rolls only" or "Waiting for guild reports") or ("%d reporting  •  %d guild loot rolls"):format(#rows, total)
-    if RollGodDB.sharing == false then status = status .. "  •  Sync off" end
+    if db.sharing == false then status = status .. "  •  Sync off" end
     f.footer:SetText(page <= 2 and status or guild)
 end
 
@@ -256,11 +260,16 @@ function addon.invalidateWindow()
     end)
 end
 
-function addon.openSettings()
+function addon.showWindow()
     window = window or build()
-    page = #pages
     window.list.offset = 0
     if window:IsShown() then refresh() else window:Show() end
+    return window
+end
+
+function addon.openSettings()
+    page = #pages
+    addon.showWindow()
 end
 
 function addon.toggleWindow()

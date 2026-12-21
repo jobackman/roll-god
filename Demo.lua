@@ -1,0 +1,117 @@
+-- Development checkout only. The TOC debug block and .pkgmeta exclude this from releases.
+-- Only the window reads this data. Never swap RollGodDB or feed synthetic events to sync.
+local _, addon = ...
+local liveData, command = addon.windowData, addon.command
+local scenarios = {"full", "tie", "close", "empty", "off"}
+local labels = {full = "Full guild", tie = "Tied crown", close = "One roll away", empty = "Empty", off = "Return to live data"}
+local names = {"Aldric Ashford", "Mira Goldleaf", "Thorin", "Sable", "Fenn", "Bramble", "Elara Wren",
+    "Gromm", "Rowan", "Evangeline Silverbrook", "Pippin", "Iona", "Silas", "Vera", "Old Tom"}
+local instances = {"Molten Core", "Stratholme", "Stratholme", "Blackrock Depths", "Zul'Farrak",
+    "Scholomance", "Blackwing Lair", "Dire Maul", "The Deadmines"}
+local items = {"|cff0070dd[Traveler's Compass]|r", "|cff1eff00[Ivory Band]|r", "|cffa335ee[Emberstone Pendant]|r",
+    "|cff0070dd[Runed Gauntlets]|r", "|cff1eff00[Willow Staff]|r"}
+local active, menu
+
+local function build(mode)
+    local player = GetUnitName("player", true)
+    local key = "demo:" .. mode
+    local db = {records = {}, peers = {[key] = {}}, runs = {}}
+    local roster = {}
+    -- Anchor the sample at the end of a completed UTC week, even on Monday morning.
+    local day = math.floor(GetServerTime()/86400) - 1
+    day = day - (day + 4) % 7
+    local now = day * 86400 + 22*3600
+    local data = {mode = mode, db = db, player = player, key = key, now = now, roster = roster}
+    if mode == "empty" then return data end
+
+    local small = mode == "close"
+    for i, name in ipairs(names) do
+        if name ~= player and (not small or i <= 3) then
+            roster[name] = true
+            local peer = {day = day, received = now - i*120}
+            db.peers[key][name] = peer
+            for j, period in ipairs({"today", "week", "all"}) do
+                local count = small and i*4 or (i == 15 and 19 or (17-i)*j+7)
+                local needs = math.floor(count*.4)
+                local avg = 41 + (i*13)%21
+                local greed = avg-3
+                if mode == "tie" and i <= 2 then
+                    count, needs, avg, greed = 30*j, 12*j, 83, 75
+                end
+                peer[period] = {Need = {count = needs, sum = needs*avg},
+                    Greed = {count = count-needs, sum = (count-needs)*greed}}
+            end
+        end
+    end
+    local offsets = {0, 1, 1, 2, 4, 6, 9, 14, 21}
+    for i = small and 1 or #instances, 1, -1 do
+        local raid = i == 1 or i == 7
+        local finish = now - offsets[i]*86400 - (i == 3 and 4800 or 0)
+        local start = finish - (raid and 8100 or 2100 + 90*i)
+        local run = addon.visit(db, key, start, {name = instances[i], kind = raid and "raid" or "party",
+            signature = "demo" .. i}, "start")
+        local n = small and 19 or (raid and 26 or 9+i)
+        for k = 1, n do
+            local v = (k*37 + i*11 + k*k*3) % 100 + 1
+            if k == 1 then v = 1 elseif k == 2 then v = 100 elseif k <= 5 then v = 80+k end
+            addon.record(db, key, {kind = k%3 == 0 and "Need" or "Greed", value = v,
+                at = start + k*60, item = items[(k-1)%#items+1]})
+        end
+        for k = 1, 4 do
+            addon.record(db, key, {kind = "Manual", value = (k*19+i*7)%100+1, at = finish-5+k, instance = run.name})
+        end
+        for index = 1, (small and 3 or raid and 12 or 4) do
+            local name = names[index]
+            if roster[name] then
+                local high, low = index == 1 and 100 or 96-index, index+2
+                local sum = 260+index*7
+                run.peers[name] = {count = 6, sum = sum, needs = 2, needSum = 110, greeds = 4, greedSum = sum-110,
+                    high = high, low = low, hundreds = high == 100 and 1 or 0, ones = 0, hot = 1, cold = 1}
+            end
+        end
+        -- Simulate the last in-instance heartbeat before closing a long visit.
+        run.seen = finish
+        addon.visit(db, key, finish, nil, "end")
+    end
+    return data
+end
+
+function addon.windowData(scope, page)
+    if not active then return liveData(scope) end
+    -- Settings and slash commands always act on the real character.
+    RollGodFrame:SetTitle(page == 6 and "Roll God — Live settings" or "Roll God — Demo")
+    if page == 6 then return liveData(scope) end
+    local d = active
+    return d.db, d.key, "The Lucky Few", d.now, addon.standings(d.db, d.key, d.player, d.roster, scope, d.now)
+end
+
+local function switch(mode)
+    if mode == "off" then active = nil else active = build(mode) end
+    if RollGodFrame then
+        RollGodFrame.luck.selected = nil
+        RollGodFrame.adventures.selected = nil
+        RollGodFrame.guild.key = nil
+    end
+    local f = addon.showWindow()
+    if not menu then
+        menu = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
+        menu:SetPoint("RIGHT", f.period, "LEFT", -8, 0)
+        menu:SetWidth(172)
+        menu:SetupMenu(function(_, root)
+            for _, id in ipairs(scenarios) do
+                root:CreateRadio(labels[id], function() return active and active.mode == id end, function() switch(id) end)
+            end
+        end)
+    end
+    f.heading:SetWidth(active and 270 or 435)
+    menu:SetShown(active ~= nil)
+    if active then menu:GenerateMenu() else f:SetTitle("Roll God") end
+end
+
+function addon.command(message)
+    local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd ~= "demo" then return command(message) end
+    if arg == "" then arg = active and "off" or "full" end
+    if not labels[arg] then return print("Roll God: /rollgod demo [full, tie, close, empty, off]") end
+    switch(arg)
+end

@@ -1,10 +1,9 @@
 local _, addon = ...
 local size = 10
-local function content(page, key)
+local function content(page, record)
     local lines, heading = {}, nil
     if page == 5 then
         heading = "Personal rolls  •  Last 30 days"
-        local record = RollGodDB.records[key]
         local history = record and record.history or {}
         for i = #history, 1, -1 do
             local roll = history[i]
@@ -57,9 +56,9 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         addon.minimapCommand("reset")
         refresh()
     end)
-    function list:render(key)
+    function list:render(record)
         local page = currentPage()
-        local heading, lines = content(page, key)
+        local heading, lines = content(page, record)
         if type(heading) == "string" then heading = {heading} end
         for i, t in ipairs(titles) do t:SetText(heading[i] or "") end
         self.last = math.max(0, math.floor((#lines-1)/size)*size)

@@ -133,9 +133,9 @@ function addon.buildAdventures(parent, panel, label, button, divider, refresh)
     local best = label(personal, "GameFontHighlight", 14, 30, 420)
     local worst = label(personal, "GameFontHighlight", 14, 49, 420)
 
-    function view:render(key, now)
+    function view:render(key, now, visits)
         local runs, index = {}, 1
-        for _, run in ipairs(RollGodDB.runs or {}) do
+        for _, run in ipairs(visits or {}) do
             if run.key == key then
                 runs[#runs+1] = run
                 if run.id == self.selected then index = #runs end
