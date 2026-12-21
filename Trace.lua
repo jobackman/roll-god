@@ -1,4 +1,4 @@
--- Checkout only. Passive, local diagnostics; never feeds statistics or sync.
+-- Checkout only. Passive diagnostics; recovery requires an explicit command.
 local _, addon = ...
 local command = addon.command
 local frame = CreateFrame("Frame", "RollGodTraceFrame")
@@ -102,9 +102,107 @@ local function start()
         itemInfo = type(GetLootRollItemInfo), itemLink = type(GetLootRollItemLink)})
 end
 
+local function tracedResult(d)
+    if type(d) ~= "table" or type(d.key) ~= "number" or type(d.rolls) ~= "table"
+        or type(d.winner) ~= "table" or d.winner.winner ~= true then return end
+    local function player(p)
+        return {isSelf = p.self, state = p.state, roll = p.roll}
+    end
+    local rolls = {}
+    for i, p in ipairs(d.rolls) do
+        if type(p) ~= "table" or type(p.self) ~= "boolean" or type(p.state) ~= "number"
+            or (p.roll ~= nil and type(p.roll) ~= "number") then return end
+        rolls[i] = player(p)
+    end
+    return addon.contest({lootListKey = d.key, itemHyperlink = d.item,
+        winner = player(d.winner), rollInfos = rolls})
+end
+
+-- Legacy chat rows predate saved handles. Only accept a one-to-one match
+-- within a completed visit, including the full variant, choice and number.
+local function signature(roll)
+    local ref = roll.item and roll.item:match("|H(item:[^|]+)|h")
+    if ref then return ref .. "/" .. roll.kind .. "/" .. roll.value end
+end
+
+local function recoverVisit(run, record, events)
+    local rows, results, used, handles = {}, {}, {}, {}
+    for _, row in ipairs(record.history) do
+        if row[6] == run.id then
+            local key = signature(addon.readRoll(record, row))
+            if key then rows[key] = rows[key] and true or row end
+            if row[7] then used[row[7]] = true end
+        end
+    end
+    local function inspect(d, at, direct)
+        local roll = tracedResult(d)
+        if not roll or roll.value == 0 or used[roll.handle] then return end
+        local key = signature(roll)
+        local row = rows[key]
+        if type(row) ~= "table" or row[7] or row[8] or row[1] > at + 2
+            or (direct and at - row[1] > 2) then return end
+        if handles[roll.handle] and handles[roll.handle] ~= row then
+            used[roll.handle] = true
+            return
+        end
+        handles[roll.handle] = row
+        local old = results[row]
+        if old and (old.handle ~= roll.handle or old.outcome ~= roll.outcome or old.winning ~= roll.winning) then
+            rows[key], results[row] = true, nil
+        else
+            results[row] = roll
+        end
+    end
+    for _, e in ipairs(events) do
+        if e.at >= run.started and e.at <= run.ended then
+            if e.drop then inspect(e.drop, e.at, true) end
+            if type(e.drops) == "table" then
+                for _, d in ipairs(e.drops) do inspect(d, e.at, false) end
+            end
+        end
+    end
+    local count, touched = 0, {}
+    for _, row in ipairs(record.history) do
+        local roll = results[row]
+        if roll and not used[roll.handle] then
+            local id = addon.itemID(roll.item)
+            if id then
+                touched[id] = true
+                addon.attachResult(record, row, roll)
+                count = count + 1
+            end
+        end
+    end
+    -- Legacy rows precede outcome tracking, so any later streaks for these
+    -- items are still in retained history. Rebuild them in chronological order.
+    for id in pairs(touched) do
+        local item = record.byItem[id]
+        item.streak, item.longest = nil, nil
+    end
+    for _, row in ipairs(record.history) do
+        local id = addon.itemID(addon.rowItem(record, row))
+        if touched[id] then addon.updateItemStreak(record.byItem[id], addon.readRoll(record, row).outcome) end
+    end
+    return count
+end
+
+local function recover()
+    if active then return print("Roll God: Stop tracing first.") end
+    local count = 0
+    for _, run in ipairs(RollGodDB.runs or {}) do
+        local record = RollGodDB.records[run.key]
+        if run.ended and record and RollGodTraceDB then
+            count = count + recoverVisit(run, record, RollGodTraceDB.events)
+        end
+    end
+    if count > 0 then addon.invalidateWindow() end
+    print(("Roll God: Recovered %d loot outcomes. Numeric rolls unchanged."):format(count))
+end
+
 function addon.command(message)
     local cmd, arg = message:lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd ~= "trace" then return command(message) end
+    if arg == "recover" then return recover() end
     if arg == "on" then
         if not active then start() end
     elseif arg == "off" or arg == "clear" then
@@ -112,7 +210,7 @@ function addon.command(message)
         frame:UnregisterAllEvents()
         if arg == "clear" then RollGodTraceDB = nil end
     elseif arg ~= "" and arg ~= "status" then
-        return print("Roll God: /rollgod trace [on, off, status, clear]")
+        return print("Roll God: /rollgod trace [on, off, status, recover, clear]")
     end
     local db = RollGodTraceDB
     print(("Roll God: loot trace %s. %d entries, %d discarded. %s"):format(active and "on" or "off",

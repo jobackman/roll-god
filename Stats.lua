@@ -87,13 +87,23 @@ local function indexItem(record, roll, resultOnly)
     end
     if roll.outcome then
         item[roll.outcome] = (item[roll.outcome] or 0) + 1
-        if roll.outcome == "loss" then
-            item.streak = (item.streak or 0)+1
-            item.longest = math.max(item.longest or 0, item.streak)
-        elseif roll.outcome == "win" then
-            item.streak = 0
-        end
+        addon.updateItemStreak(item, roll.outcome)
     end
+end
+
+function addon.updateItemStreak(item, outcome)
+    if outcome == "loss" then
+        item.streak = (item.streak or 0)+1
+        item.longest = math.max(item.longest or 0, item.streak)
+    elseif outcome == "win" then
+        item.streak = 0
+    end
+end
+
+-- Attach evidence to an existing numeric roll without changing its totals.
+function addon.attachResult(record, row, roll)
+    addon.setResult(row, roll)
+    indexItem(record, roll, true)
 end
 
 local function runRoll(run, roll)
@@ -184,8 +194,7 @@ function addon.record(db, key, roll)
             if row[7] == roll.handle then
                 if row[8] or not roll.outcome or row[3] ~= roll.value
                     or addon.itemID(addon.rowItem(record, row)) ~= addon.itemID(roll.item) then return end
-                addon.setResult(row, roll)
-                indexItem(record, roll, true)
+                addon.attachResult(record, row, roll)
                 return "updated"
             end
         end

@@ -16,7 +16,7 @@ test("loot trace is opt-in, bounded, protected and separate from real statistics
         GetLootRollItemInfo = function() return 1, "Ring", 1, 4 end
         GetLootRollItemLink = function() return "|Hitem:123|h[Ring]|h" end
         local me = {playerName = "Example", isSelf = true, state = 0, roll = 98}
-        local other = {playerName = "hidden", state = 0, roll = 99, isWinner = true}
+        local other = {playerName = "hidden", isSelf = false, state = 0, roll = 99, isWinner = true}
         local drop = {lootListKey = 7, rollInfos = {me, other}, currentLeader = me, isTied = false}
         C_LootHistory = {
             GetSortedDropsForEncounter = function() return {drop} end,
@@ -42,6 +42,7 @@ test("loot trace is opt-in, bounded, protected and separate from real statistics
         C_LootHistory.GetSortedInfoForDrop = function() error("unavailable") end
         emit("LOOT_HISTORY_UPDATE_DROP", 11, 7)
         assert(events[6].inspectFailed)
+        local d = events[4].drop
         for i = 1, 400 do emit("LOOT_ROLLS_COMPLETE", i) end
         assertEquals(400, #events)
         assertEquals(6, RollGodTraceDB.discarded)
@@ -52,10 +53,29 @@ test("loot trace is opt-in, bounded, protected and separate from real statistics
         assertEquals(400, events[400].lootHandle)
         cmd("trace clear")
         assert(not RollGodTraceDB and RollGodDB == db)
+
+        local link = "|Hitem:123:4|h[Ring]|h"
+        local row = {101, 1, 98, 0, 1, 9}
+        local record = {items = {link}, history = {row}, revision = 1}
+        RollGodDB = {records = {solo = record}, runs = {{key = "solo", id = 9, started = 100, ended = 200}}}
+        d.item = link
+        RollGodTraceDB = {events = {{at = 150, drops = {d, d}}}, discarded = 0}
+        -- Repeated identical rows cannot be reliably disambiguated.
+        record.history[2] = {102, 1, 98, 0, 1, 9}
+        cmd("trace recover")
+        assert(not row[7])
+        record.history[2] = nil
+        cmd("trace recover")
+        cmd("trace recover")
+        assertEquals(7, row[7])
+        assertEquals(99, row[9])
+        assertEquals(1, record.byItem[123].loss)
+        assertEquals(1, record.revision)
+        assertEquals(1, #record.history)
     end)
     C_LootHistory, GetLootRollItemInfo, GetLootRollItemLink = history, info, link
     issecretvalue = secret
     cmd("trace off")
-    RollGodTraceDB = saved
+    RollGodDB, RollGodTraceDB = db, saved
     assert(ok, err)
 end)

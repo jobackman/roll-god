@@ -74,7 +74,11 @@ Personal overrides are per character. The guild rules always exclude items
 personal highlights apply overrides. Lifetime per-item histograms survive
 pruning. When roll order is no longer available, an exact custom-filter
 streak may be unavailable (shown as a dash). Default streaks are tracked
-separately. The trace is diagnostic only and never imported automatically.
+separately. The trace is never imported automatically. In a checkout, stop tracing and
+use `/rollgod trace recover` to fill missing outcomes on legacy numeric rows
+in completed visits. This requires a unique exact item variant, choice and
+roll in that visit. It never adds rolls or imports priority-only attempts.
+Repeat runs skip previously restored rows. Reload to save the results.
 
 - History rows: timestamp, kind (1 Need, 2 Greed, 3 Manual), value, place
   reference, item reference, optional visit ID. Zero means no reference.
