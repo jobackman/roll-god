@@ -112,9 +112,10 @@ local function buildAwards(view, panel, label, divider)
     f.rows = {}
     for i = 1, 7 do
         local b = row(f, 9, 44+(i-1)*38, 432, 35)
-        b.title = label(b, "GameFontNormal", 6, 10, 160)
-        b.name = label(b, "GameFontHighlight", 168, 10, 193)
-        b.score = label(b, "GameFontHighlight", 361, 10, 64, "RIGHT")
+        b.title = label(b, "GameFontNormal", 6, 4, 160)
+        b.name = label(b, "GameFontHighlight", 168, 4, 193)
+        b.score = label(b, "GameFontHighlight", 361, 4, 64, "RIGHT")
+        b.description = label(b, "GameFontHighlightSmall", 6, 20, 415)
         f.rows[i] = b
     end
     function f:render(highlights)
@@ -127,8 +128,8 @@ local function buildAwards(view, panel, label, divider)
                 b.title:SetText(h.label)
                 b.name:SetText(h.names[1] .. (#h.names > 1 and " +" .. (#h.names-1) or ""))
                 b.score:SetText(score)
-                b.tip = h.label .. ": " .. score .. "\n" .. table.concat(h.names, ", ")
-                if h.field == "gap" then b.tip = b.tip .. "\nGreed average minus Need average." end
+                b.description:SetText(h.description)
+                b.tip = h.label .. ": " .. score .. "\n" .. h.description .. "\n" .. table.concat(h.names, ", ")
             end
         end
         self.empty:SetShown(n == 0)

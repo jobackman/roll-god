@@ -13,6 +13,8 @@ test("demo scenarios change only the window and real rolls still reach the live 
         local spotlight = f.overview.featured
         assertEquals("Guild Spotlight", f.overview.spotlight:GetText())
         assert(spotlight[1].title:GetText():find("Epic Curse", 1, true))
+        assertEquals("Lowest Epic loot average below 50.5", spotlight[1].description:GetText())
+        assert(spotlight[1].tip:find("at least 2 Epic rolls", 1, true))
         assert(spotlight[1].name:GetText() ~= spotlight[2].name:GetText())
         spotlight[1].link:Click()
         assert(f.guild.awards:IsVisible() and not f.overview:IsShown())
@@ -118,6 +120,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assert(a.current ~= raid and lootScroll:GetVerticalScroll() == 0)
         a.awardsTab:Click()
         assert(a.awards.rows[1]:IsVisible() and not a.loot:IsVisible())
+        assertEquals("Highest loot average", a.awards.rows[1].description:GetText())
         a.summaryTab:Click()
         a.visits[1]:Click()
         tab(5)

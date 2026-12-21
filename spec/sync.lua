@@ -170,7 +170,25 @@ assert(#receiver.addon.guildAwards({{name = "No rolls", Need = {}, Greed = {}}},
 assert(not awardByID(receiver.addon.guildAwards({{
     name = "Good Epic", Need = {}, Greed = {}, quality = {0, 0, 0, 0, 1, 51},
 }}, {}, "today"), 4))
-print("Two-client guild sync, standings and quality awards checks passed")
+local function dice(name, n, ns, g, gs)
+    return {name = name, Need = {count = n, sum = ns}, Greed = {count = g, sum = gs},
+        Manual = {count = 2, sum = 200}}
+end
+local guildAwards = receiver.addon.guildAwards
+local nearMisses = guildAwards({dice("Single 100", 1, 100, 0, 0), dice("Single 1", 0, 0, 1, 1),
+    dice("Rounds to 50.5", 200, 10099, 0, 0), dice("Too few", 8, 404, 0, 0),
+    dice("Not all 100s", 1, 100, 1, 99), dice("Not all 1s", 1, 1, 1, 2)}, {}, "today")
+for _, id in ipairs({"perfect", "ones", "balance"}) do assert(not awardByID(nearMisses, id)) end
+local rare = guildAwards({dice("Z", 3, 300, 0, 0), dice("A", 1, 100, 2, 200),
+    dice("Two 100s", 0, 0, 2, 200), dice("Two 1s", 1, 1, 1, 1),
+    dice("Balanced", 5, 245, 5, 260)}, {}, "week")
+local perfect = awardByID(rare, "perfect")
+assert(#perfect.winners == 2 and perfect.winners[1].name == "A" and perfect.winners[2].name == "Z")
+assert(awardByID(rare, "ones").winners[1].name == "Two 1s")
+assert(awardByID(rare, "balance").winners[1].name == "Balanced")
+local featured = receiver.addon.featuredAwards(rare)
+assert(featured[1].id == "perfect" and featured[2].id == "ones")
+print("Two-client guild sync, standings and guild awards checks passed")
 
 local left, right = client(1), client(2)
 local zone = { name = "Stratholme", kind = "party", signature = "D329.1" }

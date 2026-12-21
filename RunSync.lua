@@ -76,11 +76,15 @@ function addon.receiveRun(key, name, text, now)
 end
 
 local awards = {
-    { "Luckiest average", "average" }, { "Unluckiest average", "average", true },
-    { "Highest roll", "high" }, { "Lowest roll", "low", true },
-    { "Natural 100s", "hundreds" }, { "Natural 1s", "ones" },
-    { "Hot streak (>75)", "hot" }, { "Cold streak (<25)", "cold" },
-    { "Greed over Need", "gap" },
+    { "Luckiest average", "average", false, "Highest loot average" },
+    { "Unluckiest average", "average", true, "Lowest loot average" },
+    { "Highest roll", "high", false, "Highest recorded loot roll" },
+    { "Lowest roll", "low", true, "Lowest recorded loot roll" },
+    { "Natural 100s", "hundreds", false, "Most rolls of exactly 100" },
+    { "Natural 1s", "ones", false, "Most rolls of exactly 1" },
+    { "Hot streak (>75)", "hot", false, "Longest streak above 75" },
+    { "Cold streak (<25)", "cold", false, "Longest streak below 25" },
+    { "Greed over Need", "gap", false, "Largest positive Greed minus Need average" },
 }
 
 function addon.runBreakdown(run)
@@ -99,7 +103,7 @@ function addon.runBreakdown(run)
     end
     table.sort(participants)
     for _, award in ipairs(awards) do
-        local label, field, lowest = unpack(award)
+        local label, field, lowest, description = unpack(award)
         local best, names = nil, {}
         for name, s in pairs(players) do
             local value = s[field]
@@ -112,7 +116,7 @@ function addon.runBreakdown(run)
         end
         if best and (#names < rollers or field ~= "average") then
             table.sort(names)
-            highlights[#highlights + 1] = {label = label, field = field, names = names, value = best}
+            highlights[#highlights + 1] = {label = label, field = field, names = names, value = best, description = description}
         end
     end
     return players, participants, highlights

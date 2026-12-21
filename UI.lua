@@ -237,11 +237,12 @@ function addon.awardCard(parent, title, icon, x, y, width, height, hero)
     local left = hero and 126 or 79
     local w = width - left - 12
     p.icon = art
-    p.title = label(p, hero and "GameFontNormalLarge" or "GameFontNormal", left, hero and 27 or 21, w)
+    p.title = label(p, hero and "GameFontNormalLarge" or "GameFontNormal", left, hero and 27 or 13, w)
     p.title:SetText(title)
-    p.name = label(p, hero and "GameFontHighlightHuge" or "GameFontHighlightLarge", left, hero and 54 or 43, w)
-    p.detail = label(p, "GameFontHighlight", left, hero and 91 or 69, w)
+    p.name = label(p, hero and "GameFontHighlightHuge" or "GameFontHighlightLarge", left, hero and 54 or 32, w)
+    p.detail = label(p, "GameFontHighlight", left, hero and 91 or 55, w)
     p.detail:SetTextColor(.9, .78, .59)
+    p.description = label(p, "GameFontHighlightSmall", left, hero and 113 or 73, w)
     return p
 end
 
@@ -252,6 +253,7 @@ function addon.showGuildAward(card, award)
     end
     local winners, lines = award.winners, {award.tip}
     card.title:SetText(title)
+    card.description:SetText(award.description)
     card.icon:SetTexture(award.icon)
     card.name:SetText(winners[1].name .. (#winners > 1 and (" + %d tied"):format(#winners-1) or ""))
     card.detail:SetText(#winners > 1 and ("Shared by %d players"):format(#winners) or winners[1].detail)
@@ -266,6 +268,7 @@ local function buildOverview(f, openAwards)
     o:SetPoint("TOPLEFT", 0, -12)
     o:SetPoint("BOTTOMRIGHT")
     o.crown = addon.awardCard(o, "The Roll God", 132768, 14, 81, 664, 142, true)
+    o.crown.description:SetText("Highest weighted Need and Greed score")
     o.spotlight = label(o, "GameFontNormalLarge", 19, 236, 410)
     o.featured = {}
     for i, x in ipairs({14, 348}) do
@@ -334,6 +337,7 @@ local function overview(o, rows, stats, db, key, now)
             local best = i == 2
             card.icon:SetTexture(best and 135907 or 237285)
             card.title:SetText(best and "Best loot roll" or "My loot average")
+            card.description:SetText(best and "Highest Need or Greed roll" or "Mean of your Need and Greed rolls")
             card.name:SetText(count > 0 and (best and tostring(loot.max or "—") or ("%.1f"):format(loot.sum/count)) or "—")
             card.detail:SetText(count == 0 and "No loot rolls this period" or count .. (count == 1 and " loot roll" or " loot rolls"))
             card.tip = nil

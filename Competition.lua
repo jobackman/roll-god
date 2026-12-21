@@ -110,19 +110,23 @@ function addon.guildAwards(rows, localQuality, scope)
     local floors = {Need = today and 3 or 5, Greed = today and 3 or 5,
         [2] = today and 2 or 5, [3] = today and 2 or 3, [4] = today and 1 or 2}
     local rules = {
-        {id = "Need", title = "Need Champion", icon = 132965},
-        {id = "Greed", title = "Greed Champion", icon = 133785},
-        {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02"},
-        {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02"},
-        {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02"},
-        {id = "goblin", title = "Loot Goblin", icon = "Interface\\Buttons\\Button-Backpack-Up", tip = "Most Need rolls, with at least two recorded."},
-        {id = "greedOnly", title = "Greed Only", icon = 133785, tip = "Most Greed rolls among players with no recorded Need rolls. At least three Greed rolls."},
-        {id = "vendor", title = "Vendor Luck", icon = 133786, tip = "Largest positive gap between Greed and Need averages. At least two of each."},
+        {id = "Need", title = "Need Champion", icon = 132965, description = "Highest Need average"},
+        {id = "Greed", title = "Greed Champion", icon = 133785, description = "Highest Greed average"},
+        {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02", description = "Highest Uncommon loot average"},
+        {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", description = "Highest Rare loot average"},
+        {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", description = "Lowest Epic loot average below 50.5"},
+        {id = "goblin", title = "Loot Goblin", icon = "Interface\\Buttons\\Button-Backpack-Up", description = "Most Need rolls", tip = "Most Need rolls, with at least two recorded."},
+        {id = "greedOnly", title = "Greed Only", icon = 133785, description = "Most Greed rolls without rolling Need", tip = "Most Greed rolls among players with no recorded Need rolls. At least three Greed rolls."},
+        {id = "vendor", title = "Vendor Luck", icon = 133786, description = "Biggest Greed lead over Need", tip = "Largest positive gap between Greed and Need averages. At least two of each."},
+        {id = "perfect", title = "Perfect Dice", icon = 135907, description = "Every loot roll was a 100", tip = "At least two recorded loot rolls, all 100s. Most qualifying rolls wins."},
+        {id = "ones", title = "Dice on Strike", icon = 136129, description = "Every loot roll was a 1", tip = "At least two recorded loot rolls, all 1s. Most qualifying rolls wins."},
+        {id = "balance", title = "Perfectly Average", icon = 237285, description = "Exactly 50.5 across 10+ loot rolls", tip = "An exact combined Need and Greed average of 50.5 over at least ten loot rolls. Not rounded. Most qualifying rolls wins."},
     }
     local entries, reporting = {}, 0
     for _, row in ipairs(rows) do
         local quality = row.isPlayer and localQuality or nil
         local n, g = row.Need.count or 0, row.Greed.count or 0
+        local total, sum = n+g, (row.Need.sum or 0)+(row.Greed.sum or 0)
         local counts = {Need = row.Need, Greed = row.Greed}
         local hasQuality = false
         for i, id in ipairs(qualities) do
@@ -153,6 +157,12 @@ function addon.guildAwards(rows, localQuality, scope)
                 if gap > 0 then
                     score, detail = gap, ("Greed avg +%.1f  •  %dG / %dN"):format(gap, g, n)
                 end
+            elseif id == "perfect" and total >= 2 and sum == total*100 then
+                score, detail = total, total .. " natural 100s"
+            elseif id == "ones" and total >= 2 and sum == total then
+                score, detail = total, total .. " natural 1s"
+            elseif id == "balance" and total >= 10 and 2*sum == 101*total then
+                score, detail = total, ("50.5 avg  •  %d rolls"):format(total)
             end
             if score then
                 local best = entries[id]
@@ -192,7 +202,7 @@ end
 function addon.featuredAwards(earned)
     local first, second, alternative
     -- Prefer stories that aren't already described by the crown or champions.
-    local preferred = {4, "vendor", "greedOnly", 2, 3, "goblin", "Need", "Greed"}
+    local preferred = {"perfect", "ones", "balance", 4, "vendor", "greedOnly", 2, 3, "goblin", "Need", "Greed"}
     local byID = {}
     for _, award in ipairs(earned) do byID[award.id] = award end
     for _, id in ipairs(preferred) do
