@@ -1,0 +1,31 @@
+# Roll God
+
+A **WoW Forever** addon that tracks your Need, Greed and `/roll` results. Compare your luck with guildmates, revisit a dungeon run, or find out how often you really roll a 1.
+
+[Download the latest release](https://github.com/jobackman/roll-god/releases/latest) · [Report a bug](https://github.com/jobackman/roll-god/issues)
+
+![Roll God’s weekly Overview showing the guild crown, Need and Greed champions, and personal loot highlights](screenshots/overview.png)
+
+*Weekly Overview with sample guild data.*
+
+Tracking starts automatically. Click the **die on the minimap** or type `/rollgod` to open the window.
+
+## Who gets the crown?
+
+Choose **Today**, **This Week** or **All Time** to see the standings. Everyone with at least 20 Need and Greed rolls combined in that period qualifies. The highest score wins, and exact ties share the crown.
+
+The score weights your average as if you started with 20 rolls of 50.5. This keeps a short lucky streak from dominating the standings. The more you roll, the closer your score gets to your actual average. Standard 1–100 `/roll` results are tracked separately and never count toward the crown.
+
+## Your rolls and your guild
+
+- **My Luck** shows your averages and ranges for Need, Greed and manual rolls.
+- **Adventures** keeps your last 30 dungeon and raid visits. Select a visit for a recap in chat.
+- **Roll History** keeps 30 days of individual results, with item links when available. All-time totals survive after those entries expire.
+
+Roll God works solo. For guild standings, each player needs the addon. Sharing is **on by default** and uses in-game guild messages. Only summaries are shared; individual rolls and item links stay on your character. Standings show the latest reports you've received, so you may see offline guildmates or miss players you haven't been online with.
+
+Right-click the minimap die to open Settings and turn off sharing. This doesn't erase summaries already received by others.
+
+## Development
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for simulator setup, tests and releases, and [DESIGN.md](DESIGN.md) for the UI guidelines.
