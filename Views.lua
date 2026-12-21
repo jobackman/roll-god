@@ -257,9 +257,11 @@ local function historyControls(list, label, button, divider, refresh)
     end
     menu("kind", 189, 111, {{"All rolls"}, {"Need", "Need"}, {"Greed", "Greed"}, {"Manual", "Manual"}})
     local qualities = {{"All qualities"}}
-    for i = 0, 8 do
+    -- Offer Poor through Epic without excluding other qualities from history.
+    for i = 0, 4 do
         local name = _G["ITEM_QUALITY" .. i .. "_DESC"]
-        if name then qualities[#qualities+1] = {name, i} end
+        local color = ITEM_QUALITY_COLORS[i]
+        if name then qualities[#qualities+1] = {color and (color.hex .. name .. "|r") or name, i} end
     end
     qualities[#qualities+1] = {"Unknown", "unknown"}
     menu("quality", 305, 125, qualities)
