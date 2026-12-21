@@ -22,11 +22,13 @@ test("demo scenarios change only the window and real rolls still reach the live 
         end
         assert(earned(4).tip:find("at least 2"))
         assertEquals("18.7 avg  •  11 rolls", earned(4).winners[1].detail)
-        assert(earned("goblin") and earned("greedOnly") and awards.more:IsShown())
-        awards.more:Click()
-        assert(awards.cards[1]:IsVisible() and awards.offset == 6)
+        assert(earned("goblin") and earned("greedOnly") and awards.scrollBar:IsShown())
+        local scroll = awards.scroll
+        assert(scroll:GetVerticalScrollRange() > 0)
+        scroll:GetScript("OnMouseWheel")(scroll, -1)
+        assert(scroll:GetVerticalScroll() > 0)
         f.period:GetTabButton(1):Click()
-        assert(awards.offset == 0 and earned(4).tip:find("at least 1 Epic roll"))
+        assert(scroll:GetVerticalScroll() == 0 and earned(4).tip:find("at least 1 Epic roll"))
         f.period:GetTabButton(2):Click()
         f.guild.standingsTab:Click()
         tab(3)
