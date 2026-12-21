@@ -152,11 +152,14 @@ local function refresh()
     f.period:SetShown(page <= 3)
     f.overview:SetShown(page == 1)
     f.luck:SetShown(page == 3)
-    f.list:SetShown(page ~= 1 and page ~= 3)
+    f.adventures:SetShown(page == 4)
+    f.list:SetShown(page == 2 or page >= 5)
     if page == 1 then
         overview(f.overview, rows, stats, key)
     elseif page == 3 then
         f.luck:render(stats, rows)
+    elseif page == 4 then
+        f.adventures:render(key, now)
     else
         f.list:render(rows, key)
     end
@@ -189,6 +192,7 @@ local function build()
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
     f.overview = buildOverview(f)
     f.luck = addon.buildLuck(f, panel, label, refresh)
+    f.adventures = addon.buildAdventures(f, panel, label, button, refresh)
     f.list = addon.buildList(f, panel, label, button, function() return page end, refresh)
     f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
     f.period:SetPoint("TOPRIGHT", -18, -45)

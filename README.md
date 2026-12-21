@@ -19,7 +19,7 @@ The score weights your average as if you started with 20 rolls of 50.5. This kee
 ## Your rolls and your guild
 
 - **My Luck** shows your averages, roll distribution and longest streaks. Select Loot, Need, Greed or Manual to see the breakdown.
-- **Adventures** keeps your last 30 dungeon and raid visits. Select a visit for a recap in chat.
+- **Adventures** keeps your last 30 dungeon and raid visits. Select a visit to see the highest and lowest rolls, participant stats and your own loot highlights.
 - **Roll History** keeps 30 days of individual results, with item links when available. All-time totals survive after those entries expire.
 
 Roll God works solo. For guild standings, each player needs the addon. Sharing is **on by default** and uses in-game guild messages. Only summaries are shared; individual rolls and item links stay on your character. Standings show the latest reports you've received, so you may see offline guildmates or miss players you haven't been online with.

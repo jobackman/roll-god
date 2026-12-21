@@ -11,14 +11,6 @@ local function content(page, rows, key)
                 row.count > 0 and ("%.1f"):format(row.average) or "—",
                 row.qualified and ("%.2f"):format(row.score) or row.count .. " / 20" }
         end
-    elseif page == 4 then
-        heading = "Recent adventures  •  Select a visit for its chat recap"
-        for _, run in ipairs(RollGodDB.runs or {}) do
-            if run.key == key then
-                lines[#lines+1] = {run.name, date("%b %d", run.started), date("%H:%M", run.started),
-                    run.ended and date("%H:%M", run.ended) or (run.outside and "Outside" or "Active")}
-            end
-        end
     elseif page == 5 then
         heading = "Personal rolls  •  Last 30 days"
         local record = RollGodDB.records[key]
@@ -45,11 +37,9 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         label(list, "GameFontNormal", 506, 21, 130, "RIGHT")}
     local entries = {}
     for i = 1, size do
-        local b = CreateFrame("Button", nil, list)
+        local b = CreateFrame("Frame", nil, list)
         b:SetSize(624, 30)
         b:SetPoint("TOPLEFT", 20, -43 - (i-1)*30)
-        b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-        b:SetScript("OnClick", function() addon.runCommand("run", tostring(list.offset+i)) end)
         b.cells = {label(b, "GameFontHighlight", 4, 8, 280), label(b, "GameFontHighlight", 286, 8, 85, "RIGHT"),
             label(b, "GameFontHighlight", 375, 8, 104, "RIGHT"), label(b, "GameFontHighlight", 486, 8, 130, "RIGHT")}
         entries[i] = b
@@ -87,7 +77,6 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         for i, b in ipairs(entries) do
             local data = lines[self.offset+i]
             b:SetShown(data ~= nil)
-            b:EnableMouse(page == 4 and data ~= nil and data[2] ~= nil)
             b.cells[1]:SetWidth(data and data[2] and 280 or 610)
             for j, cell in ipairs(b.cells) do cell:SetText(data and data[j] or "") end
         end
