@@ -1,6 +1,6 @@
 # Live guild roll celebrations
 
-**Status:** Local preview available in Roll God Settings. Live roll triggers and guild delivery are still proposed.
+**Status:** Local preview available in a development checkout only. Preview controls and assets are excluded from release packages. Live roll triggers and guild delivery are still proposed.
 
 ## What pops up?
 

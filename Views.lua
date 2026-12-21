@@ -168,31 +168,6 @@ local function buildSettings(list, label, button, divider, refresh)
         feedback:SetText(message)
         refresh()
     end)
-    local sounds = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    sounds:SetSize(24, 24)
-    sounds:SetPoint("TOPLEFT", 510, -351)
-    sounds:SetHitRectInsets(0, -104, 0, 0)
-    label(sounds, "GameFontHighlight", 27, 5, 107):SetText("Personal sounds")
-    sounds:SetScript("OnClick", function(self)
-        RollGodDB.celebrationSounds = self:GetChecked() and true or nil
-    end)
-    f.previewSounds = sounds
-    label(f, "GameFontNormal", 29, 387, 74):SetText("Preview:")
-    local still = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    still:SetPoint("TOPLEFT", 571, -377)
-    still:SetHitRectInsets(0, -50, 0, 0)
-    label(still, "GameFontHighlight", 32, 9, 55):SetText("Static")
-    f.previewStatic, f.previews = still, {}
-    local previews = {{"one", "Natural 1", 73}, {"guildOne", "Guildmate 1", 78}, {"hundred", "Natural 100", 78},
-        {"win", "Tie win", 64}, {"loss", "Tie loss", 64}, {"showdown", "Showdown", 85}}
-    local x = 102
-    for _, preview in ipairs(previews) do
-        local kind, labelText, width = unpack(preview)
-        f.previews[kind] = button(f, labelText, x, 378, width, function()
-            addon.previewCelebration(kind, still:GetChecked())
-        end)
-        x = x + width + 4
-    end
     f.name = name
     f.forget:Disable()
     name:SetScript("OnTextChanged", function(self)
@@ -200,16 +175,16 @@ local function buildSettings(list, label, button, divider, refresh)
         feedback:SetText(help)
     end)
     f:SetScript("OnHide", function()
-        addon.hideCelebrationPreview()
         name:ClearFocus()
         name:SetText("")
         feedback:SetText(help)
     end)
+    local updatePreviews = addon.buildCelebrationPreviews and addon.buildCelebrationPreviews(f, label, button)
     function f:update()
         self.icon:SetChecked(not RollGodDB.hideMinimap)
         self.sharing:SetChecked(RollGodDB.sharing ~= false)
         self.status:SetText(addon.syncCommand(""))
-        self.previewSounds:SetChecked(RollGodDB.celebrationSounds == true)
+        if updatePreviews then updatePreviews() end
     end
     return f
 end

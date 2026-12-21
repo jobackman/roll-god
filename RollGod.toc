@@ -23,10 +23,10 @@ Launchers.lua
 Guild.lua
 Adventures.lua
 Luck.lua
-Celebrations.lua
 Views.lua
 UI.lua
 #@debug@
+Celebrations.lua
 Demo.lua
 Trace.lua
 #@end-debug@

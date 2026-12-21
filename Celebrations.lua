@@ -210,7 +210,7 @@ local function draw(f, t)
 end
 
 -- Fixture only. Deliberately disconnected from capture, storage and sync.
-function addon.previewCelebration(kind, still)
+local function previewCelebration(kind, still)
     local style = styles[kind]
     if not style then return end
     banner = banner or build()
@@ -256,6 +256,37 @@ function addon.previewCelebration(kind, still)
     end)
 end
 
-function addon.hideCelebrationPreview()
-    if banner then banner:Hide() end
+-- This module and its asset are excluded from release packages.
+function addon.buildCelebrationPreviews(f, label, button)
+    local sounds = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    sounds:SetSize(24, 24)
+    sounds:SetPoint("TOPLEFT", 510, -351)
+    sounds:SetHitRectInsets(0, -104, 0, 0)
+    label(sounds, "GameFontHighlight", 27, 5, 107):SetText("Personal sounds")
+    sounds:SetScript("OnClick", function(self)
+        RollGodDB.celebrationSounds = self:GetChecked() and true or nil
+    end)
+    f.previewSounds = sounds
+    label(f, "GameFontNormal", 29, 387, 74):SetText("Preview:")
+    local still = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    still:SetPoint("TOPLEFT", 571, -377)
+    still:SetHitRectInsets(0, -50, 0, 0)
+    label(still, "GameFontHighlight", 32, 9, 55):SetText("Static")
+    f.previewStatic, f.previews = still, {}
+    local previews = {{"one", "Natural 1", 73}, {"guildOne", "Guildmate 1", 78}, {"hundred", "Natural 100", 78},
+        {"win", "Tie win", 64}, {"loss", "Tie loss", 64}, {"showdown", "Showdown", 85}}
+    local x = 102
+    for _, preview in ipairs(previews) do
+        local kind, text, width = unpack(preview)
+        f.previews[kind] = button(f, text, x, 378, width, function()
+            previewCelebration(kind, still:GetChecked())
+        end)
+        x = x + width + 4
+    end
+    f:HookScript("OnHide", function()
+        if banner then banner:Hide() end
+    end)
+    return function()
+        sounds:SetChecked(RollGodDB.celebrationSounds == true)
+    end
 end

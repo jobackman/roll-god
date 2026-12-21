@@ -55,9 +55,10 @@ Run `./scripts/readme-screenshots.sh` to refresh the eight cropped README images
 in `screenshots/` using the checkout-only full demo. This does not replace the
 CurseForge logo (`screenshots/RollGod.png`).
 
-### Celebration audio previews
+### Celebration previews (development checkout only)
 
-In `/rollgod settings`, enable **Personal sounds**, then preview **Natural 1**
+The six preview buttons and their assets are excluded from packaged releases.
+In a checkout, open `/rollgod settings` to try them. Enable **Personal sounds**, then preview **Natural 1**
 or **Tie loss**. Natural 1 uses the human male `/cry`; Tie loss uses WoW’s
 quest-abandon cue. Both play on the reveal and use the game’s **Sound Effects**
 volume, even in Static mode. Guild previews stay silent. No downloads needed.
