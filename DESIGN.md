@@ -44,9 +44,10 @@ Today, This Week and All Time. Explain UTC boundaries in a tooltip.
 
 ### 1. Overview · crown
 
-Prototype a **guild hall of fame** as the opening view. Compare it with a
-personal-first alternative if the guild view feels sparse. The question this
-screen answers is *“Who had a ridiculous week, and why?”*
+Keep the crown first, followed by two spotlight cards for the selected period.
+Prefer earned quality and playstyle awards, and feature different winners when
+possible. Clicking a guild award opens Guild → Awards. Fill any spare spotlight
+slots with personal loot stats; do not show unearned guild awards.
 
 ```text
  (portrait)                 Roll God                         [X]
@@ -56,18 +57,17 @@ screen answers is *“Who had a ridiculous week, and why?”*
  │             Crown score · Loot average · Roll count      │  [Dice]
  └──────────────────────────────────────────────────────────┘  [Dungeon]
  ┌────────────────────────────┬─────────────────────────────┐  [Scroll]
- │ The Blessed                │ The Cursed                  │
- │ Most natural 100s          │ Most natural 1s             │
+ │ Guild or personal spotlight                             │
+ │ Featured award             │ Featured award              │
  └────────────────────────────┴─────────────────────────────┘
  ┌──────────────────┬──────────────────┬────────────────────┐
- │ Hot Streak       │ Cold Streak      │ Greedy Goblin      │
+ │ Natural 100s     │ Natural 1s       │ Hot Streak         │
  └──────────────────┴──────────────────┴────────────────────┘
  Reporting guildmates · Loot rolls · Last update               [Cog]
  [Today] [This Week] [All Time]
 ```
 
-This is a hierarchy sketch, not a fixed grid. Let fewer awards fill the space
-when data is scarce. Each award needs a recipient, the actual feat and enough
+Each award needs a recipient, the actual feat and enough
 context to judge it: **“4 natural 100s in 47 loot rolls.”** Put eligibility and
 a short joke in the tooltip. For example, *The Cursed: “Have you considered a
 different set of dice?”* Aim the joke at the dice, never at someone's worth

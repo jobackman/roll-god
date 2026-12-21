@@ -130,8 +130,7 @@ local function buildAwards(parent, panel, label)
     f.coverage = label(status, "GameFontHighlightSmall", 15, 37, 365)
     local count = label(status, "GameFontHighlightSmall", 450, 24, 198, "RIGHT")
     function f:render(rows, db, key, scope, now)
-        local quality = addon.lootStats(db, db.records[key], scope, now, true).qualities
-        local awards, reporting = addon.guildAwards(rows, quality, scope)
+        local awards, reporting = addon.periodAwards(rows, db, key, scope, now)
         self.earned = awards
         empty:SetShown(#awards == 0)
         scroll:SetShown(#awards > 0)
@@ -146,19 +145,7 @@ local function buildAwards(parent, panel, label)
             local award = awards[i]
             card:SetShown(award ~= nil)
             if award then
-                local title = award.title
-                if award.category then
-                    title = title .. "  •  " .. ITEM_QUALITY_COLORS[award.id].hex .. award.category .. "|r"
-                end
-                local winners, lines = award.winners, {award.tip}
-                card.title:SetText(title)
-                card.icon:SetTexture(award.icon)
-                card.name:SetText(winners[1].name .. (#winners > 1 and (" + %d tied"):format(#winners-1) or ""))
-                card.detail:SetText(#winners > 1 and ("Shared by %d players"):format(#winners) or winners[1].detail)
-                for _, winner in ipairs(winners) do
-                    lines[#lines+1] = winner.name .. ": " .. winner.detail
-                end
-                card.tip = table.concat(lines, "\n")
+                addon.showGuildAward(card, award)
             end
         end
     end

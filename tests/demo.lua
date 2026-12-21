@@ -10,6 +10,13 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assert(f:IsShown())
         tab(1)
         assertEquals("The Lucky Few", f.heading:GetText())
+        local spotlight = f.overview.featured
+        assertEquals("Guild Spotlight", f.overview.spotlight:GetText())
+        assert(spotlight[1].title:GetText():find("Epic Curse", 1, true))
+        assert(spotlight[1].name:GetText() ~= spotlight[2].name:GetText())
+        spotlight[1].link:Click()
+        assert(f.guild.awards:IsVisible() and not f.overview:IsShown())
+        f.guild.standingsTab:Click()
         tab(2)
         assert(f.guild.total > 9 and f.guild.scrollBar:IsShown())
         f.guild.awardsTab:Click()

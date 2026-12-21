@@ -184,6 +184,37 @@ function addon.guildAwards(rows, localQuality, scope)
     return earned, reporting
 end
 
+function addon.periodAwards(rows, db, key, scope, now)
+    local quality = addon.lootStats(db, db.records[key], scope, now, true).qualities
+    return addon.guildAwards(rows, quality, scope)
+end
+
+function addon.featuredAwards(earned)
+    local first, second, alternative
+    -- Prefer stories that aren't already described by the crown or champions.
+    local preferred = {4, "vendor", "greedOnly", 2, 3, "goblin", "Need", "Greed"}
+    local byID = {}
+    for _, award in ipairs(earned) do byID[award.id] = award end
+    for _, id in ipairs(preferred) do
+        local award = byID[id]
+        if award then
+            if not first then first = award
+            else
+                alternative = alternative or award
+                for _, winner in ipairs(award.winners) do
+                    local alreadyShown = false
+                    for _, leader in ipairs(first.winners) do
+                        if winner.name == leader.name then alreadyShown = true; break end
+                    end
+                    if not alreadyShown then second = award; break end
+                end
+                if second then break end
+            end
+        end
+    end
+    return {first, second or alternative}
+end
+
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
     local function add(name, stats, received, quality)

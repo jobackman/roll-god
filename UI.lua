@@ -245,64 +245,100 @@ function addon.awardCard(parent, title, icon, x, y, width, height, hero)
     return p
 end
 
-local function buildOverview(f)
+function addon.showGuildAward(card, award)
+    local title = award.title
+    if award.category then
+        title = title .. "  •  " .. ITEM_QUALITY_COLORS[award.id].hex .. award.category .. "|r"
+    end
+    local winners, lines = award.winners, {award.tip}
+    card.title:SetText(title)
+    card.icon:SetTexture(award.icon)
+    card.name:SetText(winners[1].name .. (#winners > 1 and (" + %d tied"):format(#winners-1) or ""))
+    card.detail:SetText(#winners > 1 and ("Shared by %d players"):format(#winners) or winners[1].detail)
+    for _, winner in ipairs(winners) do
+        lines[#lines+1] = winner.name .. ": " .. winner.detail
+    end
+    card.tip = table.concat(lines, "\n")
+end
+
+local function buildOverview(f, openAwards)
     local o = CreateFrame("Frame", nil, f)
     o:SetPoint("TOPLEFT", 0, -12)
     o:SetPoint("BOTTOMRIGHT")
     o.crown = addon.awardCard(o, "The Roll God", 132768, 14, 81, 664, 142, true)
-    o.Need = addon.awardCard(o, "Need Champion", 132965, 14, 226, 330, 108)
-    o.Greed = addon.awardCard(o, "Greed Champion", 133785, 348, 226, 330, 108)
-    label(o, "GameFontNormalLarge", 19, 350, 600):SetText("My Loot Rolls")
+    o.spotlight = label(o, "GameFontNormalLarge", 19, 236, 410)
+    o.featured = {}
+    for i, x in ipairs({14, 348}) do
+        local card = addon.awardCard(o, "", 237285, x, 259, 330, 92)
+        o.featured[i] = card
+        local link = CreateFrame("Button", nil, card)
+        link:SetAllPoints()
+        link:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+        link:SetScript("OnEnter", function() tooltip(card) end)
+        link:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        link:SetScript("OnClick", openAwards)
+        card.link = link
+    end
+    label(o, "GameFontNormalLarge", 19, 365, 600):SetText("My Loot Rolls")
     o.personal = {}
     for i, data in ipairs({{"Natural 100s", 135907}, {"Natural 1s", 136129}, {"Hot Streak", 135805}}) do
-        local p = panel(o, 14 + (i-1)*223, 375, 218, 112)
+        local p = panel(o, 14 + (i-1)*223, 388, 218, 99)
         label(p, "GameFontNormal", 4, 17, 210, "CENTER"):SetText(data[1])
         local icon = p:CreateTexture(nil, "ARTWORK")
         icon:SetSize(34, 34)
         icon:SetPoint("TOPLEFT", 48, -42)
         icon:SetTexture(data[2])
         p.value = label(p, "GameFontHighlightHuge", 96, 47, 105)
-        p.note = label(p, "GameFontHighlightSmall", 4, 85, 210, "CENTER")
+        p.note = label(p, "GameFontHighlightSmall", 4, 78, 210, "CENTER")
         o.personal[i] = p
     end
     return o
 end
 
-local function showAward(p, rows, kind, fallback)
-    local names, score, detail, entries = {}, nil, nil, {}
-    for _, row in ipairs(rows) do
-        local s = kind and row[kind]
-        local eligible = (not kind and row.qualified) or (s and (s.count or 0) >= 10)
-        if eligible then
-            local value = kind and s.sum / s.count or row.score
-            if not score or value > score then score, names, entries = value, {}, {} end
-            if value == score then
-                detail = kind and ("%.1f average  •  %d rolls"):format(value, s.count)
-                    or ("%.2f score  •  %.1f average  •  %d loot rolls"):format(value, row.average, row.count)
-                names[#names+1] = row.name
-                entries[#entries+1] = row.name .. ": " .. detail
-            end
-        end
-    end
-    local rule = kind and ("Highest average with at least 10 " .. kind .. " rolls.")
-        or "At least 20 Need and Greed rolls combined. The score includes 20 extra rolls at 50.5 to balance sample sizes."
-    p.tip = rule .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
-    p.name:SetText(#names > 1 and (names[1] .. " + " .. (#names-1) .. " tied") or names[1] or fallback)
-    if #names > 1 then detail = ("%.2f %s  •  Shared by %d"):format(score, kind and "average" or "score", #names) end
-    p.detail:SetText(detail or (kind and "10 rolls to qualify" or "20 loot rolls to qualify"))
-end
-
-local function overview(o, rows, stats, key)
+local function overview(o, rows, stats, db, key, now)
     local loot = stats.Loot
     local count = loot and loot.count or 0
-    local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
-    showAward(o.crown, rows, nil, fallback)
-    if #rows > 0 and not rows[1].qualified then
-        for _, row in ipairs(rows) do
-            if row.isPlayer then o.crown.detail:SetText(("Your progress: %d / 20 loot rolls"):format(row.count)) end
+    local leaders, entries, score, detail = {}, {}, nil, nil
+    for _, row in ipairs(rows) do
+        if row.qualified and (not score or row.score > score) then
+            score, leaders, entries = row.score, {}, {}
+        end
+        if row.qualified and row.score == score then
+            leaders[#leaders+1] = row.name
+            detail = ("%.2f score  •  %.1f average  •  %d loot rolls"):format(score, row.average, row.count)
+            entries[#entries+1] = row.name .. ": " .. detail
         end
     end
-    for _, kind in ipairs({"Need", "Greed"}) do showAward(o[kind], rows, kind, "Unclaimed") end
+    local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
+    o.crown.name:SetText(#leaders > 1 and (leaders[1] .. " + " .. (#leaders-1) .. " tied") or leaders[1] or fallback)
+    if #leaders > 1 then detail = ("%.2f score  •  Shared by %d"):format(score, #leaders) end
+    if not score then
+        detail = "20 loot rolls to qualify"
+        for _, row in ipairs(rows) do
+            if row.isPlayer then detail = ("Your progress: %d / 20 loot rolls"):format(row.count); break end
+        end
+    end
+    o.crown.detail:SetText(detail)
+    o.crown.tip = "At least 20 Need and Greed rolls combined. The score includes 20 extra rolls at 50.5 to balance sample sizes."
+        .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
+
+    local awards = addon.featuredAwards(addon.periodAwards(rows, db, key, scope, now))
+    o.spotlight:SetText(awards[1] and "Guild Spotlight" or "Personal Spotlight")
+    for i, card in ipairs(o.featured) do
+        local award = awards[i]
+        card.link:SetShown(award ~= nil)
+        if award then
+            addon.showGuildAward(card, award)
+            card.tip = card.tip .. "\n\nClick to see all guild awards."
+        else
+            local best = i == 2
+            card.icon:SetTexture(best and 135907 or 237285)
+            card.title:SetText(best and "Best loot roll" or "My loot average")
+            card.name:SetText(count > 0 and (best and tostring(loot.max or "—") or ("%.1f"):format(loot.sum/count)) or "—")
+            card.detail:SetText(count == 0 and "No loot rolls this period" or count .. (count == 1 and " loot roll" or " loot rolls"))
+            card.tip = nil
+        end
+    end
     local values = loot and {loot.hundreds, loot.ones, loot.bestHot} or {}
     for i, p in ipairs(o.personal) do
         p.value:SetText(values[i] or "—")
@@ -341,7 +377,7 @@ local function refresh()
     if detail then
         f.list:render(db, db.records[key], pages[page][1])
     elseif page == 1 then
-        overview(f.overview, rows, stats, key)
+        overview(f.overview, rows, stats, db, key, now)
     elseif page == 2 then
         f.guild:render(rows, key, guild, scope, db, now)
     elseif page == 3 then
@@ -401,7 +437,12 @@ local function build()
     table.insert(UISpecialFrames, f:GetName())
     f.heading = label(f, "GameFontNormalLarge", 46, 51, 435)
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
-    f.overview = buildOverview(f)
+    f.overview = buildOverview(f, function()
+        GameTooltip:Hide()
+        page, f.guild.section = 2, "Awards"
+        f.guild.awards.scroll:SetVerticalScroll(0)
+        refresh()
+    end)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
     local function openContest(b)
         GameTooltip:Hide()
