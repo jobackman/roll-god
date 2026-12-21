@@ -8,6 +8,7 @@ ignore:
   - DEVELOPMENT.md
   - DESIGN.md
   - PLAN.md
+  - features
   - AGENTS.md
   - scripts
   - spec
