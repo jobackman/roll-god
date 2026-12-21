@@ -91,6 +91,81 @@ local function indexItem(record, roll, resultOnly)
     end
 end
 
+-- Numeric averages include unresolved rolls. Win rates only use confirmed
+-- contested results; never count a priority loss as a roll of zero.
+function addon.lootStats(db, record, scope, now)
+    local s = {qualities = {}}
+    if not record then return s end
+    local function add(quality, count, sum, wins, losses)
+        if count == 0 then return end
+        local key = quality and quality <= 4 and quality or "other"
+        local q = s.qualities[key] or {count = 0, sum = 0, wins = 0, contests = 0}
+        q.count, q.sum = q.count + count, q.sum + sum
+        q.wins, q.contests = q.wins + wins, q.contests + wins + losses
+        s.qualities[key] = q
+    end
+    local items = record.byItem or {}
+    if scope == "all" then
+        for id, item in pairs(items) do
+            if not addon.ignored(db, id) then
+                local n, g = item.Need or {}, item.Greed or {}
+                add(item.quality, (n[1] or 0) + (g[1] or 0), (n[2] or 0) + (g[2] or 0),
+                    item.win or 0, item.loss or 0)
+            end
+        end
+    end
+
+    -- Stories need ordered evidence, not lifetime sums. Group variants by
+    -- item ID but keep the exact row for the highlighted drop. Newest wins ties.
+    local since = scope == "all" and now - 30*day or cutoff(scope, now)
+    local attempts = {}
+    local function best(key, count, row)
+        local old = s[key]
+        if not old or count > old.count or (count == old.count and row[1] > old.row[1]) then
+            s[key] = {count = count, row = row}
+        end
+    end
+    for _, row in ipairs(record.history or {}) do
+        local at, kind, value, outcome = addon.rollFields(row)
+        if at >= since and kind ~= "Manual" and value > 0 then
+            local link = addon.rowItem(record, row)
+            local id = addon.itemID(link)
+            if not addon.ignored(db, id) then
+                local item = items[id] or {}
+                if scope ~= "all" then
+                    add(item.quality or (link and tonumber(link:match("|cnIQ(%d+):"))), 1, value,
+                        outcome == "win" and 1 or 0, outcome == "loss" and 1 or 0)
+                end
+                if id then
+                    local a = attempts[id]
+                    if not a then
+                        -- Even after pruning, a higher numeric total than known losses
+                        -- proves we cannot describe every attempt as a loss.
+                        local total = (item.Need and item.Need[1] or 0) + (item.Greed and item.Greed[1] or 0)
+                        a = {contests = 0, streak = 0, onlyLosses = scope ~= "all" or total == (item.loss or 0)}
+                        attempts[id] = a
+                    end
+                    if outcome == "loss" or outcome == "win" then
+                        a.contests = a.contests + 1
+                        best("most", a.contests, row)
+                    end
+                    if outcome == "loss" then
+                        a.streak, a.last = a.streak + 1, row
+                    else
+                        if outcome == "win" and a.streak > 0 then best("finally", a.streak + 1, row) end
+                        -- A solo win or an unknown outcome also breaks the evidence chain.
+                        a.streak, a.onlyLosses = 0, false
+                    end
+                end
+            end
+        end
+    end
+    for _, a in pairs(attempts) do
+        if a.onlyLosses and a.streak >= 2 then best("chasing", a.streak, a.last) end
+    end
+    return s
+end
+
 -- Only summary counts survive history pruning. Keep margins, personal ties
 -- and identifiable winners scoped to the retained history, even on All Time.
 function addon.contestStats(db, record, scope, now)
@@ -118,13 +193,13 @@ function addon.contestStats(db, record, scope, now)
                 if outcome == "win" and roll.runner and roll.runner > 0 then
                     local gap = value - roll.runner
                     if gap == 0 then s.tiesWon = s.tiesWon + 1 end
-                    if not s.narrow or gap < s.narrow.gap then s.narrow = {gap = gap, roll = roll} end
-                    if not s.wide or gap > s.wide.gap then s.wide = {gap = gap, roll = roll} end
+                    if not s.narrow or gap < s.narrow.gap then s.narrow = {gap = gap, roll = roll, row = row} end
+                    if not s.wide or gap > s.wide.gap then s.wide = {gap = gap, roll = roll, row = row} end
                 elseif outcome == "loss" then
                     local gap = roll.winning - value
                     -- Two other players can tie for first without us.
                     if gap == 0 then s.tiesLost = s.tiesLost + 1 end
-                    if not s.close or gap < s.close.gap then s.close = {gap = gap, roll = roll} end
+                    if not s.close or gap < s.close.gap then s.close = {gap = gap, roll = roll, row = row} end
                     local winner = roll.players and roll.players[1]
                     if winner and winner[4] == 2 and winner[1] ~= "" then
                         local name = winner[1]

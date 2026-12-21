@@ -92,14 +92,16 @@ visualization and compact personal records and streaks below. Let the player
 switch between Loot, Need, Greed and Manual. Never carry a loot rank into a
 manual-roll view.
 
-Try these in order rather than squeezing them all onto one page:
+Use three subtabs rather than squeezing them all onto one page:
 
 - **Distribution:** ten textured bars for 1–10 through 91–100. Start at zero.
   Mark the expected count (total ÷ 10); show range, count and percentage on hover.
-- **Need versus Greed:** two profession-style bars on the same 0–100 scale.
-  Label both averages and sample sizes. These are averages, not progress goals.
-- **Recent rolls:** item-slot-style numbers with type, item, instance and time
-  on hover when available. Keep values readable without colour.
+- **Competition:** contested win rate and outcome counts, with closest margins,
+  ties and rivals. Keep the signs on margins so colour is not the only signal.
+- **Loot:** show numeric rolls and confirmed contests separately by quality.
+  Use ordered history for repeated attempts; unknown outcomes break streaks.
+  On All Time label the 30-day limit on stories and competition highlights.
+  Open the exact contest from either tab when player details are available.
 - **Luck timeline:** rolling average against 50.5. Label the window size and
   restrict the chart to available history. Missing observations are not zeroes.
 

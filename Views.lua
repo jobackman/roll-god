@@ -74,16 +74,6 @@ local function verdict(roll)
     return results[roll.outcome] .. " by " .. margin .. (roll.tied and "  •  Tied highest rolls" or "")
 end
 
-local function highlights(s)
-    local function line(title, entry)
-        if not entry then return title .. ": —" end
-        return title .. ": " .. (entry.roll.item or "Loot") .. "  (" .. verdict(entry.roll) .. ")"
-    end
-    return table.concat({line("Closest defeat", s.close), line("Narrowest win", s.narrow),
-        line("Biggest win", s.wide), "Most losses to: " .. (s.most > 0 and
-            (table.concat(s.rivals, ", ") .. "  (" .. s.most .. ")") or "—")}, "\n")
-end
-
 local function breakdown(list, label)
     local f = CreateFrame("Frame", nil, list)
     f:SetPoint("TOPLEFT", 24, -82)
@@ -264,19 +254,6 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     list.offset = 0
     local heading = label(list, "GameFontNormalLarge", 24, 17, 430)
     local hint = label(list, "GameFontHighlightSmall", 120, 371, 424, "CENTER")
-    local summary = CreateFrame("Frame", nil, list)
-    summary:SetSize(112, 26)
-    summary:SetPoint("TOPLEFT", 380, -12)
-    summary:EnableMouse(true)
-    label(summary, "GameFontNormal", 0, 5, 112, "CENTER"):SetText("Highlights  |TInterface/COMMON/help-i:14|t")
-    summary:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Competitive rolls  •  Last 30 days")
-        GameTooltip:AddLine(highlights(addon.contestStats(list.db, list.record, "all", list.now)), 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    summary:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    list.summary = summary
     local show = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
     show:SetPoint("TOPLEFT", 508, -10)
     label(show, "GameFontHighlight", 30, 9, 118):SetText("Show ignored")
@@ -356,9 +333,9 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     button(controls, "Ignore ID", 210, 0, 100, add)
     button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
     button(controls, "Back", 510, 0, 110, function() list.manage, list.offset = false, 0; refresh() end)
-    function list:render(db, record, now)
-        self.now = now
-        local journal = currentPage() == 5
+    function list:render(db, record, fromLuck)
+        local journal = fromLuck or currentPage() == 5
+        self.back:SetText(fromLuck and "Back to My Luck" or "Back to history")
         if journal then self.manage = false end
         self.db, self.record = db, record
         local editing = self.manage == true
@@ -368,7 +345,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         heading:SetShown(not general)
         heading:SetText(journal and "Personal rolls  •  Last 30 days" or "Ignored items  •  Personal only")
         if general then settings:update() end
-        local rows = journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {}
+        local rows = fromLuck and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters) or editing and rules(db) or {}
         local perPage = editing and size-1 or historySize
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
@@ -383,7 +360,6 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         self.detail:SetShown(selected ~= nil)
         self.back:SetShown(selected ~= nil)
         show:SetShown(journal and not selected)
-        summary:SetShown(journal and not selected)
         self.bar:SetShown(journal and not selected)
         if selected then
             local players = selected.players
@@ -417,11 +393,11 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
                 b.hasDetails = roll.players ~= nil
                 b.tip = describe(record, roll, b.id)
                 if b.hasDetails then
-                    b.tip = b.tip .. (selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
+                    b.tip = b.tip .. (fromLuck and "\nClick to return to My Luck." or selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
                 end
                 local ignored = addon.ignored(db, b.id)
                 if ignored then b:SetAlpha(.5) end
-                if b.id then
+                if b.id and not fromLuck then
                     b.tip = b.tip .. (ignored and "\nRight-click to include this item." or "\nRight-click to ignore this item.")
                 end
                 cells = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind,

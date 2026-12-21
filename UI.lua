@@ -240,13 +240,25 @@ local function refresh()
     local stats = addon.stats(db, key, scope, now)
     f.heading:SetText(page == 1 and guild or pages[page][1])
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
-    f.period:SetShown(page <= 3)
+    -- A highlight opens its exact retained row, independently of History filters.
+    local detail = page == 3 and f.list.fromLuck
+    if detail then
+        local found = false
+        for _, row in ipairs(db.records[key] and db.records[key].history or {}) do
+            if row == f.list.selected then found = true; break end
+        end
+        detail = found
+    end
+    if f.list.fromLuck and not detail then f.list.fromLuck, f.list.selected = nil, nil end
+    f.period:SetShown(page <= 3 and not detail)
     f.overview:SetShown(page == 1)
-    f.luck:SetShown(page == 3)
+    f.luck:SetShown(page == 3 and not detail)
     f.adventures:SetShown(page == 4)
     f.guild:SetShown(page == 2)
-    f.list:SetShown(page >= 5)
-    if page == 1 then
+    f.list:SetShown(detail or page >= 5)
+    if detail then
+        f.list:render(db, db.records[key], true)
+    elseif page == 1 then
         overview(f.overview, rows, stats, key)
     elseif page == 2 then
         f.guild:render(rows, key, guild, scope, db.sharing)
@@ -255,7 +267,7 @@ local function refresh()
     elseif page == 4 then
         f.adventures:render(key, now, db.runs, db)
     else
-        f.list:render(db, db.records[key], now)
+        f.list:render(db, db.records[key])
     end
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end
@@ -286,7 +298,11 @@ local function build()
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
     f.overview = buildOverview(f)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
-    f.luck = addon.buildLuck(f, panel, label, divider, refresh)
+    f.luck = addon.buildLuck(f, panel, label, divider, refresh, function(b)
+        GameTooltip:Hide()
+        f.list.fromLuck, f.list.selected, f.list.first = true, b.row, 0
+        refresh()
+    end)
     f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)
     f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")

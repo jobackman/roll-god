@@ -56,6 +56,31 @@ local c = addon.contestStats(db, r, "week", now)
 assert(c.win == 2 and c.loss == 9 and c.count == 11 and c.solo == 1 and c.priority == 4)
 assert(c.close.gap == 5 and c.narrow.gap == 9 and c.wide.gap == 20)
 assert(c.tiesLost == 0 and c.tiesWon == 0 and c.most == 0)
+local loot = addon.lootStats(db, r, "week", now)
+local green, blue = loot.qualities[2], loot.qualities[3]
+assert(green.count == 8 and green.contests == 8 and green.wins == 1)
+assert(blue.count == 4 and blue.contests == 3 and blue.wins == 1)
+assert(loot.chasing.count == 2 and loot.chasing.row == loot.most.row and not loot.finally)
+assert(not addon.lootStats(db, r, "today", now+86400).most)
+local stories = {records = {}}
+local function attempt(i, result)
+    addon.record(stories, "guild", {at = now+i, kind = "Greed", value = 40, handle = i,
+        item = "|cnIQ4:|Hitem:873:" .. i .. "|h[Staff]|h|r", outcome = result,
+        competitors = 2, winning = result == "loss" and 80 or 40, runner = 30})
+    return addon.lootStats(stories, stories.records.guild, "today", now+10)
+end
+attempt(1, "loss")
+assert(attempt(2, "loss").chasing.count == 2)
+assert(not attempt(3, nil).chasing)
+assert(not attempt(4, "win").finally)
+attempt(5, "loss")
+attempt(6, "loss")
+local won = attempt(7, "win")
+assert(won.finally.count == 3 and not won.chasing and won.most.count == 6)
+assert(won.qualities[4].count == 7 and won.qualities[4].contests == 6)
+addon.filter(stories, 873, true)
+local hidden = addon.lootStats(stories, stories.records.guild, "all", now+10)
+assert(not hidden.most and not next(hidden.qualities))
 assert(addon.contestStats(db, r, "today", now + 86400).count == 0)
 local ties = {records = {}}
 for i, outcome in ipairs({"win", "loss", "loss"}) do
@@ -85,6 +110,9 @@ check(18, late, "all")
 local lifetime = addon.contestStats(db, r, "all", late)
 assert(lifetime.win == 7 and lifetime.loss == 10 and lifetime.priority == 5 and lifetime.solo == 1)
 assert(not lifetime.close and not lifetime.wide and lifetime.most == 0)
+local allLoot = addon.lootStats(db, r, "all", late)
+assert(allLoot.qualities[2].count == 14 and allLoot.qualities[2].wins == 6)
+assert(allLoot.qualities[3].count == 4 and not allLoot.most and not allLoot.chasing)
 -- Migration indexes still-available history without inventing outcomes.
 local old = {schemaVersion = 2, records = {guild = r}}
 r.history, r.totals, r.revision = {}, {}, 0

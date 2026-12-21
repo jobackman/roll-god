@@ -23,6 +23,20 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("1", competition.priority:GetText())
         assertEquals("Tie", competition.close.margin:GetText())
         assert(competition.wide.itemRef and competition.rival:GetText():find("Bramble"))
+        local highlight = competition.wide.row
+        competition.wide:Click()
+        assert(f.list.detail:IsVisible() and f.list.selected == highlight)
+        f.list.back:Click()
+        assert(competition:IsVisible() and f.period:IsShown())
+        f.luck.lootTab:Click()
+        local loot = f.luck.loot
+        assert(loot:IsVisible() and loot.chasing.count:GetText():find("losses"))
+        assertEquals("0.0%", loot.rows[4][6]:GetText())
+        local winning = loot.finally.row
+        loot.finally:Click()
+        assert(f.list.detail:IsVisible() and f.list.selected == winning)
+        f.list.entries[1]:Click()
+        assert(loot:IsVisible() and not f.list:IsShown())
         f.luck.distributionTab:Click()
         assert(not competition:IsShown() and f.luck.chart:IsVisible())
         tab(4)

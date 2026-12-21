@@ -56,6 +56,8 @@ local function build(mode)
             local v = (k*37 + i*11 + k*k*3) % 100 + 1
             if k == 1 then v = 1 elseif k == 2 then v = 100 elseif k <= 5 then v = 80+k end
             local won = v > 68
+            local link = items[(k-1)%#items+1]
+            if not won and (k == 1 or k == 7) then link = "|cnIQ4:|Hitem:873|h[Staff of Jordan]|h|r" end
             local state = k%3 == 0 and 0 or 3
             local me = {player, state, v, won and 3 or 1}
             local gap = (k*11+i*3)%29+1
@@ -66,7 +68,7 @@ local function build(mode)
                     {names[2], state, math.max(1, v-gap-5), 0}, {names[3], state, 1, 0}, {names[4], 5, 0, 0}},
                 handle = i*100+k, outcome = won and "win" or "loss", competitors = 4,
                 winning = won and v or v+gap, runner = won and v-gap or 0, tied = gap == 0,
-                at = start + k*60, item = items[(k-1)%#items+1]})
+                at = start + k*60, item = link})
         end
         if i == 1 then
             addon.record(db, key, {kind = "Greed", value = 85, at = finish-8, handle = 190,
@@ -117,7 +119,7 @@ local function switch(mode)
     if not menu then
         menu = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
         menu:SetPoint("RIGHT", f.period, "LEFT", -8, 0)
-        menu:SetWidth(172)
+        menu:SetWidth(118)
         menu:SetupMenu(function(_, root)
             for _, id in ipairs(scenarios) do
                 root:CreateRadio(labels[id], function() return active and active.mode == id end, function() switch(id) end)
