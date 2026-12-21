@@ -103,6 +103,87 @@ function addon.acceptQuality(peer, text, now)
     return true
 end
 
+-- Guild awards use reported rolls, not choices that never produced a number.
+-- All rules are evaluated independently; a period can earn any subset.
+function addon.guildAwards(rows, localQuality, scope)
+    local today = scope == "today"
+    local floors = {Need = today and 3 or 5, Greed = today and 3 or 5,
+        [2] = today and 2 or 5, [3] = today and 2 or 3, [4] = today and 1 or 2}
+    local rules = {
+        {id = "Need", title = "Need Champion", icon = 132965},
+        {id = "Greed", title = "Greed Champion", icon = 133785},
+        {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02"},
+        {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02"},
+        {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02"},
+        {id = "goblin", title = "Loot Goblin", icon = "Interface\\Buttons\\Button-Backpack-Up", tip = "Most Need rolls, with at least two recorded."},
+        {id = "greedOnly", title = "Greed Only", icon = 133785, tip = "Most Greed rolls among players with no recorded Need rolls. At least three Greed rolls."},
+        {id = "vendor", title = "Vendor Luck", icon = 133786, tip = "Largest positive gap between Greed and Need averages. At least two of each."},
+    }
+    local entries, reporting = {}, 0
+    for _, row in ipairs(rows) do
+        local quality = row.isPlayer and localQuality or nil
+        local n, g = row.Need.count or 0, row.Greed.count or 0
+        local counts = {Need = row.Need, Greed = row.Greed}
+        local hasQuality = false
+        for i, id in ipairs(qualities) do
+            local q = quality and quality[id]
+            if not row.isPlayer and row.quality then
+                q = {count = row.quality[2*i-1], sum = row.quality[2*i]}
+            end
+            counts[id] = q
+            if q and q.count > 0 then hasQuality = true end
+        end
+        if hasQuality then reporting = reporting + 1 end
+        for _, award in ipairs(rules) do
+            local id = award.id
+            local s = counts[id]
+            local score, detail
+            if floors[id] then
+                if s and (s.count or 0) >= floors[id] and (id ~= 4 or s.sum < 50.5*s.count) then
+                    score = (id == 4 and -1 or 1)*s.sum/s.count
+                    detail = ("%s  •  %d %s"):format(s.count == 1 and (s.sum .. " rolled") or ("%.1f avg"):format(math.abs(score)),
+                        s.count, s.count == 1 and "roll" or "rolls")
+                end
+            elseif id == "goblin" and n >= 2 then
+                score, detail = n, n .. " Need rolls"
+            elseif id == "greedOnly" and n == 0 and g >= 3 then
+                score, detail = g, g .. " Greed rolls  •  No Need"
+            elseif id == "vendor" and n >= 2 and g >= 2 then
+                local gap = (row.Greed.sum*n - row.Need.sum*g)/(g*n)
+                if gap > 0 then
+                    score, detail = gap, ("Greed avg +%.1f  •  %dG / %dN"):format(gap, g, n)
+                end
+            end
+            if score then
+                local best = entries[id]
+                if not best or score > best.score then
+                    best = {score = score, winners = {}}
+                    entries[id] = best
+                end
+                if score == best.score then
+                    best.winners[#best.winners+1] = {name = row.name, detail = detail}
+                end
+            end
+        end
+    end
+    local earned = {}
+    for _, award in ipairs(rules) do
+        local id = award.id
+        local best = entries[id]
+        if best then
+            table.sort(best.winners, function(a, b) return a.name < b.name end)
+            award.winners = best.winners
+            if floors[id] then
+                award.tip = ("%s with at least %d %s %s."):format(
+                    id == 4 and "Lowest average below 50.5" or "Highest average",
+                    floors[id], award.category or id, floors[id] == 1 and "roll" or "rolls")
+            end
+            earned[#earned+1] = award
+        end
+    end
+    return earned, reporting
+end
+
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
     local function add(name, stats, received, quality)

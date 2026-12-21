@@ -15,9 +15,18 @@ test("demo scenarios change only the window and real rolls still reach the live 
         f.guild.awardsTab:Click()
         local awards = f.guild.awards
         assert(awards:IsVisible() and not f.guild.playerName:IsVisible())
-        assertEquals("18.7 average  •  11 rolls", awards[4].detail:GetText())
+        local function earned(id)
+            for _, award in ipairs(awards.earned) do
+                if award.id == id then return award end
+            end
+        end
+        assert(earned(4).tip:find("at least 2"))
+        assertEquals("18.7 avg  •  11 rolls", earned(4).winners[1].detail)
+        assert(earned("goblin") and earned("greedOnly") and awards.more:IsShown())
+        awards.more:Click()
+        assert(awards.cards[1]:IsVisible() and awards.offset == 6)
         f.period:GetTabButton(1):Click()
-        assertEquals("Silas", awards[4].name:GetText()) -- only two personal Epic rolls today
+        assert(awards.offset == 0 and earned(4).tip:find("at least 1 Epic roll"))
         f.period:GetTabButton(2):Click()
         f.guild.standingsTab:Click()
         tab(3)

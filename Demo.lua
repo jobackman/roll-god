@@ -33,7 +33,7 @@ local function build(mode)
             db.peers[key][name] = peer
             for j, period in ipairs({"today", "week", "all"}) do
                 local count = small and i*4 or (i == 15 and 19 or (17-i)*j+7)
-                local needs = math.floor(count*.4)
+                local needs = i == 14 and 0 or math.floor(count*.4)
                 local avg = 41 + (i*13)%21
                 local greed = avg-3
                 if mode == "tie" and i <= 2 then

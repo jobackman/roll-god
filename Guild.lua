@@ -118,49 +118,56 @@ local function details(view, panel, label, divider)
     end
 end
 
-local function buildAwards(parent, panel, label, divider)
+local function buildAwards(parent, panel, label, button, refresh)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
-    f.Need = addon.awardCard(f, "Need Champion", 132965, 14, 93, 330, 108)
-    f.Greed = addon.awardCard(f, "Greed Champion", 133785, 348, 93, 330, 108)
-    label(f, "GameFontNormalLarge", 20, 220, 280):SetText("Item quality awards")
-    f.coverage = label(f, "GameFontHighlightSmall", 300, 224, 370, "RIGHT")
-    divider(f, 245, 654)
-    local rules = {
-        {2, "King of Greens", "Uncommon", "Interface\\Icons\\INV_Misc_Gem_Emerald_02", 10},
-        {3, "Blue Ribbon", "Rare", "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", 5},
-        {4, "Epic Curse", "Epic", "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", 3, true},
-    }
-    for i, rule in ipairs(rules) do
-        local color = ITEM_QUALITY_COLORS[rule[1]]
-        local title = rule[2] .. "  •  " .. color.hex .. rule[3] .. "|r"
-        f[rule[1]] = addon.awardCard(f, title, rule[4], i == 2 and 348 or 14, i == 3 and 378 or 266, 330, 108)
+    f.cards = {}
+    local perPage = 6
+    f.offset = 0
+    for i = 1, perPage do
+        f.cards[i] = addon.awardCard(f, "", 237285, i%2 == 1 and 14 or 348,
+            93 + math.floor((i-1)/2)*112, 330, 108)
     end
-    local notes = panel(f, 348, 378, 330, 108)
-    label(notes, "GameFontNormal", 16, 16, 300):SetText("How to qualify")
-    label(notes, "GameFontHighlight", 16, 40, 300):SetText("Highest average: 10 greens or 5 blues.")
-    label(notes, "GameFontHighlight", 16, 63, 300):SetText("Epic Curse: lowest average below 50.5")
-    label(notes, "GameFontHighlight", 16, 81, 300):SetText("with at least 3 Epic rolls.")
+    local empty = panel(f, 14, 93, 664, 332)
+    label(empty, "GameFontNormalLarge", 20, 130, 624, "CENTER"):SetText("No awards earned yet")
+    label(empty, "GameFontHighlight", 20, 165, 624, "CENTER"):SetText("Try a longer period or check back after more guild rolls.")
+    local status = panel(f, 14, 433, 664, 66)
+    label(status, "GameFontNormal", 15, 13, 420):SetText("Earned awards  •  Reporting players only")
+    f.coverage = label(status, "GameFontHighlightSmall", 15, 37, 365)
+    f.page = label(status, "GameFontHighlightSmall", 508, 24, 80, "CENTER")
+    local prev = button(status, "<", 474, 18, 30, function() f.offset = f.offset-perPage; refresh() end)
+    f.more = button(status, ">", 592, 18, 30, function() f.offset = f.offset+perPage; refresh() end)
     function f:render(rows, db, key, scope, now)
-        local reporting = 0
-        for _, r in ipairs(rows) do
-            if r.isPlayer then
-                local q = addon.lootStats(db, db.records[key], scope, now, true).qualities
-                for _, rule in ipairs(rules) do r[rule[1]] = q[rule[1]] end
-            elseif r.quality then
-                for i, rule in ipairs(rules) do
-                    r[rule[1]] = {count = r.quality[2*i-1], sum = r.quality[2*i]}
-                end
-            end
-            for _, rule in ipairs(rules) do
-                local q = r[rule[1]]
-                if q and q.count > 0 then reporting = reporting + 1; break end
-            end
-        end
+        local quality = addon.lootStats(db, db.records[key], scope, now, true).qualities
+        local awards, reporting = addon.guildAwards(rows, quality, scope)
+        self.earned = awards
+        local last = math.max(0, math.floor((#awards-1)/perPage)*perPage)
+        self.offset = math.max(0, math.min(self.offset, last))
+        empty:SetShown(#awards == 0)
+        prev:SetShown(last > 0)
+        self.more:SetShown(last > 0)
+        prev:SetEnabled(self.offset > 0)
+        self.more:SetEnabled(self.offset < last)
+        self.page:SetText(last > 0 and ("%d–%d of %d"):format(self.offset+1, math.min(#awards, self.offset+perPage), #awards) or "")
         self.coverage:SetText(("Quality data: %d of %d players"):format(reporting, #rows))
-        for _, kind in ipairs({"Need", "Greed"}) do addon.showAward(self[kind], rows, kind, "Unclaimed") end
-        for _, rule in ipairs(rules) do
-            addon.showAward(self[rule[1]], rows, rule[1], "Unclaimed", rule[5], rule[6], rule[3])
+        for i, card in ipairs(self.cards) do
+            local award = awards[self.offset+i]
+            card:SetShown(award ~= nil)
+            if award then
+                local title = award.title
+                if award.category then
+                    title = title .. "  •  " .. ITEM_QUALITY_COLORS[award.id].hex .. award.category .. "|r"
+                end
+                local winners, lines = award.winners, {award.tip}
+                card.title:SetText(title)
+                card.icon:SetTexture(award.icon)
+                card.name:SetText(winners[1].name .. (#winners > 1 and (" + %d tied"):format(#winners-1) or ""))
+                card.detail:SetText(#winners > 1 and ("Shared by %d players"):format(#winners) or winners[1].detail)
+                for _, winner in ipairs(winners) do
+                    lines[#lines+1] = winner.name .. ": " .. winner.detail
+                end
+                card.tip = table.concat(lines, "\n")
+            end
         end
     end
     return f
@@ -173,7 +180,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     view.section = "Standings"
     view.standingsTab = tab("Standings", 115, 98)
     view.awardsTab = tab("Awards", 215, 83)
-    view.awards = buildAwards(view, panel, label, divider)
+    view.awards = buildAwards(view, panel, label, button, refresh)
     local list = panel(view, 14, 93, 420, 406)
     local title = label(list, "GameFontNormalLarge", 16, 15, 257)
     local qualified = label(list, "GameFontHighlightSmall", 275, 19, 127, "RIGHT")
@@ -231,6 +238,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         self.awardsTab:update()
         if key ~= self.key or scope ~= self.scope then
             self.key, self.scope, self.selected, self.offset = key, scope, nil, 0
+            self.awards.offset = 0
         end
         self.total = #rows
         empty:SetShown(#rows == 0)

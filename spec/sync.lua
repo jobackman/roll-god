@@ -146,6 +146,30 @@ assert(not receiver.db.peers[receiver.guild][sender.name].quality)
 assert(not deliver(receiver, quality, sender.name))
 assert(deliver(receiver, updatedQuality, sender.name))
 assert(receiver.db.peers[receiver.guild][sender.name].quality.today[2] == 110)
+local function awardByID(awards, id)
+    for _, award in ipairs(awards) do if award.id == id then return award end end
+end
+local contenders = {
+    {name = "Z", Need = {count = 0}, Greed = {count = 3, sum = 120}},
+    {name = "A", Need = {count = 0}, Greed = {count = 3, sum = 100}},
+    {name = "B", Need = {count = 2, sum = 60}, Greed = {count = 2, sum = 150},
+        quality = {2, 160, 0, 0, 1, 25}},
+    {name = "C", Need = {count = 3, sum = 150}, Greed = {count = 0}},
+    {name = "D", Need = {count = 0}, Greed = {count = 2, sum = 140}},
+}
+local daily, reporting = receiver.addon.guildAwards(contenders, {}, "today")
+local weekly = receiver.addon.guildAwards(contenders, {}, "week")
+assert(reporting == 1 and awardByID(daily, 4).winners[1].detail == "25 rolled  •  1 roll")
+assert(awardByID(daily, 2) and not awardByID(weekly, 2) and not awardByID(weekly, 4))
+assert(awardByID(daily, "Need").winners[1].name == "C" and not awardByID(weekly, "Need"))
+local greedOnly = awardByID(daily, "greedOnly").winners
+assert(#greedOnly == 2 and greedOnly[1].name == "A" and greedOnly[2].name == "Z")
+assert(awardByID(daily, "goblin").winners[1].name == "C")
+assert(awardByID(daily, "vendor").winners[1].name == "B")
+assert(#receiver.addon.guildAwards({{name = "No rolls", Need = {}, Greed = {}}}, {}, "today") == 0)
+assert(not awardByID(receiver.addon.guildAwards({{
+    name = "Good Epic", Need = {}, Greed = {}, quality = {0, 0, 0, 0, 1, 51},
+}}, {}, "today"), 4))
 print("Two-client guild sync, standings and quality awards checks passed")
 
 local left, right = client(1), client(2)
