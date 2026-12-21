@@ -13,6 +13,7 @@ Competition.lua
 Sync.lua
 Core.lua
 Launchers.lua
+Guild.lua
 Adventures.lua
 Luck.lua
 Views.lua

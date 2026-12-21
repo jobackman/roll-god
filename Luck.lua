@@ -6,11 +6,8 @@ local descriptions = {
 }
 
 local function standing(rows)
-    local rank
-    for i, row in ipairs(rows) do
-        if not row.qualified then break end
-        if i == 1 or row.score ~= rows[i-1].score then rank = i end
-        if row.isPlayer then return "Guild rank #" .. rank end
+    for _, row in ipairs(rows) do
+        if row.isPlayer and row.rank then return "Guild rank #" .. row.rank end
     end
 end
 

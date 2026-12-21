@@ -1,17 +1,8 @@
 local _, addon = ...
 local size = 10
-local function content(page, rows, key)
+local function content(page, key)
     local lines, heading = {}, nil
-    if page == 2 then
-        heading = {"Latest standings", "Loot rolls", "Average", "Score"}
-        local rank
-        for i, row in ipairs(rows) do
-            if i == 1 or row.score ~= rows[i-1].score then rank = i end
-            lines[i] = { (row.qualified and rank .. ".  " or "") .. row.name, row.count,
-                row.count > 0 and ("%.1f"):format(row.average) or "—",
-                row.qualified and ("%.2f"):format(row.score) or row.count .. " / 20" }
-        end
-    elseif page == 5 then
+    if page == 5 then
         heading = "Personal rolls  •  Last 30 days"
         local record = RollGodDB.records[key]
         local history = record and record.history or {}
@@ -66,14 +57,14 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         addon.minimapCommand("reset")
         refresh()
     end)
-    function list:render(rows, key)
+    function list:render(key)
         local page = currentPage()
-        local heading, lines = content(page, rows, key)
+        local heading, lines = content(page, key)
         if type(heading) == "string" then heading = {heading} end
         for i, t in ipairs(titles) do t:SetText(heading[i] or "") end
         self.last = math.max(0, math.floor((#lines-1)/size)*size)
         self.offset = math.min(self.last, self.offset)
-        if #lines == 0 then lines[1] = {page == 2 and "No guild roster available." or "Nothing recorded yet."} end
+        if #lines == 0 then lines[1] = {"Nothing recorded yet."} end
         for i, b in ipairs(entries) do
             local data = lines[self.offset+i]
             b:SetShown(data ~= nil)

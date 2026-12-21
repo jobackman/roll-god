@@ -62,6 +62,14 @@ local function panel(parent, x, y, w, h)
     return p
 end
 
+local function divider(parent, y, width)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetAtlas("RecipeList-Divider")
+    t:SetSize(width, 5)
+    t:SetPoint("TOP", 0, -y)
+    t:SetVertexColor(.94, .72, .5, .82)
+end
+
 local function award(parent, title, icon, x, y, width, height, hero)
     local p = panel(parent, x, y, width, height)
     local size = hero and 68 or 46
@@ -168,15 +176,18 @@ local function refresh()
     f.overview:SetShown(page == 1)
     f.luck:SetShown(page == 3)
     f.adventures:SetShown(page == 4)
-    f.list:SetShown(page == 2 or page >= 5)
+    f.guild:SetShown(page == 2)
+    f.list:SetShown(page >= 5)
     if page == 1 then
         overview(f.overview, rows, stats, key)
+    elseif page == 2 then
+        f.guild:render(rows, key, guild, scope)
     elseif page == 3 then
         f.luck:render(stats, rows)
     elseif page == 4 then
         f.adventures:render(key, now)
     else
-        f.list:render(rows, key)
+        f.list:render(key)
     end
     local total = 0
     for _, r in ipairs(rows) do total = total + r.count end
@@ -206,8 +217,9 @@ local function build()
     f.heading = label(f, "GameFontNormalLarge", 46, 51, 435)
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
     f.overview = buildOverview(f)
+    f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
     f.luck = addon.buildLuck(f, panel, label, refresh)
-    f.adventures = addon.buildAdventures(f, panel, label, button, refresh)
+    f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh)
     f.list = addon.buildList(f, panel, label, button, function() return page end, refresh)
     f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
     f.period:SetPoint("TOPRIGHT", -18, -45)

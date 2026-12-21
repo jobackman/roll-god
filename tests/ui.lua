@@ -11,7 +11,8 @@ test("all six tabs reuse the same window and show the appropriate period control
         assertEquals(i == 1, f.overview:IsShown())
         assertEquals(i == 3, f.luck:IsShown())
         assertEquals(i == 4, f.adventures:IsShown())
-        assertEquals(i == 2 or i >= 5, f.list:IsShown())
+        assertEquals(i == 2, f.guild:IsShown())
+        assertEquals(i >= 5, f.list:IsShown())
         assertEquals(i <= 3, f.period:IsShown())
     end
     SlashCmdList.ROLLGOD("")
@@ -144,6 +145,67 @@ test("Adventures separates visits, preserves ties and pages through raid reports
     v.selected = nil
     f:Hide()
     RollGodDB = saved
+    assert(ok, err)
+end)
+
+test("Guild sorting keeps crown ranks, progress, selection and cached reports", function()
+    local saved, count, info = RollGodDB, GetNumGuildMembers, GetGuildRosterInfo
+    RollGodDB = {records = {}, peers = {}, sharing = false}
+    local names = {GetUnitName("player", true), "Zara", "Ada", "Borin", "Cora"}
+    GetNumGuildMembers = function() return #names end
+    GetGuildRosterInfo = function(i) return names[i] end
+    local frame = RollGodEventFrame
+    local function roster() frame:GetScript("OnEvent")(frame, "GUILD_ROSTER_UPDATE") end
+    local f = openOverview()
+    local v = f.guild
+    local ok, err = pcall(function()
+        local key = GetRealmName() .. ":" .. GetGuildInfo("player")
+        local peers = {}
+        RollGodDB.peers[key] = peers
+        local function seed(name, n, avg)
+            local now = math.floor(GetServerTime())
+            local stats = {Need = {count = n, sum = n*avg}}
+            peers[name] = {day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats}
+        end
+        seed("Zara", 20, 80)
+        seed("Ada", 20, 80)
+        seed("Borin", 35, 40)
+        seed("Cora", 19, 99)
+        roster()
+        f.tabs[2]:OnMouseUp("LeftButton", true)
+        assertEquals("Ada", v.entries[1].player)
+        v.entries[1]:Click()
+        assertEquals("Shared rank #1", v.status:GetText())
+        assert(v.entries[1].tip:find("Received"))
+        v.entries[3]:Click()
+        assertEquals("Guild rank #3", v.status:GetText())
+        v.headers.count:Click()
+        assertEquals("Borin", v.entries[1].player)
+        assert(v.entries[1].glow:IsShown())
+        assertEquals("Guild rank #3", v.status:GetText())
+        v.headers.count:Click()
+        assertEquals("Borin", v.entries[3].player)
+        v.headers.average:Click()
+        assertEquals("Cora", v.entries[4].player)
+        v.entries[4]:Click()
+        assertEquals("1 more loot roll", v.note:GetText())
+        for i = 1, 8 do
+            names[#names+1] = "Guildmate " .. i
+            seed(names[#names], 4, 25)
+        end
+        roster()
+        v.headers.name:Click()
+        assert(v.nextPage:IsShown())
+        v.nextPage:Click()
+        assertEquals(9, v.offset)
+        assertEquals(v.entries[1].player, v.playerName:GetText())
+        assert(not v.entries[5]:IsShown())
+    end)
+    GetNumGuildMembers, GetGuildRosterInfo = count, info
+    RollGodDB = saved
+    v.field, v.ascending, v.key = "score", false, nil
+    f:Hide()
+    roster()
     assert(ok, err)
 end)
 

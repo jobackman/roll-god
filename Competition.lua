@@ -56,18 +56,18 @@ end
 
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
-    local function add(name, stats)
+    local function add(name, stats, received)
         local need, greed = stats.Need or {}, stats.Greed or {}
         local count = (need.count or 0) + (greed.count or 0)
         local sum = (need.sum or 0) + (greed.sum or 0)
-        rows[#rows + 1] = { name = name, isPlayer = name == player, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
+        rows[#rows + 1] = { name = name, isPlayer = name == player, received = received, Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
             score = (sum + 1010) / (count + 20), qualified = count >= 20 }
     end
     add(player, addon.stats(db, key, scope, now))
     for name, peer in pairs(db.peers[key] or {}) do
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
-            add(name, peer[scope])
+            add(name, peer[scope], peer.received)
         end
     end
     table.sort(rows, function(a, b)
@@ -76,5 +76,16 @@ function addon.standings(db, key, player, roster, scope, now)
         if a.count ~= b.count then return a.count > b.count end
         return a.name < b.name
     end)
+    -- Assign competition ranks before the UI applies any display sorting.
+    for i, row in ipairs(rows) do
+        if not row.qualified then break end
+        local previous = rows[i-1]
+        if previous and previous.score == row.score then
+            row.rank = previous.rank
+            row.tied, previous.tied = true, true
+        else
+            row.rank = i
+        end
+    end
     return rows
 end

@@ -24,14 +24,6 @@ local function row(parent, x, y, w, h)
     return b
 end
 
-local function divider(parent, y, width)
-    local t = parent:CreateTexture(nil, "ARTWORK")
-    t:SetAtlas("RecipeList-Divider")
-    t:SetSize(width, 5)
-    t:SetPoint("TOP", 0, -y)
-    t:SetVertexColor(.94, .72, .5, .82)
-end
-
 local function itemText(roll)
     return roll.value .. "  " .. roll.kind .. "   " .. (roll.item or "")
 end
@@ -42,7 +34,7 @@ local function showExtreme(card, h)
     card.tip = h and (h.label .. ": " .. h.value .. "\n" .. table.concat(h.names, ", ")) or nil
 end
 
-function addon.buildAdventures(parent, panel, label, button, refresh)
+function addon.buildAdventures(parent, panel, label, button, divider, refresh)
     local view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints()
     local journal = panel(view, 14, 93, 210, 406)
