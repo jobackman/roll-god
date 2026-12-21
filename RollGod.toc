@@ -2,6 +2,7 @@
 ## Title: Roll God
 ## Notes: Loot roll statistics and friendly guild competition for WoW Forever.
 ## Version: @project-version@
+## X-Curse-Project-ID: 1890693
 ## SavedVariablesPerCharacter: RollGodDB
 
 Capture.lua

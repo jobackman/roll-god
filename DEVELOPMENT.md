@@ -103,6 +103,7 @@ git push origin v0.1.0
 Only tags matching `vMAJOR.MINOR.PATCH` trigger `.github/workflows/release.yml`.
 BigWigs Packager targets Forever (`-g forever`), replaces the TOC version
 token and publishes the ZIP to GitHub Releases using the built-in GitHub
-token. No custom secrets are required. The ZIP should contain a single
+token and to CurseForge using the `CF_API_TOKEN` Actions secret. The destination
+is `X-Curse-Project-ID` in `RollGod.toc` (1890693). The ZIP should contain a single
 `RollGod/` folder with the TOC and runtime Lua files. Keep development-only
 paths in the `.pkgmeta` ignore list.
