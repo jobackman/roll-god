@@ -181,30 +181,33 @@ end
 local function buildLoot(parent, panel, label, divider, openContest)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
-    local tablePanel = panel(f, 14, 93, 664, 219)
-    tablePanel.tip = "Rolls and averages include all numeric Need and Greed rolls. Wins and win rate use only confirmed contested results. Other includes unknown qualities and items above Epic."
-    local function columns(y, font)
-        local cells = {label(tablePanel, font, 22, y, 150)}
+    local tablePanel = panel(f, 14, 93, 664, 202)
+    tablePanel.tip = "Rolls and averages include all numeric Need and Greed rolls. Wins and win rate use only confirmed contested results."
+    local function columns(parent, y, font)
+        local cells = {label(parent, font, 22, y, 150)}
         for i, x in ipairs({238, 336, 445, 532, 640}) do
-            cells[i+1] = label(tablePanel, font, x-90, y, 90, "RIGHT")
+            cells[i+1] = label(parent, font, x-90, y, 90, "RIGHT")
         end
         return cells
     end
-    local header = columns(18, "GameFontNormal")
+    local header = columns(tablePanel, 18, "GameFontNormal")
     for i, title in ipairs({"Item quality", "Rolls", "Average", "Contests", "Wins", "Win rate"}) do
         header[i]:SetText(title)
     end
     divider(tablePanel, 40, 624)
     f.rows = {}
-    local qualities = {0, 1, 2, 3, 4, "other"}
-    for i, quality in ipairs(qualities) do
-        local cells = columns(52 + (i-1)*26, "GameFontHighlight")
+    local qualities = {0, 1, 2, 3, 4, 5, 6, 7, 8, "unknown"}
+    for _, quality in ipairs(qualities) do
+        local row = CreateFrame("Frame", nil, tablePanel)
+        row:SetSize(664, 15)
+        local cells = columns(row, 0, "GameFontHighlight")
+        cells.row = row
         local color = ITEM_QUALITY_COLORS[quality]
         local name = _G["ITEM_QUALITY" .. quality .. "_DESC"]
-        cells[1]:SetText(color and name and (color.hex .. name .. "|r") or "Other")
+        cells[1]:SetText(color and name and (color.hex .. name .. "|r") or "Unknown")
         f.rows[quality] = cells
     end
-    local stories = panel(f, 14, 316, 664, 183)
+    local stories = panel(f, 14, 299, 664, 200)
     label(stories, "GameFontNormalLarge", 22, 16, 300):SetText("Loot stories")
     f.period = label(stories, "GameFontHighlightSmall", 340, 20, 300, "RIGHT")
     divider(stories, 43, 624)
@@ -227,15 +230,26 @@ local function buildLoot(parent, panel, label, divider, openContest)
         end
         f[key] = b
     end
-    story("most", "Most contested", 51, "contest", "No repeated contests.",
+    story("most", "Most contested", 55, "contest", "No repeated contests.",
         "At least two contested Need or Greed rolls for the same item.")
-    story("chasing", "Still chasing", 93, "Need loss", "No repeated Need losses.",
+    story("chasing", "Still chasing", 102, "Need loss", "No repeated Need losses.",
         "At least two contested Need losses with no win or unresolved roll. Winning on Greed ends the chase.")
-    story("finally", "Finally yours", 135, "Need attempt", "No comeback wins yet.",
+    story("finally", "Finally yours", 149, "Need attempt", "No comeback wins yet.",
         "A contested Need win after one or more Need losses. Greed losses do not count.")
     function f:render(record, s, scope)
-        for key, cells in pairs(self.rows) do
-            local q = s.qualities[key]
+        local visible = 0
+        for _, key in ipairs(qualities) do
+            local show = key == 2 or key == 3 or key == 4 or s.qualities[key] ~= nil
+            self.rows[key].row:SetShown(show)
+            if show then visible = visible + 1 end
+        end
+        local step, index = 150 / visible, 0
+        for _, key in ipairs(qualities) do
+            local cells, q = self.rows[key], s.qualities[key]
+            if cells.row:IsShown() then
+                cells.row:SetPoint("TOPLEFT", 0, -36 - step*(index + .5))
+                index = index + 1
+            end
             cells[2]:SetText(q and q.count or "—")
             cells[3]:SetText(q and ("%.1f"):format(q.sum/q.count) or "—")
             cells[4]:SetText(q and q.contests or "—")

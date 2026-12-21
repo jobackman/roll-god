@@ -118,8 +118,8 @@ local function switch(mode)
     local f = addon.showWindow()
     if not menu then
         menu = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
-        menu:SetPoint("RIGHT", f.period, "LEFT", -8, 0)
-        menu:SetWidth(118)
+        menu:SetPoint("TOPRIGHT", -18, -45)
+        menu:SetWidth(145)
         menu:SetupMenu(function(_, root)
             for _, id in ipairs(scenarios) do
                 root:CreateRadio(labels[id], function() return active and active.mode == id end, function() switch(id) end)

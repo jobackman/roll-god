@@ -1,6 +1,10 @@
 local _, addon = ...
 local window, page, scope = nil, 1, "week"
-local periods = { {"today", "Today"}, {"week", "This Week"}, {"all", "All Time"} }
+local periods = {
+    {"today", "Today", "Since midnight UTC."},
+    {"week", "This Week", "Since Monday at midnight UTC."},
+    {"all", "All Time", "Lifetime totals. Detailed highlights cover the last 30 days."},
+}
 local pages = {
     {"Overview", 132768}, {"Guild", 133740}, {"My Luck", 237285},
     {"Adventures", 134269}, {"Roll History", 134939}, {"Settings", 136243},
@@ -287,6 +291,7 @@ local function build()
     f:SetTitle("Roll God")
     f:SetPortraitToAsset(237285)
     f:SetMovable(true)
+    f:SetClampRectInsets(0, 52, 0, -34)
     f:SetClampedToScreen(true)
     f:SetToplevel(true)
     f:EnableMouse(true)
@@ -305,14 +310,19 @@ local function build()
     end)
     f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)
-    f.period = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
-    f.period:SetPoint("TOPRIGHT", -18, -45)
-    f.period:SetWidth(145)
-    f.period:SetupMenu(function(_, root)
-        for _, period in ipairs(periods) do
-            root:CreateRadio(period[2], function() return period[1] == scope end,
-                function() scope = period[1]; f.list.offset = 0; refresh() end)
-        end
+    f.period = CreateFrame("Frame", nil, f, "TabSystemTemplate")
+    f.period:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 22, 2)
+    f.period.minTabWidth = 100
+    local selected
+    for _, period in ipairs(periods) do
+        local id = f.period:AddTab(period[2])
+        f.period:GetTabButton(id):SetTooltipText(period[3])
+        if period[1] == scope then selected = id end
+    end
+    f.period:SetTabVisuallySelected(selected)
+    f.period:SetTabSelectedCallback(function(id)
+        scope = periods[id][1]
+        refresh()
     end)
     f.tabs = {}
     for i, data in ipairs(pages) do

@@ -98,7 +98,7 @@ function addon.lootStats(db, record, scope, now)
     if not record then return s end
     local function add(quality, count, sum, wins, losses)
         if count == 0 then return end
-        local key = quality and quality <= 4 and quality or "other"
+        local key = quality and quality >= 0 and quality <= 8 and quality or "unknown"
         local q = s.qualities[key] or {count = 0, sum = 0, wins = 0, contests = 0}
         q.count, q.sum = q.count + count, q.sum + sum
         q.wins, q.contests = q.wins + wins, q.contests + wins + losses

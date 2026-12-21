@@ -41,6 +41,22 @@ test("demo scenarios change only the window and real rolls still reach the live 
         local loot = f.luck.loot
         assert(loot:IsVisible() and loot.chasing.count:GetText():find("losses"))
         assertEquals("0.0%", loot.rows[4][6]:GetText())
+        assert(not loot.rows[0].row:IsShown() and not loot.rows[1].row:IsShown())
+        assert(not loot.rows.unknown.row:IsShown() and not loot.rows[5].row:IsShown())
+        local extra = {count = 1, sum = 80, wins = 0, contests = 0}
+        loot:render({}, {qualities = {unknown = extra, [5] = extra}}, "today")
+        assert(loot.rows.unknown.row:IsShown() and loot.rows[5].row:IsShown())
+        f.period:GetTabButton(1):Click()
+        assertEquals("Today", loot.period:GetText())
+        assertEquals("2", loot.rows[4][2]:GetText())
+        assert(not loot.rows.unknown.row:IsShown() and not loot.rows[5].row:IsShown())
+        tab(2)
+        assert(f.period:GetTabButton(1):IsSelected())
+        f.period:GetTabButton(3):Click()
+        tab(3)
+        assertEquals("Last 30 days", loot.period:GetText())
+        f.period:GetTabButton(2):Click()
+        assertEquals("This Week", loot.period:GetText())
         local winning = loot.finally.row
         loot.finally:Click()
         assert(f.list.detail:IsVisible() and f.list.selected == winning)

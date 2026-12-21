@@ -38,8 +38,8 @@ The window should look at home beside Professions, not like an overlay on it.
 ## Navigation and layout
 
 Start with five content tabs and a separate Settings tab. Icon descriptions
-below are search targets, not verified asset names. Keep the current period
-visible near the upper right on views that support it. Use the same labels for
+below are search targets, not verified asset names. Use shared native bottom
+period tabs on Overview, Guild and My Luck. Keep the same selection across
 Today, This Week and All Time. Explain UTC boundaries in a tooltip.
 
 ### 1. Overview · crown
@@ -50,7 +50,6 @@ screen answers is *“Who had a ridiculous week, and why?”*
 
 ```text
  (portrait)                 Roll God                         [X]
-                                                [This Week v]
  ┌──────────────────────────────────────────────────────────┐
  │ THE ROLL GOD                                             │  [Crown]
  │ [portrait]  Player name                    faded crown   │  [Banner]
@@ -64,6 +63,7 @@ screen answers is *“Who had a ridiculous week, and why?”*
  │ Hot Streak       │ Cold Streak      │ Greedy Goblin      │
  └──────────────────┴──────────────────┴────────────────────┘
  Reporting guildmates · Loot rolls · Last update               [Cog]
+ [Today] [This Week] [All Time]
 ```
 
 This is a hierarchy sketch, not a fixed grid. Let fewer awards fill the space
@@ -100,6 +100,7 @@ Use three subtabs rather than squeezing them all onto one page:
   ties and rivals. Filter highlights by Need or Greed; keep the totals combined.
   Keep the signs on margins so colour is not the only signal.
 - **Loot:** show numeric rolls and confirmed contests separately by quality.
+  Always show Uncommon through Epic; add other qualities only when recorded.
   Most contested requires two contests of either kind. Chases require two Need
   losses; comebacks require a contested Need win after a Need loss. Greed losses
   are neutral. Any win or unknown outcome breaks the streak. Exclude ignored
