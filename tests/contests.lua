@@ -5,8 +5,8 @@ test("chat and loot history merge; personal ignore is reversible from History an
         local f = RollGodEventFrame
         local event = f:GetScript("OnEvent")
         local link = "|cnIQ3:|Hitem:13368::::::::60:1486::1:::::::|h[Bonescraper]|h|r"
-        local me = {state = 3, isSelf = true, roll = 69}
-        local winner = {state = 3, isSelf = false, roll = 76}
+        local me = {playerName = "Me", state = 3, isSelf = true, roll = 69}
+        local winner = {playerName = "Other", isWinner = true, state = 3, isSelf = false, roll = 76}
         local drop = {lootListKey = 91234, rollInfos = {winner, me}, winner = winner, itemHyperlink = link}
         C_LootHistory = {GetSortedInfoForDrop = function() return drop end}
         assert(f:IsEventRegistered("LOOT_HISTORY_UPDATE_DROP"))
@@ -27,6 +27,18 @@ test("chat and loot history merge; personal ignore is reversible from History an
         window.tabs[5]:OnMouseUp("LeftButton", true)
         assertEquals("Need priority", list.entries[1].cells[4]:GetText())
         assertEquals("Lost", list.entries[2].cells[4]:GetText())
+        list.entries[2].expand:Click()
+        assert(list.detail:IsShown())
+        assertEquals("Other", list.detail.rows[1][1]:GetText())
+        assertEquals("Winner", list.detail.rows[1][4]:GetText())
+        assertEquals("69", list.detail.rows[2][3]:GetText())
+        assertEquals("You", list.detail.rows[2][4]:GetText())
+        list.back:Click()
+        list.entries[1].expand:Click()
+        assertEquals("Need", list.detail.rows[1][2]:GetText())
+        assertEquals("—", list.detail.rows[2][3]:GetText())
+        list.entries[1].expand:Click()
+        assert(not list.detail:IsShown())
         local item = list.entries[2]
         local ref, text, mouse
         SetItemRef = function(...) ref, text, mouse = ... end

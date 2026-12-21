@@ -56,7 +56,12 @@ local function build(mode)
             local v = (k*37 + i*11 + k*k*3) % 100 + 1
             if k == 1 then v = 1 elseif k == 2 then v = 100 elseif k <= 5 then v = 80+k end
             local won = v > 68
+            local state = k%3 == 0 and 0 or 3
+            local me = {player, state, v, won and 3 or 1}
+            local rival = {names[1], state, won and v-5 or v+7, won and 0 or 2}
             addon.record(db, key, {kind = k%3 == 0 and "Need" or "Greed", value = v,
+                players = {won and me or rival, won and rival or me,
+                    {names[2], state, math.max(1, v-10), 0}, {names[3], state, 1, 0}, {names[4], 5, 0, 0}},
                 handle = i*100+k, outcome = won and "win" or "loss", competitors = 4,
                 winning = won and v or v+7, runner = won and v-5 or 0,
                 at = start + k*60, item = items[(k-1)%#items+1]})
@@ -64,9 +69,11 @@ local function build(mode)
         if i == 1 then
             addon.record(db, key, {kind = "Greed", value = 85, at = finish-8, handle = 190,
                 item = "|cnIQ2:|Hitem:12735|h[Frayed Abomination Stitching]|h|r",
+                players = {{player, 3, 85, 3}, {names[2], 3, 71, 0}},
                 outcome = "win", winning = 85, runner = 71, competitors = 2})
             addon.record(db, key, {kind = "Greed", value = 0, at = finish-7, handle = 191,
                 item = "|cnIQ3:|Hitem:13373|h[Band of Flesh]|h|r",
+                players = {{names[2], 0, 24, 2}, {player, 3, 0, 1}, {names[1], 5, 0, 0}},
                 outcome = "priority", winning = 24, competitors = 1})
         end
         for k = 1, 4 do

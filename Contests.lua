@@ -11,6 +11,27 @@ local function valid(n)
     return not issecretvalue(n) and type(n) == "number" and n >= 1 and n <= 100 and n == math.floor(n)
 end
 
+-- Private history only: name, choice, numeric roll (0 if suppressed),
+-- flags (1 = self, 2 = winner). Never break a tie by sorting on value.
+local function participants(rolls, winner)
+    local list = {}
+    for _, r in ipairs(rolls) do
+        if issecretvalue(r.playerName) or issecretvalue(r.isWinner)
+            or type(r.state) ~= "number" or type(r.isSelf) ~= "boolean" then return end
+        local name = type(r.playerName) == "string" and r.playerName or ""
+        local won = r.isWinner == true or (winner.isSelf and r.isSelf)
+        list[#list+1] = {name, r.state, valid(r.roll) and r.roll or 0,
+            (r.isSelf and 1 or 0) + (won and 2 or 0)}
+    end
+    table.sort(list, function(a, b)
+        if (a[4] >= 2) ~= (b[4] >= 2) then return a[4] >= 2 end
+        if a[2] ~= b[2] then return a[2] < b[2] end
+        if a[3] ~= b[3] then return a[3] > b[3] end
+        return a[1] < b[1]
+    end)
+    return list
+end
+
 function addon.contest(drop)
     if issecretvalue(drop) or not drop then return end
     local winner, rolls, item, id = drop.winner, drop.rollInfos, drop.itemHyperlink, drop.lootListKey
@@ -42,7 +63,7 @@ function addon.contest(drop)
     end
     return {kind = kind(me.state), value = me.roll or 0, item = item, handle = id,
         outcome = outcome, winning = winner.roll, competitors = competitors, tied = tied > 1,
-        runner = winner.isSelf and runner or 0}
+        runner = winner.isSelf and runner or 0, players = participants(rolls, winner)}
 end
 
 function addon.dropResult(encounter, id)

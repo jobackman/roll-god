@@ -78,12 +78,14 @@ separately. The trace is never imported automatically. In a checkout, stop traci
 use `/rollgod trace recover` to fill missing outcomes on legacy numeric rows
 in completed visits. This requires a unique exact item variant, choice and
 roll in that visit. It never adds rolls or imports priority-only attempts.
-Repeat runs skip previously restored rows. Reload to save the results.
+Repeat runs can fill missing participant lists by drop key without recounting outcomes. Reload to save the results.
 
 - History rows: timestamp, kind (1 Need, 2 Greed, 3 Manual), value, place
   reference, item reference, optional visit ID. Zero means no reference.
   Optional suffix: drop key, outcome code, winning roll, competing numeric
-  count, tied-high flag and runner-up roll for a win.
+  count, tied-high flag, runner-up roll and optional participant list.
+  Each participant stores name, choice, numeric value (0 for none) and flags
+  (1 self, 2 winner). These details expire with the row and are never synced.
   Use `addon.readRoll(record, row)` for display and `addon.rollFields(row)`
   for aggregation. Place and exact item-link dictionaries are per record;
   pruning expired rolls rebuilds them independently of the 30-visit journal.

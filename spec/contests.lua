@@ -32,6 +32,11 @@ for i, data in ipairs(examples) do
     assert(not addon.contest(drop))
 end
 local r = db.records.guild
+addon.open(db, now)
+for _, row in ipairs(r.history) do
+    local roll = addon.readRoll(r, row)
+    assert(#roll.players == 5 and roll.players[1][4] >= 2)
+end
 assert(#r.history == 23 and r.revision == 18 and r.totals.Loot.count == 18)
 assert(outcomes.win == 7 and outcomes.solo == 1 and outcomes.loss == 10 and outcomes.priority == 5)
 assert(r.byItem[12735].win == 3 and r.byItem[12735].quality == 2)

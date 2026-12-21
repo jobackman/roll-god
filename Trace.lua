@@ -106,7 +106,8 @@ local function tracedResult(d)
     if type(d) ~= "table" or type(d.key) ~= "number" or type(d.rolls) ~= "table"
         or type(d.winner) ~= "table" or d.winner.winner ~= true then return end
     local function player(p)
-        return {isSelf = p.self, state = p.state, roll = p.roll}
+        return {isSelf = p.self, state = p.state, roll = p.roll, isWinner = p.winner,
+            playerName = p.name ~= "<protected>" and p.name or nil}
     end
     local rolls = {}
     for i, p in ipairs(d.rolls) do
@@ -126,17 +127,30 @@ local function signature(roll)
 end
 
 local function recoverVisit(run, record, events)
-    local rows, results, used, handles = {}, {}, {}, {}
+    local rows, results, used, handles, known = {}, {}, {}, {}, {}
     for _, row in ipairs(record.history) do
         if row[6] == run.id then
             local key = signature(addon.readRoll(record, row))
             if key then rows[key] = rows[key] and true or row end
-            if row[7] then used[row[7]] = true end
+            if row[7] then
+                used[row[7]] = true
+                if row[8] and not row[13] then known[row[7]] = row end
+            end
         end
     end
     local function inspect(d, at, direct)
         local roll = tracedResult(d)
-        if not roll or roll.value == 0 or used[roll.handle] then return end
+        if not roll then return end
+        local existing = known[roll.handle]
+        if existing then
+            local old = addon.readRoll(record, existing)
+            if signature(old) and signature(old) == signature(roll) and old.outcome == roll.outcome
+                and old.winning == roll.winning and old.competitors == roll.competitors and roll.players then
+                results[existing] = roll
+            end
+            return
+        end
+        if roll.value == 0 or used[roll.handle] then return end
         local key = signature(roll)
         local row = rows[key]
         if type(row) ~= "table" or row[7] or row[8] or row[1] > at + 2
@@ -161,14 +175,18 @@ local function recoverVisit(run, record, events)
             end
         end
     end
-    local count, touched = 0, {}
+    local count, details, touched = 0, 0, {}
     for _, row in ipairs(record.history) do
         local roll = results[row]
-        if roll and not used[roll.handle] then
+        if roll and known[roll.handle] == row then
+            row[13] = roll.players
+            details = details + 1
+        elseif roll and not used[roll.handle] then
             local id = addon.itemID(roll.item)
             if id then
                 touched[id] = true
                 addon.attachResult(record, row, roll)
+                if roll.players then details = details + 1 end
                 count = count + 1
             end
         end
@@ -183,20 +201,21 @@ local function recoverVisit(run, record, events)
         local id = addon.itemID(addon.rowItem(record, row))
         if touched[id] then addon.updateItemStreak(record.byItem[id], addon.readRoll(record, row).outcome) end
     end
-    return count
+    return count, details
 end
 
 local function recover()
     if active then return print("Roll God: Stop tracing first.") end
-    local count = 0
+    local count, details = 0, 0
     for _, run in ipairs(RollGodDB.runs or {}) do
         local record = RollGodDB.records[run.key]
         if run.ended and record and RollGodTraceDB then
-            count = count + recoverVisit(run, record, RollGodTraceDB.events)
+            local added, filled = recoverVisit(run, record, RollGodTraceDB.events)
+            count, details = count + added, details + filled
         end
     end
-    if count > 0 then addon.invalidateWindow() end
-    print(("Roll God: Recovered %d loot outcomes. Numeric rolls unchanged."):format(count))
+    if count + details > 0 then addon.invalidateWindow() end
+    print(("Roll God: Recovered %d outcomes and %d participant lists. Numeric rolls unchanged."):format(count, details))
 end
 
 function addon.command(message)

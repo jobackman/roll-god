@@ -67,6 +67,12 @@ test("loot trace is opt-in, bounded, protected and separate from real statistics
         record.history[2] = nil
         cmd("trace recover")
         cmd("trace recover")
+        assertEquals(2, #row[13])
+        row[13] = nil -- previously recovered with summary-only build
+        cmd("trace recover")
+        assertEquals(99, row[13][1][3])
+        assertEquals("", row[13][1][1])
+        assertEquals("Example", row[13][2][1])
         assertEquals(7, row[7])
         assertEquals(99, row[9])
         assertEquals(1, record.byItem[123].loss)
