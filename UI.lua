@@ -438,6 +438,8 @@ local function build()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    -- This is a standalone frame; the template's HideUIPanel is blocked in combat.
+    f.CloseButton:SetScript("OnClick", function() f:Hide() end)
     table.insert(UISpecialFrames, f:GetName())
     f.heading = label(f, "GameFontNormalLarge", 46, 51, 435)
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")

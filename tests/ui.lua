@@ -22,6 +22,29 @@ test("all six tabs reuse the same window and show the appropriate period control
     f:Hide()
 end)
 
+test("the close button hides the window in combat and it can be reopened", function()
+    local f = openOverview()
+    local lockdown, hidePanel = InCombatLockdown, HideUIPanel
+    InCombatLockdown = function() return true end
+    -- The simulator doesn't enforce the live client's UIPanel combat restriction.
+    HideUIPanel = function(...)
+        if not InCombatLockdown() then return hidePanel(...) end
+    end
+    local ok, err = pcall(function()
+        f.CloseButton:Click()
+        assert(not f:IsShown())
+        RollGodMinimapButton:Click("LeftButton")
+        assert(f:IsShown())
+        SlashCmdList.ROLLGOD("")
+        assert(not f:IsShown())
+        SlashCmdList.ROLLGOD("")
+        assert(f:IsShown())
+    end)
+    InCombatLockdown, HideUIPanel = lockdown, hidePanel
+    f:Hide()
+    assert(ok, err)
+end)
+
 test("tall and short panels use only the interior of the Professions card", function()
     local f = openOverview()
     local a = C_Texture.GetAtlasInfo("Profession-overview-Card")
