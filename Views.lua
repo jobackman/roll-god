@@ -181,20 +181,16 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         b.action = button(b, "", 507, 3, 110, function() change(b.id) end)
         addon.itemButton(b, function(self)
             if self.id and currentPage() == 5 then change(self.id) end
-        end)
-        local expand = CreateFrame("Button", nil, b)
-        expand:SetPoint("TOPLEFT", 379, 0)
-        expand:SetSize(116, 30)
-        expand:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-        local mark = expand:CreateTexture(nil, "ARTWORK")
-        mark:SetPoint("RIGHT", 0, 0)
-        mark:SetSize(16, 16)
-        expand:SetScript("OnClick", function()
+        end, function(self)
+            if not self.mark:IsShown() then return end
+            GameTooltip:Hide()
             if list.selected then return collapse() end
-            list.selected, list.first = b.row, 0
+            list.selected, list.first = self.row, 0
             refresh()
         end)
-        b.expand, b.mark = expand, mark
+        b.mark = b:CreateTexture(nil, "ARTWORK")
+        b.mark:SetPoint("LEFT", 479, 0)
+        b.mark:SetSize(16, 16)
         list.entries[i] = b
     end
 
@@ -256,7 +252,7 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
         local perPage = editing and size-1 or size
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
-        hint:SetText(journal and (#rows .. " entries  •  Click + for rolls  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
+        hint:SetText(journal and (#rows .. " entries  •  Click a row for details  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
         local selected
         if journal and self.selected then
             for _, row in ipairs(rows) do
@@ -283,9 +279,9 @@ function addon.buildList(parent, panel, label, button, currentPage, refresh)
             local row = (not editing or i > 1) and rows[self.offset+i-(editing and 1 or 0)] or nil
             if selected then row = i == 1 and self.selected or nil end
             b.row = journal and row or nil
-            b.expand:SetShown(b.row ~= nil and b.row[13] ~= nil)
+            b.mark:SetShown(b.row ~= nil and b.row[13] ~= nil)
             b.mark:SetTexture(selected and "Interface/Buttons/UI-MinusButton-UP" or "Interface/Buttons/UI-PlusButton-UP")
-            b.cells[4]:SetWidth(b.expand:IsShown() and 96 or 110)
+            b.cells[4]:SetWidth(b.mark:IsShown() and 96 or 110)
             b:SetShown(row ~= nil or (i == 1 and #rows == 0))
             b.id, b.tip = nil, nil
             b:SetAlpha(1)

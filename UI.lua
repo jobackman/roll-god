@@ -43,11 +43,13 @@ local function itemHover(b)
     GameTooltip:Show()
 end
 
-function addon.itemButton(b, rightClick)
+function addon.itemButton(b, rightClick, rowClick)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, mouse)
         if mouse == "RightButton" then
             if rightClick then rightClick(self) end
+        elseif rowClick and self.row and not IsModifiedClick() then
+            rowClick(self)
         elseif self.itemRef then
             SetItemRef(self.itemRef, self.itemLink, mouse)
         end

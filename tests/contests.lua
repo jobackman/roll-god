@@ -27,28 +27,36 @@ test("chat and loot history merge; personal ignore is reversible from History an
         window.tabs[5]:OnMouseUp("LeftButton", true)
         assertEquals("Need priority", list.entries[1].cells[4]:GetText())
         assertEquals("Lost", list.entries[2].cells[4]:GetText())
-        list.entries[2].expand:Click()
+        list.entries[2]:Click("LeftButton")
         assert(list.detail:IsShown())
         assertEquals("Other", list.detail.rows[1][1]:GetText())
         assertEquals("Winner", list.detail.rows[1][4]:GetText())
         assertEquals("69", list.detail.rows[2][3]:GetText())
         assertEquals("You", list.detail.rows[2][4]:GetText())
         list.back:Click()
-        list.entries[1].expand:Click()
+        list.entries[1]:Click("LeftButton")
         assertEquals("Need", list.detail.rows[1][2]:GetText())
         assertEquals("—", list.detail.rows[2][3]:GetText())
-        list.entries[1].expand:Click()
+        list.entries[1]:Click("LeftButton")
         assert(not list.detail:IsShown())
         local item = list.entries[2]
-        local ref, text, mouse
-        SetItemRef = function(...) ref, text, mouse = ... end
+        local ref
+        SetItemRef = function(linkRef) ref = linkRef end
         item:GetScript("OnEnter")(item)
         assert(GameTooltip:GetOwner() == item)
         item:GetScript("OnLeave")(item)
+        assertEquals("item:13368::::::::60:1486::1:::::::", item.itemRef)
+        assertEquals(link, item.itemLink)
+        local players = item.row[13]
+        item.row[13] = nil
+        window.tabs[5]:OnMouseUp("LeftButton", true)
         item:Click("LeftButton")
-        assertEquals("item:13368::::::::60:1486::1:::::::", ref)
-        assertEquals(link, text)
-        assertEquals("LeftButton", mouse)
+        assert(not ref and not list.detail:IsShown())
+        item.row[13] = players
+        window.tabs[5]:OnMouseUp("LeftButton", true)
+        item:Click("LeftButton")
+        assert(not ref and list.detail:IsShown())
+        list.back:Click()
         item:Click("RightButton")
         assert(RollGodDB.filters[13368])
         assertEquals("Nothing recorded yet.", list.entries[1].cells[1]:GetText())
