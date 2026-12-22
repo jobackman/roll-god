@@ -56,6 +56,15 @@ local function save(db, key, r, direct, now)
     return cache[id]
 end
 
+local function packDice(values, count)
+    table.sort(values, function(a, b) return a > b end)
+    local packed = {}
+    for i = 1, math.min(#values, count, maxDice) do
+        packed[i] = ("%02d"):format(values[i] % 100)
+    end
+    return table.concat(packed)
+end
+
 -- Copy only the dice from the reporter's Need tier. Names, other choices
 -- and values suppressed by the game stay in personal history.
 local function opponentDice(roll, count)
@@ -70,12 +79,7 @@ local function opponentDice(roll, count)
             values[#values + 1] = p[3]
         end
     end
-    table.sort(values, function(a, b) return a > b end)
-    local packed = {}
-    for i = 1, math.min(#values, count, maxDice) do
-        packed[i] = ("%02d"):format(values[i] % 100)
-    end
-    return table.concat(packed)
+    return packDice(values, count)
 end
 
 function addon.epicDice(r)
@@ -98,7 +102,7 @@ local function fingerprint(r)
     end
     if not hasWinner or #dice ~= r.opponents + 1 then return end
     table.sort(dice)
-    return r.signature .. ":" .. r.item .. ":" .. r.winning .. ":" .. table.concat(dice)
+    return (r.rollOff and "R:" or "N:") .. r.signature .. ":" .. r.item .. ":" .. r.winning .. ":" .. table.concat(dice)
 end
 
 function addon.epicContests(db, key, now)
@@ -153,29 +157,61 @@ function addon.epicContests(db, key, now)
     return groups, byID
 end
 
-local function prepareReport(db, key, author, roll, run)
-    if db.sharing == false or db.shareEpicLoot == false or not label(author, 64)
-        or author:find(":", 1, true) or not run or run.key ~= key
-        or not run.signature:match("^[RD]%d+%.[1-9]%d*$") or #run.signature > 18
-        or not roll.handle or roll.kind ~= "Need"
-        or not integer(roll.value, 1, 100) or not integer(roll.winning, 1, 100) then return end
-    local won = roll.outcome == "win" or roll.outcome == "solo"
-    if won and roll.value ~= roll.winning or not won and roll.outcome ~= "loss" then return end
-    local item = addon.itemID(roll.item)
+local function epicItem(db, key, link)
+    local item = addon.itemID(link)
     if not integer(item, 1, 2147483647) or addon.defaults[item] then return end
     local record = db.records[key]
     local indexed = record and record.byItem and record.byItem[item]
-    local quality = tonumber(roll.item:match("|cnIQ(%d+):")) or (indexed and indexed.quality)
+    local quality = tonumber(link:match("|cnIQ(%d+):")) or (indexed and indexed.quality)
+    -- Gargul can provide the standard hex-colored link rather than IQ4.
+    if not quality and link:lower():match("^|cffa335ee|hitem:") then quality = 4 end
     if not quality and C_Item and C_Item.GetItemInfo then
-        local _, _, cached = C_Item.GetItemInfo(roll.item)
+        local _, _, cached = C_Item.GetItemInfo(link)
         if not issecretvalue(cached) then quality = cached end
     end
-    if quality ~= 4 then return end
+    if quality == 4 then return item end
+end
+
+local function reportBase(db, key, author, run, item, at)
+    if db.sharing == false or db.shareEpicLoot == false or not label(author, 64)
+        or author:find(":", 1, true) or not run or run.key ~= key or not item
+        or not run.signature:match("^[RD]%d+%.[1-9]%d*$") or #run.signature > 18 then return end
+    return {author = author, at = at, item = item, signature = run.signature,
+        place = label(run.name, 80) and run.name or "Unknown instance"}
+end
+
+local function prepareReport(db, key, author, roll, run)
+    if not roll.handle or roll.kind ~= "Need"
+        or not integer(roll.value, 1, 100) or not integer(roll.winning, 1, 100) then return end
+    local won = roll.outcome == "win" or roll.outcome == "solo"
+    if won and roll.value ~= roll.winning or not won and roll.outcome ~= "loss" then return end
+    local r = reportBase(db, key, author, run, epicItem(db, key, roll.item), roll.at)
+    if not r then return end
     local opponents = integer(roll.competitors, won and 1 or 2, 100) and roll.competitors - 1 or nil
-    return {author = author, at = roll.at, item = item, signature = run.signature,
-        place = label(run.name, 80) and run.name or "Unknown instance",
-        won = won, value = roll.value, winning = roll.winning, opponents = opponents,
-        dice = opponents and opponentDice(roll, opponents) or nil}
+    r.won, r.value, r.winning, r.opponents = won, roll.value, roll.winning, opponents
+    r.dice = opponents and opponentDice(roll, opponents) or nil
+    return r
+end
+
+function addon.noteEpicRollOff(db, key, row, recap, at)
+    local link = row and row.rollOff
+    if not row or not row[6] or row[6] == 0 or not link or not link.crown or link.epic then return end
+    local item = epicItem(db, key, link.item)
+    local count = #recap.values
+    if not item or count > 99 then return end
+    link.epic = {item = item, at = at, won = recap.won, value = recap.value, winning = recap.winning,
+        opponents = count, dice = packDice(recap.values, count)}
+    return true
+end
+
+local function prepareRollOff(db, key, author, row, run, now)
+    local recap = row.rollOff and row.rollOff.epic
+    if not recap or not fresh(recap, now) then return end
+    local r = reportBase(db, key, author, run, recap.item, recap.at)
+    if not r then return end
+    r.rollOff, r.won, r.value, r.winning = true, recap.won, recap.value, recap.winning
+    r.opponents, r.dice = recap.opponents, recap.dice
+    return r
 end
 
 local function publish(db, key, report, row, now)
@@ -192,6 +228,17 @@ function addon.recordEpicLoot(db, key, author, roll, run, row)
     if row and row[6] ~= run.id then return end
     local report = prepareReport(db, key, author, roll, run)
     if report then return publish(db, key, report, row, roll.at) end
+end
+
+function addon.recordEpicRollOff(db, key, author, row, now)
+    if row.epicShared then return end
+    for _, run in ipairs(db.runs or {}) do
+        if run.key == key and run.id == row[6] then
+            local r = prepareRollOff(db, key, author, row, run, now)
+            if r then return publish(db, key, r, row, now) end
+            return
+        end
+    end
 end
 
 local function previousReport(legacy, report, run)
@@ -224,15 +271,20 @@ function addon.backfillEpicLoot(db, key, author, now)
     end
     for i = #record.history, 1, -1 do
         local row = record.history[i]
-        if row[1] <= now - lifetime or #added >= limit then break end
+        -- An award can arrive after the rolling window, including just
+        -- after the retention cutoff for the original manual chat roll.
+        if row[1] <= now - lifetime - 3600 or #added >= limit then break end
         local _, kind, _, outcome = addon.rollFields(row)
         local run = runs[row[6]]
-        if not row.epicShared and run and kind == "Need" and outcome
-            and row[1] >= run.started and row[1] <= now then
-            local roll = addon.readRoll(record, row)
-            local report = prepareReport(db, key, author, roll, run)
+        if not row.epicShared and run and row[1] >= run.started and row[1] <= now then
+            local report
+            if kind == "Manual" then
+                report = prepareRollOff(db, key, author, row, run, now)
+            elseif kind == "Need" and outcome and row[1] > now - lifetime then
+                report = prepareReport(db, key, author, addon.readRoll(record, row), run)
+            end
             if report then
-                local previous = previousReport(legacy, report, run)
+                local previous = not report.rollOff and previousReport(legacy, report, run)
                 if previous then
                     row.epicShared, previous.historyMarked = true, true
                 elseif publish(db, key, report, row, now) then
@@ -250,7 +302,7 @@ function addon.backfillEpicLoot(db, key, author, now)
 end
 
 function addon.encodeEpicLoot(r)
-    local header = table.concat({r.opponents and "J2" or "J1", r.author, r.at, r.serial, r.item,
+    local header = table.concat({r.rollOff and "J3" or r.opponents and "J2" or "J1", r.author, r.at, r.serial, r.item,
         r.signature, r.won and "W" or "L", r.value, r.winning}, ":")
     if not r.opponents then return header .. ":" .. r.place end
     header = header .. ":" .. r.opponents .. ":"
@@ -262,9 +314,9 @@ end
 local function decode(text, now)
     if #text > packetLimit then return end
     local version, author, at, serial, item, signature, result, value, winning, place =
-        text:match("^J([12]):([^:]+):(%d+):(%d+):(%d+):([RD]%d+%.[1-9]%d*):([WL]):(%d+):(%d+):(.+)$")
+        text:match("^J([123]):([^:]+):(%d+):(%d+):(%d+):([RD]%d+%.[1-9]%d*):([WL]):(%d+):(%d+):(.+)$")
     local opponents, dice
-    if version == "2" then
+    if version == "2" or version == "3" then
         opponents, dice, place = place:match("^(%d%d?):(%d*):(.+)$")
         opponents = tonumber(opponents)
         if not integer(opponents, result == "W" and 0 or 1, 99) or #dice % 2 ~= 0
@@ -276,7 +328,8 @@ local function decode(text, now)
         or not integer(item, 1, 2147483647) or not integer(value, 1, 100) or not integer(winning, 1, 100)
         or (result == "W" and value ~= winning) then return end
     local r = {author = author, at = at, serial = serial, item = item, signature = signature,
-        place = place, won = result == "W", value = value, winning = winning, opponents = opponents, dice = dice}
+        place = place, won = result == "W", value = value, winning = winning, opponents = opponents, dice = dice,
+        rollOff = version == "3" or nil}
     if fresh(r, now) then return r end
 end
 

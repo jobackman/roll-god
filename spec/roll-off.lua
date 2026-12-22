@@ -20,13 +20,15 @@ addon.registerRollOffSource("Alpha", function(api) a = api; return true end)
 addon.registerRollOffSource("Beta", function(api) b = api; return true end)
 addon.registerRollOffSource("Unavailable", function() error("optional addon missing") end)
 addon.initRollOffs()
-local db, count, resolved = {records = {}}, 0, 0
+local db, count, resolved, lastRecap = {records = {}}, 0, 0, nil
 local item = "|Hitem:123|h[Ring]|h"
 local function manual()
     count = count + 1
     local roll = {at = 2000000000 + now, kind = "Manual", value = 42}
     assert(addon.record(db, "solo", roll) == "new")
-    addon.associateManual(roll, db.records.solo, function() resolved = resolved + 1 end)
+    addon.associateManual(roll, db.records.solo, function(recap)
+        resolved, lastRecap = resolved + 1, recap
+    end)
     return roll
 end
 local function die(id, mine, high)
@@ -63,10 +65,12 @@ assert(not first.rollOff.winner)
 a:award({item = item, winner = "Bob", dice = snapshot})
 a:award({item = item, winner = "Me", dice = snapshot})
 assert(first.rollOff.winner == "Bob" and second.rollOff.winner == "Bob")
+assert(not lastRecap) -- Multiple accepted dice for one player are ambiguous for Epic Loot.
 b:award({item = item, id = 8, winner = "Bob"})
 assert(not third.rollOff.winner)
 b:award({item = item, id = 7, winner = "Me"})
 assert(third.rollOff.winner == "Me" and resolved == 2)
+assert(lastRecap.won and lastRecap.value == 42 and lastRecap.winning == 42 and #lastRecap.values == 0)
 local totals = addon.crownStats(db.records.solo, third.at)
 assert(totals.all[1] == 1 and totals.all[2] == 1) -- two dice, one loss
 

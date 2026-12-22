@@ -83,13 +83,21 @@ function addon.epicSharing(enabled)
     elseif active then active.epicQueue = {} end
 end
 
+local function queueEpicReport(state, report)
+    if not report then return end
+    state.epicQueue[report.id] = false
+    pumpEpic(state, 2)
+end
+
 function addon.shareEpicResult(key, roll, row)
     if not epicEnabled(active) or key ~= active.key then return end
-    local r = addon.recordEpicLoot(RollGodDB, key, active.player, roll, addon.currentRun(RollGodDB), row)
-    if r then
-        active.epicQueue[r.id] = false
-        pumpEpic(active, 2)
-    end
+    queueEpicReport(active, addon.recordEpicLoot(RollGodDB, key, active.player, roll, addon.currentRun(RollGodDB), row))
+end
+
+function addon.shareEpicRollOff(key, row, recap, at)
+    if not addon.noteEpicRollOff(RollGodDB, key, row, recap, at) then return end
+    if not epicEnabled(active) or key ~= active.key then return end
+    queueEpicReport(active, addon.recordEpicRollOff(RollGodDB, key, active.player, row, at))
 end
 
 function addon.shareEpicHistory()
@@ -98,8 +106,8 @@ function addon.shareEpicHistory()
     end
     if not epicEnabled(active) then return "Guild sync isn't ready yet." end
     local count = queueEpicHistory(active)
-    if count == 0 then return "No unshared epic Need results from recorded visits in the last 7 days." end
-    return ("Queued %d recent epic Need %s for guild sharing."):format(count, count == 1 and "result" or "results")
+    if count == 0 then return "No unshared epic results from recorded visits in the last 7 days." end
+    return ("Queued %d recent epic loot %s for guild sharing."):format(count, count == 1 and "result" or "results")
 end
 
 -- A queued send belongs to one guild session. Build the packet at send time
@@ -194,7 +202,7 @@ function addon.receive(channelPrefix, text, channel, sender)
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
     local now = math.floor(GetServerTime())
-    if type(text) == "string" and (text == "J?" or text:match("^J[12]:")) then
+    if type(text) == "string" and (text == "J?" or text:match("^J[123]:")) then
         if not epicEnabled(active) then return end
         if text == "J?" then
             local answered = active.epicAnswered[name]

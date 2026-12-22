@@ -123,6 +123,23 @@ local function matches(contest, award)
     return true
 end
 
+-- Share comparable dice only. An award with multiple accepted 1–100 rolls
+-- for one player is still useful to the crown, but not a clean Epic Loot pool.
+local function recap(contest, winner)
+    local mine = contest.dice[contest.links[1].index]
+    local values, players, winning = {}, {}, nil
+    for _, die in ipairs(contest.dice) do
+        if die.low == 1 and die.high == 100 then
+            local value = die.value
+            if value < 1 or value > 100 or value ~= math.floor(value) or players[die.player] then return end
+            players[die.player] = true
+            if die.player == winner then winning = value end
+            if die ~= mine then values[#values + 1] = value end
+        end
+    end
+    if winning then return {value = mine.value, winning = winning, won = mine.player == winner, values = values} end
+end
+
 function Source:award(award)
     if type(award.winner) ~= "string" or award.winner == "" then return end
     local now, found = GetTime()
@@ -142,6 +159,6 @@ function Source:award(award)
     end
     if found.links[1] then
         found.links[1].crown = won and 1 or 2
-        if found.onResolved then found.onResolved() end
+        if found.onResolved then found.onResolved(recap(found, award.winner)) end
     end
 end

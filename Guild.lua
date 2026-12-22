@@ -171,7 +171,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     local list = panel(f, 14, 93, 419, 406)
     local detail = panel(f, 437, 93, 241, 406)
     label(list, "GameFontNormalLarge", 15, 14, 190):SetText("Reported epic loot")
-    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("Need rolls  •  Last 7 days  •  Select a contest to see reports")
+    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("Need & roll-offs  •  Last 7 days  •  Select a contest for details")
     divider(list, 60, 389)
     local empty = label(list, "GameFontDisable", 15, 97, 389, "CENTER")
     local status = label(list, "GameFontHighlightSmall", 15, 374, 389, "CENTER")
@@ -205,11 +205,11 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
             local measure = b.reporters.GetUnboundedStringWidth or b.reporters.GetStringWidth
             if not measure or measure(b.reporters) <= b.reporters:GetWidth() then break end
         end
-        b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at))
+        b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at) .. (r.rollOff and "  •  Roll-off" or ""))
         b.tip = win .. "Won|r  •  " .. loss .. "Lost|r\nClick to see the contest details. Shift-click to link the item."
     end
     f.scroll, f.entries = addon.scrollRows(list, 12, 67, 379, 292, 49, makeRow, updateRow)
-    label(detail, "GameFontNormalLarge", 13, 14, 214):SetText("Need reports")
+    local heading = label(detail, "GameFontNormalLarge", 13, 14, 214)
     divider(detail, 39, 215)
     local item = CreateFrame("Button", nil, detail)
     item:SetPoint("TOPLEFT", 13, -51)
@@ -275,7 +275,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
             self.reportScroll:SetVerticalScroll(0)
         end
         empty:SetShown(not chosen)
-        empty:SetText("No confirmed epic Need reports yet.")
+        empty:SetText("No confirmed epic loot reports yet.")
         detail:SetShown(chosen ~= nil)
         status:SetText(db.demo and "Demo reports only  •  Nothing is shared"
             or db.sharing == false and "Guild sharing is off  •  Saved reports only"
@@ -284,6 +284,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         self.scroll:render(groups)
         if not chosen then return end
         local latest = chosen.reports[1]
+        heading:SetText(latest.rollOff and "Roll-off reports" or "Need reports")
         itemText:SetText(addon.itemDisplay(item, nil, latest.item, 18))
         local difficultyID = tonumber(latest.signature:match("%.(%d+)$"))
         local difficultyName = GetDifficultyInfo and GetDifficultyInfo(difficultyID)

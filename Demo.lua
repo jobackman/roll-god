@@ -12,7 +12,7 @@ local items = {"|cnIQ3:|Hitem:13368|h[Bonescraper]|h|r", "|cnIQ2:|Hitem:2776|h[G
     "|cnIQ3:|Hitem:16709|h[Shadowcraft Pants]|h|r", "|cnIQ3:|Hitem:22411|h[Helm of the Executioner]|h|r",
     "|cnIQ2:|Hitem:12808|h[Essence of Undeath]|h|r"}
 -- Hours ago, item ID, reporter, instance, signature, Need roll, winning roll,
--- won, opponent count, and packed anonymous rolls.
+-- won, opponent count, packed anonymous rolls, and whether it was a roll-off.
 local epicReports = {
     -- Two guildmates independently reporting the same Brutality Blade drop.
     {1, 18832, 3, "Molten Core", "R409.9", 89, 94, false, 5, "9482736240"},
@@ -23,7 +23,7 @@ local epicReports = {
     {1.5, 17103, 1, "Molten Core", "R409.9", 99, 99, true, 2, "9155"},
     {2, 18821, 4, "Molten Core", "R409.9", 68, 96, false, 4, "96857247"},
     {25, 13335, 7, "Stratholme", "D329.1", 92, 92, true, 0, ""},
-    {50, 19395, 5, "Blackwing Lair", "R469.9", 87, 100, false, 5, "0093715842"},
+    {50, 19395, 5, "Blackwing Lair", "R469.9", 87, 100, false, 5, "0093715842", true},
     {51, 19379, 6, "Blackwing Lair", "R469.9", 97, 97, true, 9, "929188807369644830"},
     {74, 11726, 8, "Blackrock Depths", "D230.1", 79, 79, true, 1, "44"},
 }
@@ -79,13 +79,13 @@ local function build(mode)
         end
     end
     for serial, sample in ipairs(epicReports) do
-        local hours, item, reporter, place, signature, value, winning, won, opponents, dice = unpack(sample)
+        local hours, item, reporter, place, signature, value, winning, won, opponents, dice, rollOff = unpack(sample)
         local author, at = names[reporter], math.floor(now - hours*3600)
         if roster[author] then
             local id = author .. ":" .. at .. ":" .. serial
             db.epicLoot[key][id] = {id = id, author = author, at = at, serial = serial, item = item,
                 place = place, signature = signature, value = value, winning = winning, won = won == true,
-                opponents = opponents, dice = dice}
+                opponents = opponents, dice = dice, rollOff = rollOff}
         end
     end
     local offsets = {0, 1, 1, 2, 4, 6, 9, 14, 21}

@@ -37,7 +37,7 @@ local function client(name, db)
     }, {__index = _G})
     addon.identity = function() return c.guild or guild end
     addon.invalidateWindow = function() end
-    for _, file in ipairs({"Storage", "Stats", "Runs", "RunSync", "StoryAwards", "Competition", "EpicLoot", "Sync"}) do
+    for _, file in ipairs({"Storage", "Stats", "Runs", "RunSync", "RollOff", "StoryAwards", "Competition", "EpicLoot", "Sync"}) do
         setfenv(assert(loadfile(file .. ".lua")), env)("RollGod", addon)
     end
     c.addon = addon
@@ -163,7 +163,7 @@ local function grouped(profiles)
     for i, p in ipairs(profiles) do
         local r = {author = p[1], at = time - p[2], won = p[3], value = p[3] and 94 or 89,
             dice = p[4] or (p[3] and "898273" or "948273"), opponents = p[5] or 3,
-            signature = p[6] or "R409.9", item = p[7] or 18832, winning = p[8] or 94, serial = i}
+            signature = p[6] or "R409.9", item = p[7] or 18832, winning = p[8] or 94, serial = i, rollOff = p[9]}
         r.id = r.author .. ":" .. r.at .. ":" .. r.serial
         cache[r.id] = r
     end
@@ -179,6 +179,7 @@ assert(#grouped({win, {"Bryn", 1, false, "948274"}}) == 2) -- Different roll.
 assert(#grouped({win, {"Bryn", 1, false, nil, nil, "R469.9"}}) == 2) -- Different map.
 assert(#grouped({win, {"Bryn", 1, false, nil, nil, nil, 18821}}) == 2) -- Different item.
 assert(#grouped({win, {"Bryn", 1, false, nil, nil, nil, nil, 82}}) == 2) -- Different winning roll.
+assert(#grouped({win, {"Bryn", 1, false, nil, nil, nil, nil, nil, true}}) == 2) -- Need and roll-off.
 assert(#grouped({win, {"Bryn", 1, true}}) == 2) -- Two winners.
 assert(#grouped({win, {"Bryn", 2, false}, {"Cleo", 1, false}}) == 3) -- Only one 89 in the pool.
 assert(#grouped({win, {"Ana", 2, true}, {"Bryn", 1, false}}) == 3) -- Repeated author.
@@ -207,7 +208,7 @@ backfiller.addon.epicSharing(false)
 assert(backfiller.addon.shareEpicHistory():find("Enable Epic Loot", 1, true))
 assert(not unshared.epicShared)
 backfiller.addon.epicSharing(true)
-assert(backfiller.addon.shareEpicHistory():find("Queued 1 recent epic Need result", 1, true))
+assert(backfiller.addon.shareEpicHistory():find("Queued 1 recent epic loot result", 1, true))
 assert(unshared.epicShared and #backfiller:rows() == 3)
 assert(not old.epicShared and not noResult.epicShared and not blue.epicShared
     and not noVisit.epicShared and not otherGuild.epicShared)
@@ -252,3 +253,42 @@ defaultUpgrade = client("Ana", defaultUpgrade.db)
 wait(15)
 assert(priorWin.epicShared and defaultUpgrade.db.epicBackfilled[guild])
 print("Upgrade backfill runs automatically once and respects opt-out")
+
+-- Join a verified adapter award to the original visit, even after leaving.
+local roller, source = client("Ana"), nil
+roller.addon.registerRollOffSource("Gargul", function(sink) source = sink; return true end)
+roller.addon.initRollOffs()
+local link = "|cffa335ee|Hitem:28830|h[Dragonspine Trophy]|h|r"
+local function rollOff(id, winner)
+    roller.addon.visit(roller.db, guild, math.floor(now), zone, "start")
+    source:start({id = id, item = link})
+    source:accept({id = id, item = link, player = "Ana", value = 75, low = 1, high = 100, mine = true})
+    source:accept({id = id, item = link, player = "Private Opponent", value = 30, low = 1, high = 100})
+    source:accept({id = id, item = link, player = "Other Range", value = 8, low = 1, high = 10})
+    local roll = {kind = "Manual", value = 75, at = math.floor(now)}
+    local _, row = roller.addon.record(roller.db, guild, roll)
+    roller.addon.associateManual(roll, roller.db.records[guild], function(recap)
+        roller.addon.shareEpicRollOff(guild, row, recap, math.floor(now))
+    end)
+    assert(row.rollOff and not row.rollOff.crown and not row.epicShared)
+    roller.addon.visit(roller.db, guild, math.floor(now), nil, "end")
+    source:award({id = id, item = link, winner = winner})
+    source:award({id = id, item = link, winner = winner}) -- Replays don't publish a second result.
+    return row
+end
+local live = rollOff(1, "Private Opponent")
+assert(live.epicShared)
+wait(15)
+local result
+for _, r in ipairs(c:rows()) do if r.rollOff then result = r; break end end
+assert(result and not result.won and result.value == 75 and result.winning == 30 and result.opponents == 1)
+local packet = c.addon.encodeEpicLoot(result)
+assert(result.dice == "30" and packet:match("^J3:") and not packet:find("Private", 1, true))
+roller.addon.epicSharing(false)
+local private = rollOff(2, "Ana")
+assert(private.rollOff.epic and not private.epicShared)
+roller.addon.epicSharing(true)
+assert(roller.addon.shareEpicHistory():find("Queued 1 recent epic loot result", 1, true))
+assert(private.epicShared)
+assert(roller.addon.shareEpicHistory():find("No unshared", 1, true))
+print("Verified epic roll-offs share anonymously, survive late awards, and backfill without repeats")

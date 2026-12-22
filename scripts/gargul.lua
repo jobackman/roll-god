@@ -1,9 +1,17 @@
 -- Loaded only by test-gargul.sh. Supply the missing server inputs, not GL.* events.
-test("Gargul roll-off and award reach the SR trace", function()
+test("Gargul roll-off and award reach the SR trace and Guild Epic Loot", function()
     local gl = assert(Gargul, "Gargul did not load")
     local link = "|cffa335ee|Hitem:28830::::::::60:::::::::|h[Dragonspine Trophy]|h|r"
     local cmd = SlashCmdList.ROLLGOD
     local me = GetUnitName("player", true)
+    IsInInstance = function() return true, "raid" end
+    GetInstanceInfo = function() return "Gruul's Lair", "raid", 9, "40 Player", 40, 0, false, 565 end
+    local key = GetRealmName() .. ":" .. GetGuildInfo("player")
+    local function epic(item)
+        for _, report in pairs(RollGodDB.epicLoot and RollGodDB.epicLoot[key] or {}) do
+            if report.item == item then return report end
+        end
+    end
     cmd("trace sr")
     local rows = RollGodTraceDB.events
     assertEquals(4, #rows[1].listeners)
@@ -33,7 +41,7 @@ test("Gargul roll-off and award reach the SR trace", function()
         gl.Events:fire("CHAT_MSG_SYSTEM", text)
         RollGodEventFrame:GetScript("OnEvent")(RollGodEventFrame, "CHAT_MSG_SYSTEM", text)
     end
-    roll("Bob", 87)
+    roll("Bob", 20) -- Awarded to Bob despite the reporter rolling higher.
     roll(me, 42)
     for i = 3, 5, 2 do
         local raw, accepted = rows[i], rows[i+1]
@@ -56,7 +64,7 @@ test("Gargul roll-off and award reach the SR trace", function()
     local association = assert(record.history[1].rollOff, "no local association for " .. me)
     assertEquals("Gargul", association.source)
     assertEquals(link, association.item)
-    assert(not association.winner)
+    assert(not association.winner and not epic(28830))
     gl.AwardedLoot:addWinner({winner = "Bob", itemLink = link, announce = false,
         Rolls = gl.RollOff.CurrentRollOff.Rolls,
         broadcast = false, automaticallyAwarded = true})
@@ -65,6 +73,10 @@ test("Gargul roll-off and award reach the SR trace", function()
     assert(gl:playerNamesMatch(rows[9].winner, "Bob"))
     assertEquals("Bob", association.winner)
     assertEquals(2, association.crown) -- confirmed loss
+    local loss = assert(epic(28830))
+    assert(loss.rollOff and not loss.won and loss.value == 42 and loss.winning == 20)
+    assertEquals(1, loss.opponents)
+    assertEquals("20", loss.dice) -- Outsider's visible but unaccepted 99 never enters the pool.
     cmd("trace off")
 
     -- Use a different drop: Gargul keeps the earlier dice on same-item rerolls.
@@ -86,5 +98,7 @@ test("Gargul roll-off and award reach the SR trace", function()
         broadcast = false, automaticallyAwarded = true})
     assertEquals(me, later.winner)
     assertEquals(1, later.crown) -- confirmed win
+    local win = assert(epic(28789))
+    assert(win.rollOff and win.won and win.value == 12 and win.winning == 12 and win.opponents == 0)
     assertEquals(2, record.totals.Manual.count)
 end)
