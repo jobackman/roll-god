@@ -1,5 +1,6 @@
 local _, addon = ...
 local lifetime, limit, maxDice, packetLimit = 7 * 86400, 100, 39, 220
+local addObservation
 
 local function integer(n, low, high)
     return type(n) == "number" and n >= low and n <= high and n == math.floor(n)
@@ -50,6 +51,11 @@ local function save(db, key, r, direct, now)
     local id = reportID(r)
     local previous = cache[id]
     if previous and (previous.direct or not direct) then return end
+    if previous and previous.item == r.item and previous.signature == r.signature and previous.rollOff == r.rollOff
+        and previous.value == r.value and previous.won == r.won and previous.winning == r.winning
+        and previous.opponents == r.opponents and previous.dice == r.dice then
+        r.observed = previous.observed
+    end
     r.direct, r.id = direct, id
     cache[id] = r
     addon.epicRows(db, key, now)
@@ -65,21 +71,30 @@ local function packDice(values, count)
     return table.concat(packed)
 end
 
--- Copy only the dice from the reporter's Need tier. Names, other choices
--- and values suppressed by the game stay in personal history.
-local function opponentDice(roll, count)
+local function observedName(name)
+    return label(name, 64) and not name:find("[:,]")
+end
+
+-- Keep only visible dice in the reporter's tier. Only exact guild roster
+-- matches can leave private history as named observations.
+local function opponentDice(roll, count, member)
     local players, state = roll.players or {}, nil
     for _, p in ipairs(players) do
         if p[4] % 2 == 1 then state = p[2]; break end
     end
     if state ~= 0 and state ~= 1 then return "" end
-    local values = {}
+    local values, observed, names = {}, {}, {}
     for _, p in ipairs(players) do
         if p[2] == state and p[4] % 2 == 0 and integer(p[3], 1, 100) then
             values[#values + 1] = p[3]
+            local name = member and member(p[1])
+            if observedName(name) then
+                if names[name] then observed[name] = nil
+                else observed[name] = {p[3], p[4] >= 2}; names[name] = true end
+            end
         end
     end
-    return packDice(values, count)
+    return packDice(values, count), next(observed) and observed or nil
 end
 
 function addon.epicDice(r)
@@ -180,7 +195,7 @@ local function reportBase(db, key, author, run, item, at)
         place = label(run.name, 80) and run.name or "Unknown instance"}
 end
 
-local function prepareReport(db, key, author, roll, run)
+local function prepareReport(db, key, author, roll, run, member)
     if not roll.handle or roll.kind ~= "Need"
         or not integer(roll.value, 1, 100) or not integer(roll.winning, 1, 100) then return end
     local won = roll.outcome == "win" or roll.outcome == "solo"
@@ -189,18 +204,24 @@ local function prepareReport(db, key, author, roll, run)
     if not r then return end
     local opponents = integer(roll.competitors, won and 1 or 2, 100) and roll.competitors - 1 or nil
     r.won, r.value, r.winning, r.opponents = won, roll.value, roll.winning, opponents
-    r.dice = opponents and opponentDice(roll, opponents) or nil
+    if opponents and opponents > 0 then r.dice, r.observed = opponentDice(roll, opponents, member)
+    elseif opponents == 0 then r.dice = "" end
     return r
 end
 
-function addon.noteEpicRollOff(db, key, row, recap, at)
+function addon.noteEpicRollOff(db, key, row, recap, at, member)
     local link = row and row.rollOff
     if not row or not row[6] or row[6] == 0 or not link or not link.crown or link.epic then return end
     local item = epicItem(db, key, link.item)
     local count = #recap.values
     if not item or count > 99 then return end
+    local observed = {}
+    for _, p in ipairs(recap.observed or {}) do
+        local name = member and member(p[1])
+        if observedName(name) then observed[name] = {p[2], p[3]} end
+    end
     link.epic = {item = item, at = at, won = recap.won, value = recap.value, winning = recap.winning,
-        opponents = count, dice = packDice(recap.values, count)}
+        opponents = count, dice = packDice(recap.values, count), observed = next(observed) and observed or nil}
     return true
 end
 
@@ -210,7 +231,7 @@ local function prepareRollOff(db, key, author, row, run, now)
     local r = reportBase(db, key, author, run, recap.item, recap.at)
     if not r then return end
     r.rollOff, r.won, r.value, r.winning = true, recap.won, recap.value, recap.winning
-    r.opponents, r.dice = recap.opponents, recap.dice
+    r.opponents, r.dice, r.observed = recap.opponents, recap.dice, recap.observed
     return r
 end
 
@@ -219,14 +240,14 @@ local function publish(db, key, report, row, now)
     db.epicSerial = (db.epicSerial or 0) + 1
     report.serial, report.historyMarked = db.epicSerial, row ~= nil
     local saved = save(db, key, report, true, now)
-    if saved and row then row.epicShared = true end
+    if saved and row then row.epicShared = saved.id end
     return saved
 end
 
-function addon.recordEpicLoot(db, key, author, roll, run, row)
+function addon.recordEpicLoot(db, key, author, roll, run, row, member)
     if not run or run.outside or run.ended or row and row.epicShared then return end
     if row and row[6] ~= run.id then return end
-    local report = prepareReport(db, key, author, roll, run)
+    local report = prepareReport(db, key, author, roll, run, member)
     if report then return publish(db, key, report, row, roll.at) end
 end
 
@@ -241,13 +262,14 @@ function addon.recordEpicRollOff(db, key, author, row, now)
     end
 end
 
-local function previousReport(legacy, report, run)
+local function previousReport(own, report, run, claimed, marked)
     local candidate, closest
-    for _, old in ipairs(legacy) do
+    for _, old in ipairs(own) do
         -- The old live publisher used the confirmation time. If chat had
         -- already saved the numeric roll, that row can be up to 10 min earlier.
         local gap = old.at - report.at
-        if not old.historyMarked and old.at >= run.started and (not run.ended or old.at <= run.ended)
+        if not claimed[old.id] and (marked or not old.historyMarked) and not old.rollOff
+            and old.at >= run.started and (not run.ended or old.at <= run.ended)
             and gap >= 0 and gap <= 600 and (not closest or gap < closest)
             and old.item == report.item and old.signature == report.signature
             and old.value == report.value and old.winning == report.winning and old.won == report.won
@@ -259,16 +281,26 @@ local function previousReport(legacy, report, run)
     return candidate
 end
 
-function addon.backfillEpicLoot(db, key, author, now)
+local function addHistoryNames(previous, report)
+    local names, changed = previous.observed or {}, false
+    for name, p in pairs(report.observed or {}) do
+        if addObservation(previous, names, name, p) then changed = true end
+    end
+    if changed then previous.observed = names end
+    return changed
+end
+
+function addon.backfillEpicLoot(db, key, author, now, member)
     local record = db.records[key]
     if not record or db.sharing == false or db.shareEpicLoot == false then return {} end
-    local runs, legacy, added = {}, {}, {}
+    local runs, own, added, claimed = {}, {}, {}, {}
     for _, run in ipairs(db.runs or {}) do
         if run.key == key then runs[run.id] = run end
     end
     for _, r in ipairs(addon.epicRows(db, key, now)) do
-        if r.direct and r.author == author and not r.historyMarked then legacy[#legacy + 1] = r end
+        if r.direct and r.author == author then own[#own + 1] = r end
     end
+    local cache = db.epicLoot and db.epicLoot[key] or {}
     for i = #record.history, 1, -1 do
         local row = record.history[i]
         -- An award can arrive after the rolling window, including just
@@ -276,25 +308,30 @@ function addon.backfillEpicLoot(db, key, author, now)
         if row[1] <= now - lifetime - 3600 or #added >= limit then break end
         local _, kind, _, outcome = addon.rollFields(row)
         local run = runs[row[6]]
-        if not row.epicShared and run and row[1] >= run.started and row[1] <= now then
+        if run and row[1] >= run.started and row[1] <= now then
             local report
             if kind == "Manual" then
                 report = prepareRollOff(db, key, author, row, run, now)
             elseif kind == "Need" and outcome and row[1] > now - lifetime then
-                report = prepareReport(db, key, author, addon.readRoll(record, row), run)
+                report = prepareReport(db, key, author, addon.readRoll(record, row), run, member)
             end
             if report then
-                local previous = not report.rollOff and previousReport(legacy, report, run)
+                local marker = row.epicShared
+                local previous = type(marker) == "string" and cache[marker]
+                if not previous and type(marker) ~= "string" and not report.rollOff then
+                    previous = previousReport(own, report, run, claimed, marker)
+                end
                 if previous then
-                    row.epicShared, previous.historyMarked = true, true
-                elseif publish(db, key, report, row, now) then
+                    row.epicShared, previous.historyMarked, claimed[previous.id] = previous.id, true, true
+                    if addHistoryNames(previous, report) then added[#added + 1] = previous end
+                elseif not marker and publish(db, key, report, row, now) then
                     added[#added + 1] = report
                 end
             end
         end
     end
     -- In a burst at the same timestamp, the cache may evict an older ID.
-    local cache = db.epicLoot and db.epicLoot[key]
+    cache = db.epicLoot and db.epicLoot[key]
     for i = #added, 1, -1 do
         if not cache[added[i].id] then table.remove(added, i) end
     end
@@ -331,6 +368,133 @@ local function decode(text, now)
         place = place, won = result == "W", value = value, winning = winning, opponents = opponents, dice = dice,
         rollOff = version == "3" or nil}
     if fresh(r, now) then return r end
+end
+
+-- Names are optional paced supplements so the original report remains
+-- readable by old clients and long rosters do not exceed the packet limit.
+addObservation = function(r, observed, name, p)
+    if name == r.author or observed[name] or not r.opponents
+        or (p[2] and (r.won or p[1] ~= r.winning)) then return end
+    local count, equal = 0, 0
+    for _, old in pairs(observed) do
+        if p[2] and old[2] then return end
+        count = count + 1
+        if old[1] == p[1] then equal = equal + 1 end
+    end
+    if count >= r.opponents then return end
+    if r.dice and #r.dice == r.opponents * 2 then
+        local remaining = 0
+        for _, die in ipairs(addon.epicDice(r)) do
+            if tonumber(die) == p[1] then remaining = remaining + 1 end
+        end
+        if equal >= remaining then return end
+    end
+    observed[name] = p
+    return true
+end
+
+function addon.epicNamePacket(r, roster, sent)
+    local names, checked, entries = {}, {}, {}
+    for name in pairs(r.observed or {}) do
+        if roster[name] then names[#names + 1] = name end
+    end
+    table.sort(names)
+    local text = "JN:" .. r.id .. ":"
+    for _, name in ipairs(names) do
+        local p = r.observed[name]
+        if addObservation(r, checked, name, p) and not sent[name] then
+            local entry = (p[2] and "W" or "L") .. ("%02d"):format(p[1] % 100) .. ":" .. name
+            local separator = next(entries) and "," or ""
+            if #text + #separator + #entry > packetLimit then break end
+            text = text .. separator .. entry
+            entries[name] = true
+        end
+    end
+    if next(entries) then return text, entries end
+end
+
+function addon.receiveEpicNames(db, session, text, now)
+    if #text > packetLimit then return end
+    local author, at, serial, body = text:match("^JN:([^:]+):(%d+):(%d+):(.+)$")
+    if not observedName(author) or author == session.player or not session.roster[author]
+        or not body or body:match("^,") or body:match(",$") or body:find(",,", 1, true) then return end
+    local cache = db.epicLoot and db.epicLoot[session.key]
+    local id = author .. ":" .. at .. ":" .. serial
+    local r = cache and cache[id]
+    if not r or not fresh(r, now) or not r.opponents then return end
+    local entries, seen = {}, {}
+    for entry in body:gmatch("[^,]+") do
+        local outcome, score, name = entry:match("^([WL])(%d%d):(.+)$")
+        if not observedName(name) or seen[name] or name == author then return end
+        seen[name] = true
+        if session.roster[name] then
+            entries[#entries + 1] = {name, {score == "00" and 100 or tonumber(score), outcome == "W"}}
+        end
+    end
+    local observed, heard, changed = r.observed or {}, {}, false
+    for _, item in ipairs(entries) do
+        local name, p = item[1], item[2]
+        local previous = observed[name]
+        if previous then
+            if previous[1] == p[1] and previous[2] == p[2] then heard[name] = true end
+        elseif addObservation(r, observed, name, p) then
+            changed, heard[name] = true, true
+        end
+    end
+    if changed then r.observed = observed end
+    return changed, id, heard
+end
+
+-- Self-reports take precedence. Show an opponent once when several
+-- observers know their roll; don't attach a name to conflicting dice.
+function addon.epicParticipants(reports)
+    local list, selfReported, observations, ordered = {}, {}, {}, {}
+    local first, winnerSeen = reports[1], false
+    local remaining
+    if first and first.opponents and first.dice and #first.dice == first.opponents * 2 then
+        remaining = {[first.value] = 1}
+        for _, die in ipairs(addon.epicDice(first)) do
+            local value = tonumber(die)
+            remaining[value] = (remaining[value] or 0) + 1
+        end
+    end
+    for _, r in ipairs(reports) do
+        list[#list + 1] = r
+        selfReported[r.author], winnerSeen = true, winnerSeen or r.won
+        if remaining then remaining[r.value] = (remaining[r.value] or 0) - 1 end
+    end
+    for _, r in ipairs(reports) do
+        for name, p in pairs(r.observed or {}) do
+            if not selfReported[name] then
+                local previous = observations[name]
+                if previous == nil then
+                    observations[name] = {author = name, value = p[1], won = p[2], observedBy = r.author, at = r.at}
+                elseif previous and (previous.value ~= p[1] or previous.won ~= p[2]) then
+                    observations[name] = false
+                end
+            end
+        end
+    end
+    local claims, winners = {}, 0
+    for _, r in pairs(observations) do
+        if r then
+            claims[r.value] = (claims[r.value] or 0) + 1
+            if r.won then winners = winners + 1 end
+        end
+    end
+    for _, r in pairs(observations) do
+        if r and (not r.won or not winnerSeen and winners == 1)
+            and (not remaining or (remaining[r.value] or 0) >= claims[r.value]) then
+            ordered[#ordered + 1] = r
+        end
+    end
+    table.sort(ordered, function(a, b)
+        if a.won ~= b.won then return a.won end
+        if a.value ~= b.value then return a.value > b.value end
+        return a.author < b.author
+    end)
+    for _, r in ipairs(ordered) do list[#list + 1] = r end
+    return list
 end
 
 function addon.receiveEpicLoot(db, session, from, text, now)

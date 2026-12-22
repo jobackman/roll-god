@@ -1,6 +1,7 @@
 local _, addon = ...
 local prefix = "RollGod2"
 local active, registered
+local epicBackfillVersion = 2
 
 local function guildKey()
     local key = addon.identity()
@@ -14,6 +15,14 @@ local function canonical(name)
     return name
 end
 
+local function guildObserver(state)
+    return function(name)
+        if type(name) ~= "string" then return end
+        name = canonical(name:match("|Hplayer:([^:|]+)") or name)
+        if name ~= state.player and state.roster[name] then return name end
+    end
+end
+
 local function epicEnabled(state)
     return state and registered and active == state and state.key == guildKey()
         and RollGodDB.sharing ~= false and RollGodDB.shareEpicLoot ~= false
@@ -23,25 +32,37 @@ local function epicSend(text)
     return C_ChatInfo.SendAddonMessage(prefix, text, "GUILD") == Enum.SendAddonMessageResult.Success
 end
 
--- Pace catch-up separately from standings. Overhearing a valid copy cancels
--- our queued copy so multiple guild caches don't all replay the same report.
+local function queueEpic(state, id)
+    if not state.epicQueue[id] then state.epicQueue[id] = {base = true, sent = {}} end
+end
+
+-- Pace the base and optional name chunks separately. Overhearing either part
+-- suppresses that part without discarding names an older client cannot relay.
 local function pumpEpic(state, delay)
     if state.epicPending or not next(state.epicQueue) then return end
     state.epicPending = true
     C_Timer.After(delay, function()
         state.epicPending = false
         if not epicEnabled(state) then state.epicQueue = {}; return end
-        local now, report = math.floor(GetServerTime()), nil
-        local rows = addon.epicRows(RollGodDB, state.key, now)
-        for _, r in ipairs(rows) do
-            if state.epicQueue[r.id] ~= nil and state.roster[r.author] then report = r; break end
+        local now = math.floor(GetServerTime())
+        local text, names, sending
+        for _, r in ipairs(addon.epicRows(RollGodDB, state.key, now)) do
+            local entry = state.epicQueue[r.id]
+            if entry and state.roster[r.author] then
+                if entry.base then text = addon.encodeEpicLoot(r)
+                else text, names = addon.epicNamePacket(r, state.roster, entry.sent) end
+                if text then sending = entry; break end
+                state.epicQueue[r.id] = nil
+            end
         end
-        if not report then state.epicQueue = {}; return end
-        local retried = state.epicQueue[report.id]
-        if epicSend(addon.encodeEpicLoot(report)) or retried then
-            state.epicQueue[report.id] = nil
+        if not sending then state.epicQueue = {}; return end
+        local retried = sending.retry
+        if epicSend(text) or retried then
+            if names then for name in pairs(names) do sending.sent[name] = true end
+            else sending.base = false end
+            sending.retry = nil
         else
-            state.epicQueue[report.id] = true
+            sending.retry = true
         end
         pumpEpic(state, retried and 4 or 2)
     end)
@@ -55,21 +76,22 @@ local function requestEpic(state)
 end
 
 local function queueEpicHistory(state)
-    local reports = addon.backfillEpicLoot(RollGodDB, state.key, state.player, math.floor(GetServerTime()))
+    local reports = addon.backfillEpicLoot(RollGodDB, state.key, state.player, math.floor(GetServerTime()), guildObserver(state))
     RollGodDB.epicBackfilled = RollGodDB.epicBackfilled or {}
-    RollGodDB.epicBackfilled[state.key] = true
-    for _, r in ipairs(reports) do state.epicQueue[r.id] = false end
+    RollGodDB.epicBackfilled[state.key] = epicBackfillVersion
+    for _, r in ipairs(reports) do queueEpic(state, r.id) end
     pumpEpic(state, 2)
     return #reports
 end
 
 local function backfillOnce(state)
     if not epicEnabled(state) or state.epicBackfillPending
-        or (RollGodDB.epicBackfilled and RollGodDB.epicBackfilled[state.key]) then return end
+        or (RollGodDB.epicBackfilled and RollGodDB.epicBackfilled[state.key] == epicBackfillVersion) then return end
     state.epicBackfillPending = true
     C_Timer.After(5 + math.random() * 3, function()
         state.epicBackfillPending = false
-        if epicEnabled(state) and not (RollGodDB.epicBackfilled and RollGodDB.epicBackfilled[state.key]) then
+        if epicEnabled(state) and not (RollGodDB.epicBackfilled
+            and RollGodDB.epicBackfilled[state.key] == epicBackfillVersion) then
             if queueEpicHistory(state) > 0 then addon.invalidateWindow() end
         end
     end)
@@ -85,7 +107,7 @@ end
 
 local function queueEpicReport(state, report)
     if not report then return end
-    state.epicQueue[report.id] = false
+    queueEpic(state, report.id)
     pumpEpic(state, 2)
 end
 
@@ -98,11 +120,13 @@ end
 
 function addon.shareEpicResult(key, roll, row)
     if not epicEnabled(active) or key ~= active.key then return end
-    queueEpicReport(active, addon.recordEpicLoot(RollGodDB, key, active.player, roll, addon.currentRun(RollGodDB), row))
+    queueEpicReport(active, addon.recordEpicLoot(RollGodDB, key, active.player, roll,
+        addon.currentRun(RollGodDB), row, guildObserver(active)))
 end
 
 function addon.shareEpicRollOff(key, row, recap, at)
-    if not addon.noteEpicRollOff(RollGodDB, key, row, recap, at) then return end
+    local observer = active and active.key == key and guildObserver(active)
+    if not addon.noteEpicRollOff(RollGodDB, key, row, recap, at, observer) then return end
     if not epicEnabled(active) or key ~= active.key then return end
     queueEpicReport(active, addon.recordEpicRollOff(RollGodDB, key, active.player, row, at))
 end
@@ -219,22 +243,27 @@ function addon.receive(channelPrefix, text, channel, sender)
         addon.receiveCelebration(active.celebrations, name, text, now)
         return
     end
-    if type(text) == "string" and (text == "J?" or text:match("^J[123]:")) then
+    if type(text) == "string" and (text == "J?" or text:match("^J[123N]:")) then
         if not epicEnabled(active) then return end
         if text == "J?" then
             local answered = active.epicAnswered[name]
             if answered and now - answered < 45 then return end
             active.epicAnswered[name] = now
             for _, r in ipairs(addon.epicRows(RollGodDB, active.key, now)) do
-                if r.author ~= name and active.roster[r.author] and active.epicQueue[r.id] == nil then
-                    active.epicQueue[r.id] = false
-                end
+                if r.author ~= name and active.roster[r.author] then queueEpic(active, r.id) end
             end
             pumpEpic(active, 2 + math.random() * 5)
             return
         end
+        if text:sub(1, 3) == "JN:" then
+            local changed, id, heard = addon.receiveEpicNames(RollGodDB, active, text, now)
+            local entry = id and active.epicQueue[id]
+            if entry then for player in pairs(heard) do entry.sent[player] = true end end
+            return changed
+        end
         local report, id = addon.receiveEpicLoot(RollGodDB, active, name, text, now)
-        if id then active.epicQueue[id] = nil end
+        local entry = id and active.epicQueue[id]
+        if entry then entry.base, entry.retry = false, nil end
         return report ~= nil
     end
     if type(text) == "string" and text:match("^[QR]:") then

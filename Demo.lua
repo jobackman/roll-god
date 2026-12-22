@@ -86,6 +86,14 @@ local function build(mode)
             db.epicLoot[key][id] = {id = id, author = author, at = at, serial = serial, item = item,
                 place = place, signature = signature, value = value, winning = winning, won = won == true,
                 opponents = opponents, dice = dice, rollOff = rollOff}
+            if item == 17063 then
+                local observed = {}
+                for _, p in ipairs({{2, 93, true}, {1, 76, false}, {4, 52, false}}) do
+                    local name = names[p[1]]
+                    if roster[name] then observed[name] = {p[2], p[3]} end
+                end
+                db.epicLoot[key][id].observed = observed
+            end
         end
     end
     local offsets = {0, 1, 1, 2, 4, 6, 9, 14, 21}

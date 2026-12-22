@@ -127,17 +127,22 @@ end
 -- for one player is still useful to the crown, but not a clean Epic Loot pool.
 local function recap(contest, winner)
     local mine = contest.dice[contest.links[1].index]
-    local values, players, winning = {}, {}, nil
+    local values, players, observed, winning = {}, {}, {}, nil
     for _, die in ipairs(contest.dice) do
         if die.low == 1 and die.high == 100 then
             local value = die.value
             if value < 1 or value > 100 or value ~= math.floor(value) or players[die.player] then return end
             players[die.player] = true
             if die.player == winner then winning = value end
-            if die ~= mine then values[#values + 1] = value end
+            if die ~= mine then
+                values[#values + 1] = value
+                observed[#observed + 1] = {die.player, value, die.player == winner}
+            end
         end
     end
-    if winning then return {value = mine.value, winning = winning, won = mine.player == winner, values = values} end
+    if winning then
+        return {value = mine.value, winning = winning, won = mine.player == winner, values = values, observed = observed}
+    end
 end
 
 function Source:award(award)

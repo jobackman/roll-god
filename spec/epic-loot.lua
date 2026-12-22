@@ -264,6 +264,7 @@ local function rollOff(id, winner)
     source:start({id = id, item = link})
     source:accept({id = id, item = link, player = "Ana", value = 75, low = 1, high = 100, mine = true})
     source:accept({id = id, item = link, player = "Private Opponent", value = 30, low = 1, high = 100})
+    source:accept({id = id, item = link, player = "Cleo", value = 45, low = 1, high = 100})
     source:accept({id = id, item = link, player = "Other Range", value = 8, low = 1, high = 10})
     local roll = {kind = "Manual", value = 75, at = math.floor(now)}
     local _, row = roller.addon.record(roller.db, guild, roll)
@@ -281,9 +282,10 @@ assert(live.epicShared)
 wait(15)
 local result
 for _, r in ipairs(c:rows()) do if r.rollOff then result = r; break end end
-assert(result and not result.won and result.value == 75 and result.winning == 30 and result.opponents == 1)
+assert(result and not result.won and result.value == 75 and result.winning == 30 and result.opponents == 2)
 local packet = c.addon.encodeEpicLoot(result)
-assert(result.dice == "30" and packet:match("^J3:") and not packet:find("Private", 1, true))
+assert(result.dice == "4530" and packet:match("^J3:") and not packet:find("Private", 1, true))
+assert(result.observed.Cleo[1] == 45 and not result.observed["Private Opponent"])
 roller.addon.epicSharing(false)
 local private = rollOff(2, "Ana")
 assert(private.rollOff.epic and not private.epicShared)
@@ -291,4 +293,63 @@ roller.addon.epicSharing(true)
 assert(roller.addon.shareEpicHistory():find("Queued 1 recent epic loot result", 1, true))
 assert(private.epicShared)
 assert(roller.addon.shareEpicHistory():find("No unshared", 1, true))
-print("Verified epic roll-offs share anonymously, survive late awards, and backfill without repeats")
+print("Verified epic roll-offs survive late awards and backfill without repeats")
+
+-- The observer is the only reporter. Offline guildmates are named, while
+-- anyone outside the roster remains an anonymous die. Upgrade the cache in place.
+local watcher = client("Ana")
+online.Bryn = nil
+roster[#roster + 1] = "Guildmate Without Addon"
+c.addon.refreshGuild()
+local rollAt = math.floor(now) - 60
+local run = watcher.addon.visit(watcher.db, guild, rollAt, zone, "start")
+local roll = {at = rollAt + 5, kind = "Need", value = 70, winning = 70, outcome = "win",
+    item = "|cnIQ4:|Hitem:18832|h[Blade]|h|r", handle = 1001, competitors = 4,
+    players = {{"Ana", 0, 70, 3}, {"Bryn-Realm", 0, 43, 0}, {"Guildmate Without Addon", 0, 2, 0},
+        {"Outside Guild", 0, 17, 0}, {"Cleo", 3, 92, 0}}}
+local _, row = watcher.addon.record(watcher.db, guild, roll)
+local oldReport = watcher.addon.recordEpicLoot(watcher.db, guild, "Ana", roll, run, row)
+row.epicShared = true -- Older saves linked the local history with a boolean.
+watcher.db.epicBackfilled = {[guild] = true}
+assert(oldReport and not oldReport.observed)
+watcher = client("Ana", watcher.db)
+wait(20)
+assert(row.epicShared == oldReport.id and oldReport.observed.Bryn[1] == 43)
+assert(oldReport.observed["Guildmate Without Addon"][1] == 2 and not oldReport.observed["Outside Guild"])
+assert(not oldReport.observed.Cleo)
+local cached
+for _, r in ipairs(c:rows()) do if r.id == oldReport.id then cached = r; break end end
+assert(cached and cached.observed.Bryn[1] == 43 and cached.dice == "431702")
+local details = c.addon.epicParticipants({cached, {author = "Bryn", value = 43, won = false}})
+assert(#details == 3 and not details[2].observedBy and details[3].observedBy == "Ana")
+assert(not c:receive("JN:" .. oldReport.id .. ":L17:Outside Guild", "Ana"))
+
+online.Ana = nil
+local later = client("Bryn")
+wait(25)
+local relayedNames
+for _, r in ipairs(later:rows()) do if r.id == oldReport.id then relayedNames = r.observed end end
+assert(relayedNames and relayedNames["Guildmate Without Addon"][1] == 2)
+for _, p in ipairs(packets) do
+    if p[2]:match("^JN:") then assert(not p[2]:find("Outside Guild", 1, true)) end
+end
+
+local long, members, sent = {id = oldReport.id, author = "Ana", value = 70, won = true, winning = 70,
+    opponents = 20, observed = {}, dice = ("42"):rep(20)}, {}, {}
+for i = 1, 20 do
+    local name = ("Guildmate-%s%d"):format(("Realm"):rep(6), i)
+    long.observed[name], members[name] = {42, false}, true
+end
+local chunks, total = 0, 0
+while true do
+    local text, included = later.addon.epicNamePacket(long, members, sent)
+    if not text then break end
+    assert(#text <= 220)
+    for name in pairs(included) do
+        assert(not sent[name])
+        sent[name], total = true, total + 1
+    end
+    chunks = chunks + 1
+end
+assert(chunks > 1 and total == 20)
+print("Observed guildmates enrich old Need reports, relay without the observer, and stay packet-bounded")

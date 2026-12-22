@@ -256,8 +256,13 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 42, makeReport, function(b, r)
         b.author:SetText(r.author)
         b.roll:SetText(r.value)
-        b.result:SetText(r.won and (win .. "Won|r") or (loss .. "Lost|r  •  Winner rolled " .. r.winning))
-        b.tip = date("%b %d %H:%M", r.at)
+        if r.observedBy then
+            b.result:SetText((r.won and (win .. "Won|r") or (loss .. "Lost|r")) .. "  •  Observed")
+            b.tip = "Observed by " .. r.observedBy .. "\n" .. date("%b %d %H:%M", r.at)
+        else
+            b.result:SetText(r.won and (win .. "Won|r") or (loss .. "Lost|r  •  Winner rolled " .. r.winning))
+            b.tip = date("%b %d %H:%M", r.at)
+        end
     end)
     local coverage = label(detail, "GameFontHighlightSmall", 13, 362, 214)
     coverage:SetWordWrap(true)
@@ -293,7 +298,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         coverage:SetText(#chosen.reports > 1 and "Likely same contest: matching dice and time. Hover Rolls for all available dice."
             or "Hover Rolls for all available dice, or a report for its time.")
         showRolls(latest)
-        self.reportScroll:render(chosen.reports)
+        self.reportScroll:render(addon.epicParticipants(chosen.reports))
     end
     return f
 end
