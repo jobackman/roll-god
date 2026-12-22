@@ -52,6 +52,10 @@ local function schedule(state, delay)
             result = C_ChatInfo.SendAddonMessage(prefix, addon.encodeCrown(RollGodDB, state.key, now, revision), "GUILD")
         end
         if result == Enum.SendAddonMessageResult.Success then
+            local stories = addon.encodeStories(RollGodDB.records[state.key], now, revision)
+            result = C_ChatInfo.SendAddonMessage(prefix, stories, "GUILD")
+        end
+        if result == Enum.SendAddonMessageResult.Success then
             state.failed = false
         elseif not state.failed then
             state.failed = true
@@ -104,6 +108,10 @@ function addon.receive(channelPrefix, text, channel, sender)
         local request, changed = addon.receiveRun(active.key, name, text, now)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
+    end
+    if type(text) == "string" and text:match("^T[123]:") then
+        local peers = RollGodDB.peers[active.key]
+        return addon.acceptStories(peers and peers[name], text, now)
     end
     if type(text) == "string" and text:match("^[ACEW]:") then
         local peers = RollGodDB.peers[active.key]

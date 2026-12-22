@@ -45,11 +45,20 @@ local function build(mode)
                     epics, (needs-greens)*avg + (count-needs-blues)*greed}
                 peer.qualityWins[period] = {math.floor(greens*.55), math.floor(blues*.35)}
                 local undefeated = not small and (i == 1 or (mode == "tie" and i == 2))
-                local losses = not undefeated and needs > 0 and 1 or 0
+                local losses = not undefeated and math.min(needs, i == 5 and 2 or 1) or 0
                 local wins = math.min(needs-losses, undefeated and j+2 or i % 4)
                 peer.crown[period] = {wins, losses}
                 peer[period] = {Need = {count = needs, sum = needs*avg},
                     Greed = {count = count-needs, sum = (count-needs)*greed}}
+                if period == "week" then
+                    local tied = losses > 0 and i == 3
+                    local low = i == 2 and wins > 0
+                    local chase = i == 5 and wins > 0 and losses >= 2
+                    local rematch = tied and wins > 0
+                    local flags = (tied and 2 or 0) + (low and 4 or 0) + (chase and 8 or 0) + (rematch and 16 or 0)
+                    peer.stories = {flags, wins > 0 and i == 2 and 6 or 0, wins, losses, 0, tied and 88 or 0,
+                        low and 19 or 0, chase and 2 or 0, rematch and 84 or 0}
+                end
             end
         end
     end

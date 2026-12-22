@@ -124,7 +124,7 @@ local function buildAwards(parent, panel, label)
     f.coverage = label(status, "GameFontHighlightSmall", 15, 37, 365)
     local count = label(status, "GameFontHighlightSmall", 450, 24, 198, "RIGHT")
     function f:render(rows, db, key, scope, now)
-        local awards, reporting = addon.periodAwards(rows, db, key, scope, now)
+        local awards, reporting, stories = addon.periodAwards(rows, db, key, scope, now)
         self.earned = awards
         empty:SetShown(#awards == 0)
         scroll:SetShown(#awards > 0)
@@ -134,7 +134,9 @@ local function buildAwards(parent, panel, label)
                 1 + math.floor((i-1)/2)*112, 320, 108)
         end
         scroll:setContentHeight(math.ceil(#awards/2)*112-2)
-        self.coverage:SetText(("Quality data: %d of %d players"):format(reporting, #rows))
+        local coverage = ("Quality data: %d of %d players"):format(reporting, #rows)
+        if stories then coverage = coverage .. ("  •  Roll stories: %d of %d"):format(stories, #rows) end
+        self.coverage:SetText(coverage)
         for i, card in ipairs(self.cards) do
             local award = awards[i]
             card:SetShown(award ~= nil)

@@ -31,6 +31,12 @@ Only contested **Need** rolls and **verified loot roll-offs** count. The experim
 - **Adventures:** Browse the last 30 dungeon and raid visits. **Summary** and **Awards** show stats and awards for reporting players, not the full group roster. [My Loot](screenshots/adventures.png) shows your Need and Greed outcomes, closest Need win and loss, and a scrollable list of loot won. Item-level details expire after 30 days.
 - **Roll History:** Use its independent **Today**, **This Week**, and **Last 30 Days** tabs. [Search by item name or ID](screenshots/roll-history.png), or filter by choice, quality, and result. Click a gold result to see who rolled, who passed, and who won. Greed blocked by Need is recorded without a numeric roll, so it doesn’t lower your average.
 
+### Weekly roll stories
+
+In **This Week → Guild → Awards**, **Robbed** and **Same Die, Different Fate** go to everyone who loses a contested Need roll with a 95+ or matches the winning die and loses, respectively. **Against the Crowd** goes to the biggest field beaten, while **On a Heater** and **The Dice Owe You** go to the longest confirmed Need win and loss streaks. **That'll Do** is for winning with a 25 or lower, **It's About Time** for winning an item after at least two Need losses on it, and **Revenge Roll** for winning your next contested Need roll against the person who just beat you. An unresolved Need roll breaks a streak until its result is known; solo Need rolls don't count.
+
+Your client computes the results from recent local history and shares only earned flags, scores, and example numbers (a qualifying die or a chase length). No item or opponent details are sent. The **Roll stories** count shows how many players reported these awards; an older client can still report ordinary guild standings.
+
 ## Settings and privacy
 
 Right-click the minimap die or type `/rollgod settings` to open **Settings**.

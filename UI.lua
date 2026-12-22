@@ -255,8 +255,10 @@ function addon.showGuildAward(card, award)
     card.title:SetText(title)
     card.description:SetText(award.description)
     card.icon:SetTexture(award.icon)
-    card.name:SetText(winners[1].name .. (#winners > 1 and (" + %d tied"):format(#winners-1) or ""))
-    card.detail:SetText(#winners > 1 and ("Shared by %d players"):format(#winners) or winners[1].detail)
+    local extra = award.achievement and " + %d" or " + %d tied"
+    local shared = award.achievement and "Earned by %d players" or "Shared by %d players"
+    card.name:SetText(winners[1].name .. (#winners > 1 and extra:format(#winners-1) or ""))
+    card.detail:SetText(#winners > 1 and shared:format(#winners) or winners[1].detail)
     for _, winner in ipairs(winners) do
         lines[#lines+1] = winner.name .. ": " .. winner.detail
     end

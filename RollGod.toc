@@ -18,6 +18,7 @@ Integrations/Gargul.lua
 Stats.lua
 Runs.lua
 RunSync.lua
+StoryAwards.lua
 Competition.lua
 Sync.lua
 Core.lua

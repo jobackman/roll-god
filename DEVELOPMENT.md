@@ -196,6 +196,12 @@ save, use `/rollgod sync forget Full Name` on each receiving client to clear
 their stale revision, then have the member request sync again. Data is
 self-reported, not cheat-proof.
 
+### Weekly roll stories
+
+`StoryAwards.lua` computes five achievement flags and three ranked scores from the current UTC week's retained contested Need history. It uses guild-default exclusions and walks rows in original roll order; unknown Need results break a streak, while solo Need and other roll types are skipped. A delayed result can join streaks without advancing the numeric revision.
+
+The optional guild companion is `T3:utcDay:revision:sent:flags:opponents:winStreak:lossStreak:highLoss:highTie:lowestWin:chaseLosses:rematchWin`. T3 adds a contested win at 25 or lower, a completed chase after at least two Need losses on one item, and a win in the next contested Need roll against the player who beat you. The final five fields are example numbers (zero if unearned). T2 reports only the two loss achievements and their example dice; T1 omits even those examples. Item IDs and opponent names used to detect chases and rematches stay local. The other fields are the largest number of opponents on a win and the best streaks. The message holds only summaries; zeroes are a valid report, distinct from no companion. Keep the field meanings stable and version a changed layout. The receiver checks the base day/revision, rejects older report timestamps, and bounds the scores before replacing the cached results. Existing snapshots and older clients still work; no lifetime state or new SavedVariables migration is needed. The two-client spec covers reports, late outcomes, and week rollover.
+
 ## Dungeon and raid recaps
 
 - `/rollgod run` shows the current or most recent visit. `/rollgod runs`

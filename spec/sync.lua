@@ -29,19 +29,24 @@ local function client(index)
         },
     }, { __index = _G })
     local addon = { identity = function() return c.guild end }
-    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "Competition.lua", "Sync.lua" }) do
+    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "StoryAwards.lua", "Competition.lua", "Sync.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
     c.addon = addon
     addon.open(c.db, now)
     addon.startSync()
+    function c:lastPacket(tag)
+        for i = #self.sent, 1, -1 do
+            if self.sent[i]:match("^" .. tag .. ":") then return self.sent[i] end
+        end
+    end
     function c:flush()
         assert(#self.queue == 1)
         local timer = table.remove(self.queue, 1)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        if self.sent[last] and self.sent[last]:sub(1, 2) == "C:" then last = last - 1 end
+        while self.sent[last]:match("^C:") or self.sent[last]:match("^T[123]:") do last = last - 1 end
         return self.sent[last]
     end
     function c:roll(kind, value)
@@ -104,13 +109,14 @@ local packet = a:flush()
 deliver(b, packet, a.name)
 local ranked = b:rows("week")
 assert(#ranked == 2 and not ranked[1].rank and not ranked[2].rank)
+local sentBeforeOff = #b.sent
 b.addon.syncCommand("off")
 b:flush()
-assert(#b.sent == 4)
+assert(#b.sent == sentBeforeOff)
 b.addon.syncCommand("on")
 b.guild = "Realm:NewGuild"
 b:flush()
-assert(#b.sent == 4)
+assert(#b.sent == sentBeforeOff)
 b.addon.refreshGuild()
 local fresh = b:flush()
 assert(b.addon.decode(fresh, now).revision == 0)
@@ -143,7 +149,7 @@ local peer = receiver.db.peers[receiver.guild][sender.name]
 assert(peer.quality.week[2] == 80 and peer.quality.all[6] == 20)
 loot(42, 2, 30)
 local updatedQuality = sender:flush()
-assert(deliver(receiver, sender.sent[#sender.sent-2], sender.name))
+assert(deliver(receiver, sender:lastPacket("S"), sender.name))
 assert(not receiver.db.peers[receiver.guild][sender.name].quality)
 assert(not deliver(receiver, quality, sender.name))
 assert(deliver(receiver, updatedQuality, sender.name))
@@ -310,14 +316,14 @@ end
 need(alpha, 1)
 need(alpha, 2)
 local base = alpha:flush()
-local unresolved = alpha.sent[#alpha.sent]
+local unresolved = alpha:lastPacket("C")
 assert(not deliver(beta, unresolved, alpha.name)) -- companion cannot stand alone
 assert(deliver(beta, base, alpha.name))
 assert(not beta:rows("today")[1].rank)
 assert(deliver(beta, unresolved, alpha.name))
 need(alpha, 1, "win")
 assert(alpha:flush():match("^S:"))
-local won = alpha.sent[#alpha.sent]
+local won = alpha:lastPacket("C")
 assert(not deliver(beta, won .. ":0", alpha.name))
 assert(not deliver(beta, won:gsub(":1:0$", ":2:0"), alpha.name))
 assert(deliver(beta, won, alpha.name))
@@ -329,7 +335,7 @@ local ties = beta:rows("today")
 assert(ties[1].rank == 1 and ties[2].rank == 1 and ties[1].tied and ties[2].tied)
 need(alpha, 2, "loss")
 alpha:flush()
-assert(deliver(beta, alpha.sent[#alpha.sent], alpha.name))
+assert(deliver(beta, alpha:lastPacket("C"), alpha.name))
 local afterLoss = beta:rows("week")
 assert(afterLoss[1].name == beta.name and afterLoss[2].losses == 1 and not afterLoss[2].rank)
 print("Two-client guild sync, crown outcomes, standings and guild awards checks passed")
@@ -379,3 +385,118 @@ deliver(right, left:flush(), left.name)
 report = right.addon.participant(new.peers[left.name])
 assert(report.ones == 1 and report.count == 1)
 print("Run sharing, late joins, separate groups and repeat visits passed")
+
+-- Story awards share only the earned bits and best scores for the UTC week.
+local storyteller, audience = client(1), client(2)
+local function story(c, id, value, outcome, winning, competitors, item, kind, at)
+    c.addon.record(c.db, c.guild, {kind = kind or "Need", at = at or now, handle = id,
+        value = value, outcome = outcome, winning = winning, competitors = competitors,
+        item = "|cnIQ4:|Hitem:" .. (item or 40) .. "|h[Private Loot]|h|r"})
+    c.addon.changed(c.guild)
+end
+local start = storyteller.addon.historySince("week", now)
+story(storyteller, 101, 100, "loss", 100, 4, nil, nil, start - 1) -- Last week.
+story(storyteller, 102, 95, "loss", 99, 2)
+story(storyteller, 103, 90) -- Unknown: must not bridge to the next loss.
+story(storyteller, 104, 85, "loss", 85, 2)
+story(storyteller, 105, 99, "loss", 100, 2, 12735) -- Fixed guild exclusion.
+story(storyteller, 106, 60, "win", 60, 6)
+story(storyteller, 107, 30, "loss", 80, 2, nil, "Greed")
+story(storyteller, 108, 25, "solo", 25, 1)
+story(storyteller, 109, 55, "win", 55, 4)
+storyteller.addon.filter(storyteller.db, 40, true) -- Personal override never changes the report.
+assert(storyteller:flush():match("^E:"))
+local storyBase, storyFirst = storyteller:lastPacket("H"), storyteller:lastPacket("T3")
+assert(storyFirst:match(":3:5:2:1:95:85:0:0:0$") and not storyFirst:find("Private"))
+assert(not deliver(audience, storyFirst, storyteller.name))
+assert(deliver(audience, storyBase, storyteller.name))
+local function storyAwards(c, scope)
+    return c.addon.periodAwards(c:rows(scope or "week"), c.db, c.guild, scope or "week", now)
+end
+local _, _, coverage = storyAwards(audience)
+assert(coverage == 1) -- The base snapshot alone doesn't report achievements.
+assert(not deliver(audience, storyFirst:gsub(":3:5:2:1:95:85:", ":32:5:2:1:95:85:"), storyteller.name))
+assert(not deliver(audience, storyFirst:gsub(":3:5:2:1:95:85:", ":3:5:0:1:95:85:"), storyteller.name))
+assert(not deliver(audience, storyFirst:gsub(":3:5:2:1:95:85:", ":3:5:99:1:95:85:"), storyteller.name))
+assert(not deliver(audience, storyFirst:gsub(":95:85:", ":94:85:"), storyteller.name))
+assert(not deliver(audience, storyFirst:gsub(":95:85:", ":95:0:"), storyteller.name))
+assert(not deliver(audience, storyFirst .. ":0", storyteller.name))
+local legacy = storyFirst:gsub("^T3:(%d+):(%d+):(%d+):(.+):95:85:0:0:0$", function(utc, rev, sent, scores)
+    return ("T1:%s:%s:%d:%s"):format(utc, rev, tonumber(sent)-1, scores)
+end)
+assert(deliver(audience, legacy, storyteller.name))
+assert(awardByID(storyAwards(audience), "storyTied").winners[1].detail == "Matched the winning die and lost")
+assert(deliver(audience, storyFirst, storyteller.name))
+assert(not deliver(audience, storyFirst, storyteller.name))
+local earned, _, covered = storyAwards(audience)
+assert(covered == 2)
+assert(awardByID(earned, "storyCrowd").winners[1].detail == "5 opponents on one win")
+assert(awardByID(earned, "storyHot").winners[1].detail == "2 consecutive wins")
+assert(awardByID(earned, "storyRobbed").winners[1].detail == "Lost with a 95")
+assert(awardByID(earned, "storyTied").winners[1].detail == "Tied at 85 and lost")
+assert(not awardByID(earned, "storyCold"))
+assert(not awardByID(storyAwards(audience, "today"), "storyTied"))
+assert(not awardByID(storyAwards(audience, "all"), "storyTied"))
+
+story(storyteller, 103, 90, "loss", 96, 2) -- Same revision; reconstruct in original roll order.
+storyteller:flush()
+local storyLate = storyteller:lastPacket("T3")
+assert(storyLate:match(":11:5:2:3:95:85:0:3:0$"))
+assert(not deliver(audience, storyteller:lastPacket("S"), storyteller.name))
+assert(deliver(audience, storyLate, storyteller.name))
+assert(not deliver(audience, storyFirst, storyteller.name))
+for _, c in ipairs({storyteller, audience}) do
+    assert(awardByID(storyAwards(c), "storyCold").winners[1].detail == "3 consecutive losses")
+    assert(awardByID(storyAwards(c), "storyChase").winners[1].detail == "Won it after 3 losses")
+end
+story(audience, 110, 97, "loss", 99, 3)
+story(audience, 111, 65, "win", 65, 6)
+local combined = storyAwards(audience)
+assert(#awardByID(combined, "storyCrowd").winners == 2) -- Shared ranked title.
+local robbers = awardByID(combined, "storyRobbed")
+assert(#robbers.winners == 2) -- All achievers, not ranked.
+assert(robbers.description == "Example: Lost with a 97") -- Lucy Off sorts first.
+assert(robbers.winners[1].detail == "Lost with a 97" and robbers.winners[2].detail == "Lost with a 95")
+assert(#awardByID(combined, "storyTied").winners == 1)
+now = start + 7 * 86400
+assert(not awardByID(storyAwards(storyteller), "storyRobbed"))
+assert(not awardByID(storyAwards(audience), "storyCrowd"))
+print("Weekly story awards, privacy, coverage, late results and rollover passed")
+
+local underdog, gallery = client(1), client(2)
+local function duel(id, kind, value, outcome, otherState, item)
+    local won = outcome == "win"
+    local me = {underdog.name, kind == "Need" and 0 or 3, value, won and 3 or 1}
+    local other = {"Private Rival", otherState, won and value - 1 or 99, won and 0 or 2}
+    underdog.addon.record(underdog.db, underdog.guild, {kind = kind, value = value, at = now,
+        handle = id, item = "|cnIQ4:|Hitem:" .. item .. "|h[Private Loot]|h|r", outcome = outcome,
+        winning = won and value or 99, competitors = 2, players = won and {me, other} or {other, me}})
+    underdog.addon.changed(underdog.guild)
+end
+duel(201, "Need", 85, "loss", 0, 40)
+duel(202, "Need", 55, "loss", 0, 40)
+duel(203, "Greed", 90, "win", 3, 40) -- After acquiring it on Greed, the chase is over.
+duel(204, "Need", 25, "win", 3, 40) -- The old rival Greeded this time, so it isn't a rematch.
+local pilot = storyAwards(underdog)
+assert(awardByID(pilot, "storyLowWin").winners[1].detail == "Won with a 25")
+assert(not awardByID(pilot, "storyChase") and not awardByID(pilot, "storyRematch"))
+duel(205, "Need", 85, "loss", 0, 40)
+duel(206, "Need", 65, nil, 0, 41) -- Unresolved Need on another item breaks the rematch chain.
+duel(207, "Need", 65, "win", 0, 41)
+assert(not awardByID(storyAwards(underdog), "storyRematch"))
+duel(208, "Need", 78, "loss", 0, 40)
+duel(209, "Need", 24, "win", 0, 40)
+underdog:flush()
+assert(deliver(gallery, underdog:lastPacket("H"), underdog.name))
+local report = underdog:lastPacket("T3")
+assert(report:match(":28:1:1:2:0:0:24:2:24$") and not report:find("Private"))
+assert(not deliver(gallery, report:gsub(":24:2:24$", ":26:2:24"), underdog.name))
+assert(not deliver(gallery, report:gsub(":24:2:24$", ":24:1:24"), underdog.name))
+assert(deliver(gallery, report, underdog.name))
+for _, c in ipairs({underdog, gallery}) do
+    local awards = storyAwards(c)
+    assert(awardByID(awards, "storyLowWin").winners[1].detail == "Won with a 24")
+    assert(awardByID(awards, "storyChase").winners[1].detail == "Won it after 2 losses")
+    assert(awardByID(awards, "storyRematch").winners[1].detail == "Won the rematch with a 24")
+end
+print("Low wins, item chases and rematches share examples without private details")

@@ -12,9 +12,10 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("The Lucky Few", f.heading:GetText())
         local spotlight = f.overview.featured
         assertEquals("Guild Spotlight", f.overview.spotlight:GetText())
-        assertEquals("Tough Luck", spotlight[1].title:GetText())
-        assertEquals("Most confirmed contest losses", spotlight[1].description:GetText())
-        assert(spotlight[1].tip:find("At least three confirmed losses", 1, true))
+        assertEquals("Same Die, Different Fate", spotlight[1].title:GetText())
+        assert(spotlight[1].description:GetText():find("^Example: Tied at %d+ and lost$"))
+        assertEquals("Earned by 2 players", spotlight[1].detail:GetText())
+        assert(spotlight[1].tip:find("matches the winning die", 1, true))
         assert(spotlight[1].name:GetText() ~= spotlight[2].name:GetText())
         spotlight[1].link:Click()
         assert(f.guild.awards:IsVisible() and not f.overview:IsShown())
@@ -29,6 +30,10 @@ test("demo scenarios change only the window and real rolls still reach the live 
                 if award.id == id then return award end
             end
         end
+        assert(awards.coverage:GetText():find("Roll stories: 16 of 16", 1, true))
+        assertEquals("6 opponents on one win", earned("storyCrowd").winners[1].detail)
+        assertEquals("Won with a 19", earned("storyLowWin").winners[1].detail)
+        assert(earned("storyChase") and earned("storyRematch"))
         assertEquals("Most Uncommon items won", earned(2).description)
         assertEquals("Most contested Rare wins", earned(3).description)
         assertEquals("Most confirmed Epic Need losses", earned(4).description)
@@ -42,6 +47,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         f.period:GetTabButton(1):Click()
         assert(scroll:GetVerticalScroll() == 0)
         assertEquals("2 losses  •  9.5 avg on losses", earned(4).winners[1].detail)
+        assert(not earned("storyTied") and not awards.coverage:GetText():find("Roll stories", 1, true))
         f.period:GetTabButton(2):Click()
         f.guild.standingsTab:Click()
         tab(3)

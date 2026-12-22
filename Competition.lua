@@ -335,7 +335,12 @@ end
 
 function addon.periodAwards(rows, db, key, scope, now)
     local quality = addon.lootStats(db, db.records[key], scope, now, true).qualities
-    return addon.guildAwards(rows, quality, scope)
+    local awards, qualityReporting = addon.guildAwards(rows, quality, scope)
+    local storyReporting
+    if scope == "week" then
+        storyReporting = addon.appendStoryAwards(awards, rows, addon.storyScores(db.records[key], now))
+    end
+    return awards, qualityReporting, storyReporting
 end
 
 local spotlightGroups = {
@@ -343,9 +348,12 @@ local spotlightGroups = {
     [2] = "quality", [3] = "quality", [4] = "quality",
     twoHats = "playstyle", greedOnly = "playstyle", goblin = "playstyle", vendor = "playstyle",
     toughLuck = "contest", Need = "champion", Greed = "champion",
+    storyCrowd = "contest", storyHot = "streak", storyCold = "streak",
+    storyRobbed = "achievement", storyTied = "achievement", storyLowWin = "achievement",
+    storyChase = "achievement", storyRematch = "achievement",
 }
-local spotlightOrder = {"perfect", "ones", "balance", "twoHats", "toughLuck", 4,
-    2, 3, "vendor", "greedOnly", "goblin", "Need", "Greed"}
+local spotlightOrder = {"storyTied", "storyCrowd", "storyRematch", "storyChase", "storyLowWin", "storyCold", "storyHot", "storyRobbed",
+    "perfect", "ones", "balance", "twoHats", "toughLuck", 4, 2, 3, "vendor", "greedOnly", "goblin", "Need", "Greed"}
 
 function addon.featuredAwards(earned)
     local first, second, bestScore
@@ -388,6 +396,7 @@ function addon.standings(db, key, player, roster, scope, now)
             add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
                 peer.crown and peer.crown[scope], peer.epicLosses and peer.epicLosses[scope],
                 peer.qualityWins and peer.qualityWins[scope])
+            if scope == "week" then rows[#rows].stories = peer.stories end
         end
     end
     table.sort(rows, function(a, b)
