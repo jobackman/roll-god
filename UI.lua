@@ -298,6 +298,19 @@ local function buildOverview(f, openAwards)
     return o
 end
 
+local function personalStory(loot)
+    if not loot then return end
+    if loot.ones > 0 and loot.hundreds > 0 then
+        return {136129, "Dice Whiplash", "Both extremes in one period", "1 & 100",
+            ("%d rolled 1  •  %d rolled 100"):format(loot.ones, loot.hundreds),
+            "At least one natural 1 and one natural 100 on Need or Greed. The dice contain multitudes."}
+    end
+    if (loot.bestCold or 0) >= 2 then
+        return {135846, "Cold Snap", "Longest streak below 25", tostring(loot.bestCold),
+            loot.bestCold .. " consecutive loot rolls", "Consecutive Need or Greed rolls below 25. Someone thaw these dice."}
+    end
+end
+
 local function overview(o, rows, stats, db, key, now)
     local loot = stats.Loot
     local count = loot and loot.count or 0
@@ -320,12 +333,20 @@ local function overview(o, rows, stats, db, key, now)
 
     local awards = addon.featuredAwards(addon.periodAwards(rows, db, key, scope, now))
     o.spotlight:SetText(awards[1] and "Guild Spotlight" or "Personal Spotlight")
+    local story = not awards[2] and personalStory(loot)
     for i, card in ipairs(o.featured) do
         local award = awards[i]
         card.link:SetShown(award ~= nil)
         if award then
             addon.showGuildAward(card, award)
             card.tip = card.tip .. "\n\nClick to see all guild awards."
+        elseif story and (i == 1 or awards[1]) then
+            card.icon:SetTexture(story[1])
+            card.title:SetText(story[2])
+            card.description:SetText(story[3])
+            card.name:SetText(story[4])
+            card.detail:SetText(story[5])
+            card.tip = story[6]
         else
             local best = i == 2
             card.icon:SetTexture(best and 135907 or 237285)

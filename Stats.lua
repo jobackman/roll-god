@@ -44,6 +44,37 @@ function addon.crownStats(record, now, scope)
     return scope and results[scope] or results
 end
 
+function addon.epicNeedLoss(record, row)
+    local _, kind, value, outcome = addon.rollFields(row)
+    if row.at then kind, value, outcome = row.kind, row.value, row.outcome end
+    if kind ~= "Need" or outcome ~= "loss" or value <= 0 then return end
+    local link = row.item or addon.rowItem(record, row)
+    local id = addon.itemID(link)
+    if not id or addon.ignored(nil, id, true) then return end
+    local item = record.byItem and record.byItem[id]
+    local quality = item and item.quality or tonumber(link:match("|cnIQ(%d+):"))
+    if quality == 4 then return value end
+end
+
+function addon.epicLossStats(record, now, scope)
+    local archive = record and record.epicLossArchive or {}
+    local stats = {all = {archive[1] or 0, archive[2] or 0}, week = {0, 0}, today = {0, 0}}
+    local today, week = cutoff("today", now), cutoff("week", now)
+    local since = scope == "today" and today or scope == "week" and week or 0
+    local rows = record and record.history or {}
+    for i = #rows, 1, -1 do
+        local row = rows[i]
+        if row[1] < since then break end
+        local value = addon.epicNeedLoss(record, row)
+        if value then
+            stats.all[1], stats.all[2] = stats.all[1] + 1, stats.all[2] + value
+            if row[1] >= week then stats.week[1], stats.week[2] = stats.week[1] + 1, stats.week[2] + value end
+            if row[1] >= today then stats.today[1], stats.today[2] = stats.today[1] + 1, stats.today[2] + value end
+        end
+    end
+    return scope and stats[scope] or stats
+end
+
 local function streak(s, value)
     s.hot = value > 75 and s.hot + 1 or 0
     s.cold = value < 25 and s.cold + 1 or 0

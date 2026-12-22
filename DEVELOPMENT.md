@@ -179,12 +179,15 @@ The RollGod2 standings packet sends only the local character's counts and sums
 for Need, Greed and manual rolls across all three scopes. An optional `A`
 packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
 scope order. Accept it only against a matching sender, UTC day and revision,
-with consistent counts and sums. A `C` companion contains only wins/losses
-by scope, bound to the same day and revision. It can update at the same
-revision when a delayed outcome arrives. A newer numeric snapshot replaces
-the companions. Older clients still exchange numeric reports, but don't
-report crown outcomes. No items, individual rolls or third-party records
-are sent. A login hello includes a snapshot and
+with consistent counts and sums. A `C` companion contains only crown wins/losses
+by scope. An `E` companion contains count/sum pairs by scope for confirmed
+Epic Need losses, bounded by the snapshot's Need rolls. Both are bound to
+the same day and revision and can update when a delayed outcome arrives.
+A newer numeric snapshot replaces the companions. Clients without support
+for a companion still exchange numeric reports. Epic Curse uses retained
+history plus aggregate losses saved when history is pruned; losses already
+pruned before this feature cannot be recovered. No items, individual roll
+records or third-party records are sent. A login hello includes a snapshot and
 requests one reply. Updates coalesce with a 10-second minimum send interval.
 Snapshots replace older revisions, never add to them. If a member loses their
 save, use `/rollgod sync forget Full Name` on each receiving client to clear

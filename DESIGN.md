@@ -45,9 +45,11 @@ Today, This Week and All Time. Explain UTC boundaries in a tooltip.
 ### 1. Overview · crown
 
 Keep the crown first, followed by two spotlight cards for the selected period.
-Prefer earned quality and playstyle awards, and feature different winners when
-possible. Clicking a guild award opens Guild → Awards. Fill any spare spotlight
-slots with personal loot stats; do not show unearned guild awards.
+Prefer earned feats over average-based champions. For the second card, prefer
+another headline winner, then another award family (dice, quality, playstyle,
+contest, or champion). Clicking a guild award opens Guild → Awards. Fill spare
+slots with personal loot stories such as hitting both natural extremes or a cold
+streak, falling back to basic loot stats; do not show unearned guild awards.
 
 ```text
  (portrait)                 Roll God                         [X]

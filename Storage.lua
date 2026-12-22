@@ -102,6 +102,12 @@ function addon.pruneHistory(record, now)
                 archive[result] = archive[result] + 1
                 record.crownArchive = archive
             end
+            local value = addon.epicNeedLoss(record, row)
+            if value then
+                local archive = record.epicLossArchive or {0, 0}
+                archive[1], archive[2] = archive[1] + 1, archive[2] + value
+                record.epicLossArchive = archive
+            end
         end
     end
     if #kept.history < #record.history then record.pruned = true end

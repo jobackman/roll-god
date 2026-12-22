@@ -16,7 +16,7 @@ Extract the `RollGod` folder from the release ZIP into `_forever_/Interface/AddO
 
 ## Who gets the crown?
 
-Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**. Today starts at midnight UTC; This Week starts on Monday UTC. The **Overview** opens on This Week, with the crown and up to two clickable guild awards. If no guild awards have been earned, the **Personal Spotlight** shows your loot average and best roll.
+Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**. Today starts at midnight UTC; This Week starts on Monday UTC. The **Overview** opens on This Week, with the crown and up to two clickable guild awards. Spare slots show personal highlights: rolling both a natural 1 and a natural 100 earns **Dice Whiplash**, while **Cold Snap** highlights a streak below 25. Your loot average and best roll are the fallbacks.
 
 The **Roll God** is the player with the most confirmed wins and **no confirmed losses** in the selected period. One win is enough to qualify, ties share the crown, and it stays vacant if nobody qualifies.
 
@@ -26,7 +26,7 @@ Only contested **Need** rolls and **verified loot roll-offs** count. The experim
 
 ## Your rolls and your guild
 
-- **Guild:** Scroll and sort the [standings](screenshots/guild.png), then select a player to see their Need and Greed averages, crown record, and report status. [Awards](screenshots/guild-awards.png) shows only earned titles, such as **Epic Curse** for a low Epic average and **Loot Goblin** for the most Need rolls. Some awards have lower roll minimums for Today.
+- **Guild:** Scroll and sort the [standings](screenshots/guild.png), then select a player to see their Need and Greed averages, crown record, and report status. [Awards](screenshots/guild-awards.png) shows only earned titles. **Two Hats** rewards equal Need and Greed counts; **Tough Luck** counts confirmed losses in contested Need rolls and verified loot roll-offs. **King of Greens** goes to the most Uncommon rolls. **Epic Curse** goes to the most confirmed losses on Epic Need rolls (at least two); the average losing roll is shown for context and doesn't break ties. Some awards have lower roll minimums for Today.
 - **My Luck:** See your [distribution and streaks](screenshots/my-luck.png) for loot, Need, Greed, or manual rolls. [Competition](screenshots/competition.png) tracks confirmed outcomes, close calls, ties, and rivals. [Loot](screenshots/loot.png) breaks down averages and contested win rates by item quality and shows what you’re still chasing or finally won. Click a highlight with contest details to see the exact roll. **All Time** shows lifetime totals, but individual highlights and loot stories use the last 30 days.
 - **Adventures:** Browse the last 30 dungeon and raid visits. **Summary** and **Awards** show stats and awards for reporting players, not the full group roster. [My Loot](screenshots/adventures.png) shows your Need and Greed outcomes, closest Need win and loss, and a scrollable list of loot won. Item-level details expire after 30 days.
 - **Roll History:** Use its independent **Today**, **This Week**, and **Last 30 Days** tabs. [Search by item name or ID](screenshots/roll-history.png), or filter by choice, quality, and result. Click a gold result to see who rolled, who passed, and who won. Greed blocked by Need is recorded without a numeric roll, so it doesn’t lower your average.

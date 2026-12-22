@@ -12,9 +12,9 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("The Lucky Few", f.heading:GetText())
         local spotlight = f.overview.featured
         assertEquals("Guild Spotlight", f.overview.spotlight:GetText())
-        assert(spotlight[1].title:GetText():find("Epic Curse", 1, true))
-        assertEquals("Lowest Epic loot average below 50.5", spotlight[1].description:GetText())
-        assert(spotlight[1].tip:find("at least 2 Epic rolls", 1, true))
+        assertEquals("Tough Luck", spotlight[1].title:GetText())
+        assertEquals("Most confirmed contest losses", spotlight[1].description:GetText())
+        assert(spotlight[1].tip:find("At least three confirmed losses", 1, true))
         assert(spotlight[1].name:GetText() ~= spotlight[2].name:GetText())
         spotlight[1].link:Click()
         assert(f.guild.awards:IsVisible() and not f.overview:IsShown())
@@ -29,15 +29,17 @@ test("demo scenarios change only the window and real rolls still reach the live 
                 if award.id == id then return award end
             end
         end
-        assert(earned(4).tip:find("at least 2"))
-        assertEquals("18.7 avg  •  11 rolls", earned(4).winners[1].detail)
-        assert(earned("goblin") and earned("greedOnly") and awards.scrollBar:IsShown())
+        assertEquals("Most confirmed Epic Need losses", earned(4).description)
+        assert(earned(4).tip:find("at least two contested Need rolls", 1, true))
+        assert(earned(4).winners[1].detail:find("avg on losses", 1, true))
+        assert(earned("goblin") and earned("greedOnly") and earned("toughLuck") and awards.scrollBar:IsShown())
         local scroll = awards.scroll
         assert(not scroll.ScrollBar and scroll:GetVerticalScrollRange() > 0)
         scroll:GetScript("OnMouseWheel")(scroll, -1)
         assert(scroll:GetVerticalScroll() > 0)
         f.period:GetTabButton(1):Click()
-        assert(scroll:GetVerticalScroll() == 0 and earned(4).tip:find("at least 1 Epic roll"))
+        assert(scroll:GetVerticalScroll() == 0)
+        assertEquals("2 losses  •  9.5 avg on losses", earned(4).winners[1].detail)
         f.period:GetTabButton(2):Click()
         f.guild.standingsTab:Click()
         tab(3)

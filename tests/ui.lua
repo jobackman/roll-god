@@ -284,6 +284,22 @@ test("overview distinguishes vacant, earned and shared crowns", function()
         assert(crown.tip:find(GetGuildRosterInfo(4), 1, true))
         report(2, 19, 1, 1)
         assertEquals(GetGuildRosterInfo(4), crown.name:GetText())
+
+        RollGodDB = {records = {}, peers = {}}
+        event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(5103, 1, "[Sword]", YOU))
+        event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(5104, 24, "[Sword]", YOU))
+        openOverview()
+        local cards = f.overview.featured
+        assertEquals("Cold Snap", cards[1].title:GetText())
+        assertEquals("2 consecutive loot rolls", cards[1].detail:GetText())
+        event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(5105, 100, "[Sword]", YOU))
+        openOverview()
+        assertEquals("Dice Whiplash", cards[1].title:GetText())
+        assertEquals("1 & 100", cards[1].name:GetText())
+        assertEquals("100", cards[2].name:GetText())
+        report(2, 2)
+        assertEquals("Dice Whiplash", cards[2].title:GetText())
+        assert(not cards[2].link:IsShown())
         f:Hide()
     end)
     RollGodDB = saved

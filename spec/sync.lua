@@ -161,7 +161,7 @@ local contenders = {
 }
 local daily, reporting = receiver.addon.guildAwards(contenders, {}, "today")
 local weekly = receiver.addon.guildAwards(contenders, {}, "week")
-assert(reporting == 1 and awardByID(daily, 4).winners[1].detail == "25 rolled  •  1 roll")
+assert(reporting == 1 and not awardByID(daily, 4)) -- A low Epic average alone isn't evidence of a loss.
 assert(awardByID(daily, 2) and not awardByID(weekly, 2) and not awardByID(weekly, 4))
 assert(awardByID(daily, "Need").winners[1].name == "C" and not awardByID(weekly, "Need"))
 local greedOnly = awardByID(daily, "greedOnly").winners
@@ -169,9 +169,59 @@ assert(#greedOnly == 2 and greedOnly[1].name == "A" and greedOnly[2].name == "Z"
 assert(awardByID(daily, "goblin").winners[1].name == "C")
 assert(awardByID(daily, "vendor").winners[1].name == "B")
 assert(#receiver.addon.guildAwards({{name = "No rolls", Need = {}, Greed = {}}}, {}, "today") == 0)
-assert(not awardByID(receiver.addon.guildAwards({{
-    name = "Good Epic", Need = {}, Greed = {}, quality = {0, 0, 0, 0, 1, 51},
-}}, {}, "today"), 4))
+local cursed = receiver.addon.guildAwards({
+    {name = "One loss", Need = {count = 1, sum = 1}, Greed = {}, epicLosses = {1, 1}},
+    {name = "Lower rolls", Need = {count = 2, sum = 3}, Greed = {}, epicLosses = {2, 3}},
+    {name = "Z", Need = {count = 3, sum = 290}, Greed = {}, epicLosses = {3, 290}},
+    {name = "A", Need = {count = 3, sum = 240}, Greed = {}, epicLosses = {3, 240}},
+}, {}, "today")
+local epicWinners = awardByID(cursed, 4).winners
+assert(#epicWinners == 2 and epicWinners[1].name == "A" and epicWinners[2].name == "Z")
+assert(epicWinners[2].detail == "3 losses  •  96.7 avg on losses")
+
+local chaser, observer = client(1), client(2)
+local epicLink = "|cnIQ4:|Hitem:873|h[Private Epic]|h|r"
+local function contest(handle, kind, value, outcome, link)
+    chaser.addon.record(chaser.db, chaser.guild, {kind = kind, value = value, at = now,
+        handle = handle, outcome = outcome, item = link or epicLink})
+    chaser.addon.changed(chaser.guild)
+end
+contest(1, "Need", 96, "loss")
+contest(2, "Need", 99)
+contest(3, "Need", 100, "win")
+contest(4, "Greed", 2, "loss")
+contest(5, "Need", 1, "loss", "|cnIQ3:|Hitem:44|h[Private Rare]|h|r")
+contest(6, "Need", 2, "loss", "|cnIQ4:|Hitem:12735|h[Ignored]|h|r")
+local firstEpic = chaser:flush()
+assert(firstEpic == ("E:%d:5"):format(math.floor(now/86400)) .. (":1:96"):rep(3))
+assert(not deliver(observer, firstEpic, chaser.name))
+assert(deliver(observer, chaser.sent[1], chaser.name))
+assert(not deliver(observer, firstEpic:gsub(":1:96$", ":1:95"), chaser.name))
+assert(not deliver(observer, firstEpic:gsub(":1:96", ":3:300"), chaser.name))
+assert(deliver(observer, firstEpic, chaser.name))
+assert(not deliver(observer, firstEpic, chaser.name))
+assert(not awardByID(observer.addon.guildAwards(observer:rows("week"), {}, "week"), 4))
+contest(2, "Need", 99, "loss") -- Late outcome: same numeric snapshot revision.
+local updatedEpic = chaser:flush()
+assert(updatedEpic == ("E:%d:5"):format(math.floor(now/86400)) .. (":2:195"):rep(3))
+assert(deliver(observer, updatedEpic, chaser.name))
+assert(not deliver(observer, firstEpic, chaser.name))
+for _, c in ipairs({chaser, observer}) do
+    local award = awardByID(c.addon.guildAwards(c:rows("week"), {}, "week"), 4)
+    assert(award.winners[1].name == chaser.name and award.winners[1].detail == "2 losses  •  97.5 avg on losses")
+end
+contest(7, "Need", 50) -- A new revision invalidates the old companion.
+local firstNewPacket = #chaser.sent + 1
+local currentEpic = chaser:flush()
+assert(deliver(observer, chaser.sent[firstNewPacket], chaser.name))
+assert(not deliver(observer, updatedEpic, chaser.name))
+assert(deliver(observer, currentEpic, chaser.name))
+local later = now + 31*86400
+local record = chaser.db.records[chaser.guild]
+chaser.addon.pruneHistory(record, later)
+assert(#record.history == 0)
+local archived = chaser.addon.epicLossStats(record, later)
+assert(archived.all[1] == 2 and archived.all[2] == 195 and archived.week[1] == 0 and archived.today[1] == 0)
 local function dice(name, n, ns, g, gs)
     return {name = name, Need = {count = n, sum = ns}, Greed = {count = g, sum = gs},
         Manual = {count = 2, sum = 200}}
@@ -189,7 +239,26 @@ assert(#perfect.winners == 2 and perfect.winners[1].name == "A" and perfect.winn
 assert(awardByID(rare, "ones").winners[1].name == "Two 1s")
 assert(awardByID(rare, "balance").winners[1].name == "Balanced")
 local featured = receiver.addon.featuredAwards(rare)
-assert(featured[1].id == "perfect" and featured[2].id == "ones")
+assert(featured[1].id == "perfect" and featured[2].id == "twoHats")
+
+local stories = {
+    {name = "Busy", Need = {count = 6, sum = 150}, Greed = {count = 12, sum = 300},
+        quality = {12, 300, 5, 125, 1, 25}},
+    {name = "Collector", Need = {count = 4, sum = 320}, Greed = {count = 4, sum = 320},
+        quality = {4, 320, 2, 160, 2, 160}, crown = {1, 3}, losses = 3},
+    {name = "Unreported", Need = {count = 8, sum = 792}, Greed = {count = 7, sum = 693},
+        quality = {9, 891, 6, 594, 0, 0}, losses = 8},
+    {name = "Too few", Need = {count = 2, sum = 100}, Greed = {count = 2, sum = 100},
+        crown = {0, 2}, losses = 2},
+}
+local earned = guildAwards(stories, {}, "week")
+assert(awardByID(earned, 2).winners[1].name == "Busy") -- Volume beats higher averages.
+assert(awardByID(earned, "twoHats").winners[1].name == "Collector")
+assert(awardByID(earned, "toughLuck").winners[1].name == "Collector")
+local missed = guildAwards({stories[3], stories[4]}, {}, "week")
+for _, id in ipairs({"twoHats", "toughLuck"}) do assert(not awardByID(missed, id)) end
+featured = receiver.addon.featuredAwards(earned)
+assert(featured[1].id == "twoHats" and featured[2].id == 2)
 local alpha, beta = client(1), client(2)
 local function need(client, handle, outcome)
     client.addon.record(client.db, client.guild, {kind = "Need", value = 80, at = now,
