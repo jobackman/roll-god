@@ -45,7 +45,7 @@ local function resolve(entry, deadline)
     if r.value == 100 then kind, opponent, tieCount = tieDetails(r) end
     local hyperlink = r.item:match("(|Hitem:[^|]+|h%b[]|h)")
     if hyperlink then
-        addon.showCelebration({kind = kind or (r.value == 1 and "one" or "hundred"),
+        addon.announceCelebration({kind = kind or (r.value == 1 and "one" or "hundred"),
             roller = GetUnitName("player", true) or YOU, opponent = opponent, tieCount = tieCount,
             item = color.hex .. hyperlink .. "|r"})
     end

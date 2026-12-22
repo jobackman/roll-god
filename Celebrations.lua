@@ -1,6 +1,8 @@
 local _, addon = ...
 local banner, queue = nil, {}
 local show, showNext
+local replays, replayID, replayLimit = {}, 0, 100
+local replayPrefix = "addon:RollGod:celebration:"
 local duration, fade = 3.8, .75
 local tieDuration, reveal, oneReveal = 4.9, 1.15, .34
 local feather = "Interface\\AddOns\\RollGod\\media\\CelebrationFeather"
@@ -370,6 +372,41 @@ function addon.showCelebration(data)
     queue[#queue+1] = data
     showNext()
 end
+
+-- Use this for each live event when it is first delivered, not for previews or replays.
+function addon.announceCelebration(data)
+    if RollGodDB.celebrations == false then return end
+    local kind = data.kind
+    local summary
+    if kind == "one" or kind == "guildOne" then
+        summary = "rolled 1 on Need for "
+    elseif kind == "hundred" then
+        summary = "rolled 100 on Need for "
+    elseif kind == "win" or kind == "loss" or kind == "showdown" then
+        local tie = data.tieCount and data.tieCount > 2 and (data.tieCount .. "-way Need tie") or "Need tie"
+        summary = (kind == "loss" and "lost a " or "won a ") .. tie .. " at 100 for "
+    else
+        return
+    end
+    replayID = replayID + 1
+    replays[replayID] = data
+    replays[replayID - replayLimit] = nil
+    DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[Roll God]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
+        :format(data.roller, summary, data.item, replayPrefix, replayID))
+    addon.showCelebration(data)
+end
+
+EventRegistry:RegisterCallback("SetItemRef", function(_, link, _, button)
+    if issecretvalue(link) or type(link) ~= "string" or button ~= "LeftButton" or IsModifiedClick() then return end
+    local id = tonumber(link:match("^" .. replayPrefix .. "(%d+)$"))
+    if not id or not RollGodDB or RollGodDB.celebrations == false then return end
+    local data = replays[id]
+    if data then
+        show(data)
+    else
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Roll God]|r That replay is no longer available.")
+    end
+end)
 
 function addon.hideCelebrationPreview()
     if banner and banner.preview then banner:Hide() end

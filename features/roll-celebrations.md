@@ -9,7 +9,7 @@ Make an exceptional roll a brief guild moment. Single-roll previews run just und
 | Trigger | Banner | Motion |
 | --- | --- | --- |
 | Your natural **1** | **YOU DIED** | The red headline slowly fades in over the vignette, followed by “Johan needed on Bonescraper · rolled 1.” |
-| A guildmate’s natural **1** | **PRESS F FOR** / **Johan** | A small prompt sits above the roller’s name, which slowly fades in as the headline. “Needed on Bonescraper · rolled 1” follows. The addon doesn’t post in chat or bind a key. |
+| A guildmate’s natural **1** | **PRESS F FOR** / **Johan** | A small prompt sits above the roller’s name, which slowly fades in as the headline. “Needed on Bonescraper · rolled 1” follows. The addon doesn’t send a chat message or bind a key. |
 | Natural **100**, no confirmed tie | **NOT EVEN CLOSE** | A gold die slams into place on `100`, overshoots, then settles. The subtitle says “rolled 100,” not “won,” unless the win is confirmed. |
 | Won a Need tie at **100** | **100 VS 100 → NEVER IN DOUBT** | Your die lights up gold; the other die turns red with an **F**. |
 | Lost a Need tie at **100** | **100 VS 100 → 100 WASN’T ENOUGH** | Your die turns red with an **F**; the winner stays lit in gold. Both rolls remain visible. |
@@ -26,9 +26,13 @@ Start with these designs, then consider variants after a guild night. Use origin
 - A 1 is ready as soon as its quality and number are known. For a 100 with a history handle, wait briefly for the final outcome so a tied result **replaces**, rather than follows, the generic 100 banner. Use a confirmed same-priority Need tie with winning roll 100 and a known winner. Never infer the winner from roll order or sort order.
 - The initial deadline is 1.25 seconds; tune it against live Forever traces. If the result is still missing, show the generic 100 once. No follow-up popup on late enrichment and no replay after reload. A roll without a handle can get a number-only banner; don't match it to another notification by item and value alone.
 
+## Local chat recaps
+
+Each live celebration adds one line to the default chat window with the roller, the item, the result, and a **[Replay]** link. Clicking it restarts the banner on that client, using the existing display and sound settings. It doesn’t post another recap, record another roll, or send anything over the network. The last 100 recaps are replayable until reload. Previews don’t add chat lines.
+
 ## Guild delivery
 
-- Add a compact, versioned live event to [Sync.lua](../Sync.lua), separate from the debounced stats snapshot. Send once after classification, when sharing is enabled and guild identity is confirmed. The roller sees their own banner independently; other online guildmates with a compatible addon see it when the message arrives. No chat spam, retries, relays, offline replay, or participant lists.
+- Add a compact, versioned live event to [Sync.lua](../Sync.lua), separate from the debounced stats snapshot. Send once after classification, when sharing is enabled and guild identity is confirmed. The roller sees their own banner independently; other online guildmates with a compatible addon see it when the message arrives. On each recipient, use the same local recap and replay path as personal celebrations. No guild chat posts, retries, relays, offline replay, or participant lists.
 - Share a short event ID, event time, banner type, item ID and quality. For a named tie, decide whether to share one verified opponent name (never the roster); otherwise use an unnamed opponent label on the guild copy. Take the reporting player's display name from the guild message sender; resolve item text locally with a fallback if uncached. Validate message shape, bounds, freshness and guild roster membership. Suppress the sender's own echo and deduplicate by sender and event ID within a bounded live window. These are self-reported, not proof of a result.
 - One visible banner and a short, expiring queue; rate-limit noisy senders. When two guildmates tie at 100, prefer one shared Showdown for spectators and keep the personal win/loss punchlines for the rollers. Verify a common drop ID before merging reports across clients. If that ID is unavailable, test publishing only from the confirmed winner instead; never merge based on item and roll alone.
 

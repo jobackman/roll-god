@@ -102,6 +102,8 @@ CurseForge logo (`screenshots/RollGod.png`).
 ### Celebration previews (development checkout only)
 
 Packaged releases include personal celebrations but not the six fixture buttons.
+Each qualifying roll also leaves a local chat recap with a **[Replay]** link.
+The link replays the banner without another chat line or guild message.
 In `/rollgod settings` → **Roll celebrations**, you can hide personal banners or
 mute **My celebration sounds**. In a checkout, scroll further to **Celebration
 previews**. **Guild celebration sounds** controls the **Guildmate 1** and

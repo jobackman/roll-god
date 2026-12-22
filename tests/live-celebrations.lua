@@ -1,5 +1,8 @@
-test("accepted live Need rolls celebrate once; final outcomes only replace pending 100s", function()
+test("accepted live Need rolls announce once, preserve tie outcomes, and replay locally", function()
     local db, lootHistory, after, getItem = RollGodDB, C_LootHistory, C_Timer.After, C_Item.GetItemInfo
+    local addMessage = DEFAULT_CHAT_FRAME.AddMessage
+    local messages = {}
+    DEFAULT_CHAT_FRAME.AddMessage = function(_, text) messages[#messages+1] = text end
     RollGodDB = {records = {}, sharing = false, celebrationSounds = false}
     local ok, err = pcall(function()
         local timers, drop, cachedQuality = {}, nil, nil
@@ -35,7 +38,7 @@ test("accepted live Need rolls celebrate once; final outcomes only replace pendi
         end
         local function shown(title)
             local f = RollGodCelebrationBanner
-            assert(f and f:IsShown() and not f.preview)
+            assert(f and f:IsShown() and not f.preview, "Missing live banner: " .. title)
             assertEquals(title, f.title:GetText())
             return f
         end
@@ -47,9 +50,13 @@ test("accepted live Need rolls celebrate once; final outcomes only replace pendi
         chat(6004, 1, plain)
         drain()
         hidden()
+        assertEquals(0, #messages)
 
         chat(6005, 1)
         local f = shown("YOU DIED")
+        assertEquals(1, #messages)
+        assert(messages[1]:find(player .. " rolled 1 on Need for ", 1, true), messages[1])
+        assert(messages[1]:find(rare:match("|H.+"), 1, true), messages[1])
         assertEquals("item:13368::::::::60:1486::1:::::::", f.itemButton.itemRef)
         chat(6006, 1, (rare:gsub("IQ3", "IQ4"))) -- same item, distinct loot handles
         assertEquals(0, f.elapsed)
@@ -70,6 +77,15 @@ test("accepted live Need rolls celebrate once; final outcomes only replace pendi
         drain()
         final(6007, true, 100, 100, true)
         hidden()
+        assertEquals(3, #messages)
+        assert(messages[3]:find("won a 3-way Need tie at 100", 1, true))
+        local replayText, replayLink = messages[3]:match("(|H(addon:RollGod:celebration:%d+)|h%[Replay%]|h)")
+        assert(replayLink, messages[3])
+        SetItemRef(replayLink, replayText, "LeftButton", DEFAULT_CHAT_FRAME)
+        f = shown("3-WAY TIE AT 100")
+        assertEquals("Rival Test", f.rightName:GetText())
+        f:Hide()
+        assertEquals(3, #messages)
 
         final(6008, false, 100, 100)
         f = shown("100 VS 100")
@@ -77,6 +93,8 @@ test("accepted live Need rolls celebrate once; final outcomes only replace pendi
         f:GetScript("OnUpdate")(f, 1.2)
         shown("100 WASN’T ENOUGH"):Hide()
         hidden()
+        assertEquals(4, #messages)
+        assert(messages[4]:find("lost a Need tie at 100", 1, true))
 
         chat(6009, 100, plain)
         cachedQuality = 3
@@ -87,14 +105,18 @@ test("accepted live Need rolls celebrate once; final outcomes only replace pendi
         chat(0, 100)
         shown("NOT EVEN CLOSE"):Hide()
 
+        assertEquals(6, #messages)
         RollGodDB.celebrations = false
         chat(6010, 1)
+        SetItemRef(replayLink, replayText, "LeftButton", DEFAULT_CHAT_FRAME)
         hidden()
+        assertEquals(6, #messages)
         local _, record = next(RollGodDB.records)
         assertEquals(11, record.revision)
         assertEquals(1, record.totals.Greed.count)
     end)
     if RollGodCelebrationBanner then RollGodCelebrationBanner:Hide() end
+    DEFAULT_CHAT_FRAME.AddMessage = addMessage
     RollGodDB, C_LootHistory, C_Timer.After, C_Item.GetItemInfo = db, lootHistory, after, getItem
     assert(ok, err)
 end)
