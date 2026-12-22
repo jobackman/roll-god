@@ -151,7 +151,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         end
         if recorded then
             addon.shareEpicResult(key, roll, row)
-            addon.onCelebrationRoll(roll, recorded)
+            addon.onCelebrationRoll(key, roll, recorded)
         end
     end
 end)

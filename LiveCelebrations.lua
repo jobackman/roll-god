@@ -34,32 +34,35 @@ local function resolve(entry, deadline)
     if r.handle and pending[r.handle] ~= entry and entry.waiting then return end
     local q = entry.quality or quality(r, id)
     local expired = GetTime() - entry.started > wait + 1
-    if not deadline and not expired and RollGodDB.celebrations ~= false then
+    if not deadline and not expired then
         local unresolved = not q or (q >= 3 and r.value == 100 and r.handle and not r.outcome)
         if unresolved then return false end
     end
     if r.handle and pending[r.handle] == entry then pending[r.handle] = nil end
     local color = q and q >= 3 and q <= 8 and ITEM_QUALITY_COLORS[q]
-    if expired or not color or RollGodDB.celebrations == false then return true end
+    if expired or not color then return true end
     local kind, opponent, tieCount
     if r.value == 100 then kind, opponent, tieCount = tieDetails(r) end
+    kind = kind or (r.value == 1 and "one" or "hundred")
+    addon.shareCelebration(entry.key, kind, id, q, tieCount)
     local hyperlink = r.item:match("(|Hitem:[^|]+|h%b[]|h)")
     if hyperlink then
-        addon.announceCelebration({kind = kind or (r.value == 1 and "one" or "hundred"),
+        addon.announceCelebration({kind = kind,
             roller = GetUnitName("player", true) or YOU, opponent = opponent, tieCount = tieCount,
             item = color.hex .. hyperlink .. "|r"})
     end
     return true
 end
 
-function addon.onCelebrationRoll(roll, recorded)
-    if RollGodDB.celebrations == false or roll.kind ~= "Need" or (roll.value ~= 1 and roll.value ~= 100) then return end
+function addon.onCelebrationRoll(key, roll, recorded)
+    if roll.kind ~= "Need" or (roll.value ~= 1 and roll.value ~= 100) then return end
+    if RollGodDB.celebrations == false and RollGodDB.sharing == false then return end
     local id = addon.itemID(roll.item)
     if not id or id <= 0 then return end
     if recorded == "updated" then
         -- An old record can be enriched after the fallback or after a reload; never replay it.
         local entry = pending[roll.handle]
-        if entry and entry.id == id and entry.roll.value == roll.value then
+        if entry and entry.key == key and entry.id == id and entry.roll.value == roll.value then
             if GetTime() - entry.started >= wait then
                 resolve(entry, true)
                 return
@@ -69,7 +72,7 @@ function addon.onCelebrationRoll(roll, recorded)
             resolve(entry)
         end
     elseif recorded == "new" then
-        local entry = {roll = roll, id = id, started = GetTime(), quality = quality(roll, id)}
+        local entry = {key = key, roll = roll, id = id, started = GetTime(), quality = quality(roll, id)}
         if resolve(entry) then return end
         entry.waiting = true
         if roll.handle then pending[roll.handle] = entry end

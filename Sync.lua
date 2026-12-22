@@ -89,6 +89,13 @@ local function queueEpicReport(state, report)
     pumpEpic(state, 2)
 end
 
+function addon.shareCelebration(key, kind, id, quality, count)
+    if not registered or not active or key ~= active.key or key ~= guildKey()
+        or RollGodDB.sharing == false then return end
+    local packet = addon.celebrationPacket(kind, id, quality, count, math.floor(GetServerTime()))
+    if packet then C_ChatInfo.SendAddonMessage(prefix, packet, "GUILD") end
+end
+
 function addon.shareEpicResult(key, roll, row)
     if not epicEnabled(active) or key ~= active.key then return end
     queueEpicReport(active, addon.recordEpicLoot(RollGodDB, key, active.player, roll, addon.currentRun(RollGodDB), row))
@@ -173,9 +180,15 @@ function addon.refreshGuild()
     if complete then addon.prunePeers(RollGodDB, key, roster, math.floor(GetServerTime())) end
     if active and active.key == key then
         active.roster = roster
+        if complete then
+            for name in pairs(active.celebrations) do
+                if not roster[name] then active.celebrations[name] = nil end
+            end
+        end
         return
     end
-    active = { key = key, player = player, roster = roster, hello = true, nextSend = 0, epicQueue = {}, epicAnswered = {} }
+    active = { key = key, player = player, roster = roster, hello = true, nextSend = 0,
+        epicQueue = {}, epicAnswered = {}, celebrations = {} }
     if registered then schedule(active, 1 + math.random() * 3) end
     requestEpic(active)
     backfillOnce(active)
@@ -202,6 +215,10 @@ function addon.receive(channelPrefix, text, channel, sender)
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
     local now = math.floor(GetServerTime())
+    if type(text) == "string" and text:match("^V1:") then
+        addon.receiveCelebration(active.celebrations, name, text, now)
+        return
+    end
     if type(text) == "string" and (text == "J?" or text:match("^J[123]:")) then
         if not epicEnabled(active) then return end
         if text == "J?" then

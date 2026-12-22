@@ -3,6 +3,9 @@ local banner, queue = nil, {}
 local show, showNext
 local replays, replayID, replayLimit = {}, 0, 100
 local replayPrefix = "addon:RollGod:celebration:"
+local function displayEnabled(data)
+    return RollGodDB[data.guild and "guildCelebrations" or "celebrations"] ~= false
+end
 local duration, fade = 3.8, .75
 local tieDuration, reveal, oneReveal = 4.9, 1.15, .34
 local feather = "Interface\\AddOns\\RollGod\\media\\CelebrationFeather"
@@ -307,7 +310,7 @@ show = function(data)
     f:Hide()
     local showdown = kind == "showdown"
     local tied = showdown or kind == "win" or kind == "loss"
-    f.kind, f.elapsed, f.preview = kind, 0, data.preview
+    f.kind, f.elapsed, f.preview, f.guild = kind, 0, data.preview, data.guild
     f.roller, f.item = data.roller, item
     local link = f.itemButton
     link.itemID, link.itemLink, link.preview = addon.itemID(item), item, data.preview
@@ -360,13 +363,13 @@ showNext = function()
     if banner and banner:IsShown() then return end
     while #queue > 0 do
         local data = table.remove(queue, 1)
-        if data.expires >= GetTime() and RollGodDB.celebrations ~= false then return show(data) end
+        if data.expires >= GetTime() and displayEnabled(data) then return show(data) end
     end
 end
 
 function addon.showCelebration(data)
     if data.preview then return show(data) end
-    if RollGodDB.celebrations == false then return end
+    if not displayEnabled(data) then return end
     if #queue == 3 then table.remove(queue, 1) end
     data.expires = GetTime() + 5
     queue[#queue+1] = data
@@ -375,7 +378,7 @@ end
 
 -- Use this for each live event when it is first delivered, not for previews or replays.
 function addon.announceCelebration(data)
-    if RollGodDB.celebrations == false then return end
+    if not displayEnabled(data) then return end
     local kind = data.kind
     local summary
     if kind == "one" or kind == "guildOne" then
@@ -399,11 +402,11 @@ end
 EventRegistry:RegisterCallback("SetItemRef", function(_, link, _, button)
     if issecretvalue(link) or type(link) ~= "string" or button ~= "LeftButton" or IsModifiedClick() then return end
     local id = tonumber(link:match("^" .. replayPrefix .. "(%d+)$"))
-    if not id or not RollGodDB or RollGodDB.celebrations == false then return end
+    if not id or not RollGodDB then return end
     local data = replays[id]
     if data then
-        show(data)
-    else
+        if displayEnabled(data) then show(data) end
+    elseif id >= 1 and id <= replayID then
         DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Roll God]|r That replay is no longer available.")
     end
 end)
@@ -412,10 +415,12 @@ function addon.hideCelebrationPreview()
     if banner and banner.preview then banner:Hide() end
 end
 
-function addon.setPersonalCelebrations(enabled)
-    RollGodDB.celebrations = enabled
+function addon.setCelebrationDisplay(enabled, guild)
+    RollGodDB[guild and "guildCelebrations" or "celebrations"] = enabled
     if not enabled then
-        queue = {}
-        if banner and not banner.preview then banner:Hide() end
+        for i = #queue, 1, -1 do
+            if not displayEnabled(queue[i]) then table.remove(queue, i) end
+        end
+        if banner and not banner.preview and not displayEnabled(banner) then banner:Hide() end
     end
 end

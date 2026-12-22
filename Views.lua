@@ -198,16 +198,22 @@ local function buildSettings(list, label, button, divider, refresh)
     divider(content, 476, 598)
     title(494, "Roll celebrations")
     f.personalCelebrations = check(520, "Show my roll celebrations", function(value)
-        addon.setPersonalCelebrations(value == "on")
+        addon.setCelebrationDisplay(value == "on")
     end)
     f.personalSounds = check(554, "My celebration sounds", function(value)
         RollGodDB.celebrationSounds = value == "on"
     end)
-    local updatePreviews, height
+    f.guildCelebrations = check(588, "Show guildmate roll celebrations", function(value)
+        addon.setCelebrationDisplay(value == "on", true)
+    end)
+    f.guildSounds = check(622, "Guild celebration sounds", function(value)
+        RollGodDB.guildCelebrationSounds = value == "on"
+    end)
+    local height = 662
     if addon.buildCelebrationPreviews then
-        updatePreviews, height = addon.buildCelebrationPreviews(f, content, label, button, divider, 594)
+        height = addon.buildCelebrationPreviews(f, content, label, button, divider, height)
     end
-    scroll:setContentHeight(height or 594)
+    scroll:setContentHeight(height)
     function f:update()
         self.icon:SetChecked(not RollGodDB.hideMinimap)
         self.sharing:SetChecked(RollGodDB.sharing ~= false)
@@ -217,7 +223,8 @@ local function buildSettings(list, label, button, divider, refresh)
         self.personalCelebrations:SetChecked(RollGodDB.celebrations ~= false)
         self.personalSounds:SetChecked(RollGodDB.celebrationSounds ~= false)
         self.status:SetText(self.epicFeedback or addon.syncCommand(""))
-        if updatePreviews then updatePreviews() end
+        self.guildCelebrations:SetChecked(RollGodDB.guildCelebrations ~= false)
+        self.guildSounds:SetChecked(RollGodDB.guildCelebrationSounds ~= false)
     end
     return f
 end
