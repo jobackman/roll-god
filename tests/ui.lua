@@ -189,20 +189,24 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         local key = GetRealmName() .. ":" .. GetGuildInfo("player")
         local peers = {}
         RollGodDB.peers[key] = peers
-        local function seed(name, n, avg, wins, losses)
+        local function seed(name, n, avg, wins, losses, greedAvg)
             local now = math.floor(GetServerTime())
             local stats = {Need = {count = n, sum = n*avg}}
+            if greedAvg then stats.Greed = {count = 4, sum = 4*greedAvg} end
             local record = {wins or 0, losses or 0}
             peers[name] = {day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats,
                 crown = {week = record, today = record, all = record}}
         end
         seed("Zara", 20, 80, 2, 0)
-        seed("Ada", 20, 80, 2, 0)
-        seed("Borin", 35, 40, 1, 0)
+        seed("Ada", 20, 80, 2, 0, 60.5)
+        seed("Borin", 35, 40, 1, 0, 84)
         seed("Cora", 19, 99, 3, 1)
         roster()
         f.tabs[2]:OnMouseUp("LeftButton", true)
         assertEquals("Ada", v.entries[1].player)
+        assertEquals("80.0", v.entries[1].Need:GetText())
+        assertEquals("60.5", v.entries[1].Greed:GetText())
+        assertEquals("—", v.entries[2].Greed:GetText())
         v.entries[1]:Click()
         assertEquals("Shared crown rank #1", v.status:GetText())
         assert(v.entries[1].tip:find("Received"))
@@ -219,6 +223,17 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         v.entries[4]:Click()
         assertEquals("Not undefeated", v.status:GetText())
         assertEquals("3 wins  •  1 loss", v.note:GetText())
+        v.headers.Need:Click()
+        assertEquals("Ada", v.entries[1].player)
+        v.headers.Need:Click()
+        assertEquals("Borin", v.entries[1].player)
+        v.headers.Greed:Click()
+        assertEquals("Borin", v.entries[1].player)
+        assertEquals("Zara", v.entries[3].player)
+        v.headers.Greed:Click()
+        assertEquals("Ada", v.entries[1].player)
+        assertEquals("Zara", v.entries[3].player)
+        assertEquals("Cora", v.playerName:GetText())
         for i = 1, 8 do
             names[#names+1] = "Guildmate " .. i
             seed(names[#names], 4, 25)

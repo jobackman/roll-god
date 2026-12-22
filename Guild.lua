@@ -1,21 +1,37 @@
 local _, addon = ...
 local columns = {
-    {"rank", "Rank", 0, 52}, {"name", "Player", 54, 142},
-    {"count", "Rolls", 198, 60}, {"average", "Avg", 260, 56}, {"wins", "Won", 318, 76},
+    {"rank", "Rank", 0, 39}, {"name", "Player", 39, 114},
+    {"count", "Rolls", 153, 43}, {"average", "Avg", 196, 43},
+    {"Need", "Need", 239, 48, "Sort by average Need roll"},
+    {"Greed", "Greed", 287, 48, "Sort by average Greed roll"},
+    {"wins", "Won", 335, 50},
 }
 local medals = {"ffffd159", "ffd2dfed", "ffdf9d67"}
 local rule = addon.crownRule
 
+local function rollAverage(stats)
+    if (stats.count or 0) > 0 then return stats.sum / stats.count end
+end
+
+local function averageText(value)
+    return value and ("%.1f"):format(value) or "—"
+end
+
 local function sortRows(rows, field, ascending)
+    local split = field == "Need" or field == "Greed"
     table.sort(rows, function(a, b)
         if a.qualified ~= b.qualified then return a.qualified end
         local key = field == "rank" and not a.qualified and "wins" or field
-        if a[key] == b[key] then
+        local av, bv = a[key], b[key]
+        if split then av, bv = rollAverage(av), rollAverage(bv) end
+        if av == bv then
             if a.count ~= b.count then return a.count > b.count end
             return a.name < b.name
         end
-        if ascending then return a[key] < b[key] end
-        return a[key] > b[key]
+        -- Keep players with no rolls of this type last in either direction.
+        if not av or not bv then return av ~= nil end
+        if ascending then return av < bv end
+        return av > bv
     end)
 end
 
@@ -82,10 +98,10 @@ local function details(view, panel, label, divider)
         local bar = meter(split, y+49)
         return function(s)
             local n = s.count or 0
-            local raw = n > 0 and s.sum/n or 0
+            local raw = rollAverage(s)
             count:SetText(n .. (n == 1 and " roll" or " rolls"))
-            avg:SetText(n > 0 and ("%.1f"):format(raw) or "—")
-            bar(raw/100)
+            avg:SetText(averageText(raw))
+            bar((raw or 0)/100)
         end
     end
     local need = category("Need", 132965, 58)
@@ -299,14 +315,14 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     view.field, view.ascending = "wins", false
     view.headers = {}
     for _, column in ipairs(columns) do
-        local field, text, x, width = unpack(column)
+        local field, text, x, width, tip = unpack(column)
         local b = selectable(list, 13+x, 39, width, 29)
-        label(b, "GameFontNormal", 0, 8, width-13, field == "name" and "LEFT" or "CENTER"):SetText(text)
+        label(b, "GameFontNormal", 0, 8, width-10, field == "name" and "LEFT" or "CENTER"):SetText(text)
         b.arrow = b:CreateTexture(nil, "ARTWORK")
         b.arrow:SetAtlas("auctionhouse-ui-sortarrow")
-        b.arrow:SetSize(12, 12)
+        b.arrow:SetSize(9, 9)
         b.arrow:SetPoint("RIGHT", -1, 0)
-        b.tip = field == "wins" and rule or "Sort by " .. text:lower()
+        b.tip = tip or (field == "wins" and rule or "Sort by " .. text:lower())
         b:SetScript("OnClick", function()
             if view.field == field then view.ascending = not view.ascending
             else view.ascending = field == "name" or field == "rank" end
@@ -324,7 +340,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         b.glow:SetVertexColor(.81, .63, .34, .6)
         for _, column in ipairs(columns) do
             local field, _, x, width = unpack(column)
-            b[field] = label(b, "GameFontHighlight", x, 8, width-13, field == "name" and "LEFT" or "CENTER")
+            b[field] = label(b, "GameFontHighlight", x, 8, width-10, field == "name" and "LEFT" or "CENTER")
         end
         b:SetScript("OnClick", function(self) view.selected = self.player; refresh() end)
         return b
@@ -335,7 +351,9 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         b.rank:SetText(r.rank and ("|c" .. (medals[r.rank] or "ffffffff") .. r.rank .. "|r") or "—")
         b.name:SetText(r.isPlayer and "|cff88dd99" .. r.name .. " (you)|r" or r.name)
         b.count:SetText(r.count)
-        b.average:SetText(r.count > 0 and ("%.1f"):format(r.average) or "—")
+        b.average:SetText(averageText(r.count > 0 and r.average))
+        b.Need:SetText(averageText(rollAverage(r.Need)))
+        b.Greed:SetText(averageText(rollAverage(r.Greed)))
         b.wins:SetText(r.crown and (r.wins .. " / " .. (r.wins + r.losses)) or "—")
     end
     view.scroll, view.entries, view.scrollBar = addon.scrollRows(list, 13, 76, 385, 279, 31, makeRow, updateRow)
