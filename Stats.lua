@@ -163,12 +163,12 @@ end
 function addon.lootStats(db, record, scope, now, guild)
     local s = {qualities = {}}
     if not record then return s end
-    local function add(quality, count, sum, wins, losses)
+    local function add(quality, count, sum, wins, losses, solo)
         if count == 0 then return end
         local key = quality and quality >= 0 and quality <= 8 and quality or "unknown"
-        local q = s.qualities[key] or {count = 0, sum = 0, wins = 0, contests = 0}
+        local q = s.qualities[key] or {count = 0, sum = 0, wins = 0, contests = 0, solo = 0}
         q.count, q.sum = q.count + count, q.sum + sum
-        q.wins, q.contests = q.wins + wins, q.contests + wins + losses
+        q.wins, q.contests, q.solo = q.wins + wins, q.contests + wins + losses, q.solo + solo
         s.qualities[key] = q
     end
     local items = record.byItem or {}
@@ -177,7 +177,7 @@ function addon.lootStats(db, record, scope, now, guild)
             if not addon.ignored(db, id, guild) then
                 local n, g = item.Need or {}, item.Greed or {}
                 add(item.quality, (n[1] or 0) + (g[1] or 0), (n[2] or 0) + (g[2] or 0),
-                    item.win or 0, item.loss or 0)
+                    item.win or 0, item.loss or 0, item.solo or 0)
             end
         end
     end
@@ -202,7 +202,7 @@ function addon.lootStats(db, record, scope, now, guild)
                 local item = items[id] or {}
                 if scope ~= "all" then
                     add(item.quality or (link and tonumber(link:match("|cnIQ(%d+):"))), 1, value,
-                        outcome == "win" and 1 or 0, outcome == "loss" and 1 or 0)
+                        outcome == "win" and 1 or 0, outcome == "loss" and 1 or 0, outcome == "solo" and 1 or 0)
                 end
                 if id and not guild then
                     local a = attempts[id]

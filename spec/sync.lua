@@ -162,7 +162,7 @@ local contenders = {
 local daily, reporting = receiver.addon.guildAwards(contenders, {}, "today")
 local weekly = receiver.addon.guildAwards(contenders, {}, "week")
 assert(reporting == 1 and not awardByID(daily, 4)) -- A low Epic average alone isn't evidence of a loss.
-assert(awardByID(daily, 2) and not awardByID(weekly, 2) and not awardByID(weekly, 4))
+assert(not awardByID(daily, 2) and not awardByID(weekly, 2) and not awardByID(weekly, 4))
 assert(awardByID(daily, "Need").winners[1].name == "C" and not awardByID(weekly, "Need"))
 local greedOnly = awardByID(daily, "greedOnly").winners
 assert(#greedOnly == 2 and greedOnly[1].name == "A" and greedOnly[2].name == "Z")
@@ -243,22 +243,64 @@ assert(featured[1].id == "perfect" and featured[2].id == "twoHats")
 
 local stories = {
     {name = "Busy", Need = {count = 6, sum = 150}, Greed = {count = 12, sum = 300},
-        quality = {12, 300, 5, 125, 1, 25}},
+        quality = {12, 300, 5, 125, 1, 25}, qualityWins = {3, 2}},
     {name = "Collector", Need = {count = 4, sum = 320}, Greed = {count = 4, sum = 320},
-        quality = {4, 320, 2, 160, 2, 160}, crown = {1, 3}, losses = 3},
+        quality = {4, 320, 2, 160, 2, 160}, qualityWins = {2, 1}, crown = {1, 3}, losses = 3},
     {name = "Unreported", Need = {count = 8, sum = 792}, Greed = {count = 7, sum = 693},
-        quality = {9, 891, 6, 594, 0, 0}, losses = 8},
+        quality = {13, 1287, 2, 198, 0, 0}, losses = 8},
     {name = "Too few", Need = {count = 2, sum = 100}, Greed = {count = 2, sum = 100},
         crown = {0, 2}, losses = 2},
 }
 local earned = guildAwards(stories, {}, "week")
-assert(awardByID(earned, 2).winners[1].name == "Busy") -- Volume beats higher averages.
+assert(awardByID(earned, 2).winners[1].name == "Busy") -- Confirmed wins beat volume and averages.
+assert(awardByID(earned, 3).winners[1].detail == "2 contested Rare wins")
 assert(awardByID(earned, "twoHats").winners[1].name == "Collector")
 assert(awardByID(earned, "toughLuck").winners[1].name == "Collector")
 local missed = guildAwards({stories[3], stories[4]}, {}, "week")
 for _, id in ipairs({"twoHats", "toughLuck"}) do assert(not awardByID(missed, id)) end
 featured = receiver.addon.featuredAwards(earned)
 assert(featured[1].id == "twoHats" and featured[2].id == 2)
+local winnerClient, watching = client(1), client(2)
+local function drop(handle, quality, kind, value, outcome, at, id)
+    winnerClient.addon.record(winnerClient.db, winnerClient.guild, {kind = kind, value = value, at = at or now,
+        handle = handle, outcome = outcome, item = ("|cnIQ%d:|Hitem:%d|h[Private]|h|r"):format(quality, id or quality)})
+    winnerClient.addon.changed(winnerClient.guild)
+end
+-- Neither rank is based on the number, and only Green includes solo wins.
+drop(20, 2, "Greed", 5, "solo", now - 31*86400)
+drop(21, 2, "Need", 6, "win")
+drop(22, 3, "Need", 22, "win")
+drop(23, 3, "Greed", 100, "solo")
+drop(24, 3, "Greed", 75)
+drop(25, 2, "Need", 85, "loss")
+drop(26, 2, "Greed", 0, "priority")
+drop(27, 2, "Need", 50, "win", nil, 12735) -- Guild default excludes this item.
+local firstWins = winnerClient:flush()
+assert(firstWins == ("W:%d:6:2:1:1:1:1:1"):format(math.floor(now/86400)))
+assert(not deliver(watching, firstWins, winnerClient.name))
+assert(deliver(watching, winnerClient.sent[1], winnerClient.name))
+assert(not deliver(watching, firstWins, winnerClient.name)) -- Needs the matching quality report too.
+assert(deliver(watching, winnerClient.sent[2], winnerClient.name))
+assert(not deliver(watching, firstWins:gsub(":2:1:1:1:1:1$", ":4:1:1:1:1:1"), winnerClient.name))
+assert(not deliver(watching, firstWins:gsub(":1:1$", ":1:0"), winnerClient.name)) -- No blue roll predates Today.
+assert(deliver(watching, firstWins, winnerClient.name))
+assert(not deliver(watching, firstWins, winnerClient.name))
+local function qualityAwards(c, scope)
+    return c.addon.periodAwards(c:rows(scope), c.db, c.guild, scope, now)
+end
+for _, c in ipairs({winnerClient, watching}) do
+    assert(awardByID(qualityAwards(c, "all"), 2).winners[1].detail == "2 Uncommon items won")
+    assert(not awardByID(qualityAwards(c, "week"), 2) and not awardByID(qualityAwards(c, "all"), 3))
+end
+drop(24, 3, "Greed", 75, "win") -- Same revision: the dice were reported before the result.
+local newWins = winnerClient:flush()
+assert(newWins == ("W:%d:6:2:2:1:2:1:2"):format(math.floor(now/86400)))
+assert(deliver(watching, newWins, winnerClient.name))
+assert(not deliver(watching, firstWins, winnerClient.name))
+for _, c in ipairs({winnerClient, watching}) do
+    assert(awardByID(qualityAwards(c, "today"), 3).winners[1].name == winnerClient.name)
+end
+
 local alpha, beta = client(1), client(2)
 local function need(client, handle, outcome)
     client.addon.record(client.db, client.guild, {kind = "Need", value = 80, at = now,

@@ -38,8 +38,11 @@ local function schedule(state, delay)
             end
         end
         if result == Enum.SendAddonMessageResult.Success then
-            local quality = addon.encodeQuality(RollGodDB, state.key, now, revision)
+            local quality, wins = addon.encodeQuality(RollGodDB, state.key, now, revision)
             if quality then result = C_ChatInfo.SendAddonMessage(prefix, quality, "GUILD") end
+            if wins and result == Enum.SendAddonMessageResult.Success then
+                result = C_ChatInfo.SendAddonMessage(prefix, wins, "GUILD")
+            end
         end
         if result == Enum.SendAddonMessageResult.Success then
             local epicLosses = addon.encodeEpicLosses(RollGodDB, state.key, now, revision)
@@ -102,11 +105,12 @@ function addon.receive(channelPrefix, text, channel, sender)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
     end
-    if type(text) == "string" and text:match("^[ACE]:") then
+    if type(text) == "string" and text:match("^[ACEW]:") then
         local peers = RollGodDB.peers[active.key]
         local peer = peers and peers[name]
         if text:sub(1, 1) == "C" then return addon.acceptCrown(peer, text, now) end
         if text:sub(1, 1) == "E" then return addon.acceptEpicLosses(peer, text, now) end
+        if text:sub(1, 1) == "W" then return addon.acceptQualityWins(peer, text, now) end
         return addon.acceptQuality(peer, text, now)
     end
     local snapshot, hello = addon.decode(text, now)

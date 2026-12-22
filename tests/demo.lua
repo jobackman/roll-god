@@ -29,6 +29,8 @@ test("demo scenarios change only the window and real rolls still reach the live 
                 if award.id == id then return award end
             end
         end
+        assertEquals("Most Uncommon items won", earned(2).description)
+        assertEquals("Most contested Rare wins", earned(3).description)
         assertEquals("Most confirmed Epic Need losses", earned(4).description)
         assert(earned(4).tip:find("at least two contested Need rolls", 1, true))
         assert(earned(4).winners[1].detail:find("avg on losses", 1, true))

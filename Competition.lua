@@ -25,9 +25,15 @@ end
 
 -- Independent optional companion to H/S. Older clients simply ignore it.
 local qualities = {2, 3, 4}
+local function qualityWins(stats)
+    local green, blue = stats[2] or {}, stats[3] or {}
+    return (green.wins or 0) + (green.solo or 0), blue.wins or 0
+end
+
 function addon.encodeQuality(db, key, now, revision)
-    local fields = {"A", math.floor(now / 86400), revision}
-    local any = false
+    local day = math.floor(now / 86400)
+    local fields, wins = {"A", day, revision}, {"W", day, revision}
+    local any, anyWins = false, false
     for _, scope in ipairs(scopes) do
         local stats = addon.lootStats(db, db.records[key], scope, now, true).qualities
         for _, quality in ipairs(qualities) do
@@ -36,8 +42,11 @@ function addon.encodeQuality(db, key, now, revision)
             fields[#fields+1] = q and q.count or 0
             fields[#fields+1] = q and q.sum or 0
         end
+        local green, blue = qualityWins(stats)
+        wins[#wins+1], wins[#wins+2] = green, blue
+        anyWins = anyWins or green > 0 or blue > 0
     end
-    if any then return table.concat(fields, ":") end
+    if any then return table.concat(fields, ":"), anyWins and table.concat(wins, ":") or nil end
 end
 
 local function decodePairs(text, now, keys, pattern)
@@ -154,8 +163,8 @@ function addon.encodeCrown(db, key, now, revision)
     return table.concat(fields, ":")
 end
 
-function addon.acceptCrown(peer, text, now)
-    if not peer or #text > 100 or not text:match("^C:%d[%d:]*$")
+local function companionCounts(peer, text, now, tag)
+    if not peer or #text > 100 or not text:match("^" .. tag .. ":%d[%d:]*$")
         or text:find("::") or text:sub(-1) == ":" then return end
     local numbers = {}
     for digits in text:gmatch("%d+") do
@@ -164,6 +173,38 @@ function addon.acceptCrown(peer, text, now)
     end
     if #numbers ~= 8 or numbers[1] ~= math.floor(now / 86400)
         or numbers[1] ~= peer.day or numbers[2] ~= peer.revision then return end
+    return numbers
+end
+
+-- Uncommon items won (including solo wins) and contested Rare wins. A late
+-- outcome can update the counts without a new numeric or quality snapshot.
+function addon.acceptQualityWins(peer, text, now)
+    if not peer or not peer.quality then return end
+    local numbers = companionCounts(peer, text, now, "W")
+    if not numbers or numbers[3] + numbers[4] == 0 then return end
+    local wins, previous, remaining, changed = {}, nil, nil, not peer.qualityWins
+    for i, scope in ipairs(scopes) do
+        local counts = {numbers[2*i+1], numbers[2*i+2]}
+        local quality = peer.quality[scope]
+        local rest = {quality[1] - counts[1], quality[3] - counts[2]}
+        for j, count in ipairs(counts) do
+            if rest[j] < 0 or previous and (count > previous[j] or rest[j] > remaining[j]) then return end
+            if peer.qualityWins then
+                local old = peer.qualityWins[scope][j]
+                if count < old then return end
+                if count > old then changed = true end
+            end
+        end
+        wins[scope], previous, remaining = counts, counts, rest
+    end
+    if not changed then return end
+    peer.qualityWins = wins
+    return true
+end
+
+function addon.acceptCrown(peer, text, now)
+    local numbers = companionCounts(peer, text, now, "C")
+    if not numbers then return end
     local crown, changed = {}, not peer.crown
     local previousWins, previousLosses, previousRolls
     for i, scope in ipairs(scopes) do
@@ -195,18 +236,17 @@ function addon.crownStatus(row)
         row.losses, row.losses == 1 and "loss" or "losses")
 end
 
--- Guild awards use reported rolls, not choices that never produced a number.
+-- Guild awards use either recorded dice or confirmed outcomes, depending on the rule.
 -- All rules are evaluated independently; a period can earn any subset.
 function addon.guildAwards(rows, localQuality, scope)
     local today = scope == "today"
-    local floors = {Need = today and 3 or 5, Greed = today and 3 or 5,
-        [3] = today and 2 or 3}
-    local greenFloor = today and 2 or 5
+    local floors = {Need = today and 3 or 5, Greed = today and 3 or 5}
+    local qualityWinFloor = 2
     local rules = {
         {id = "Need", title = "Need Champion", icon = 132965, description = "Highest Need average"},
         {id = "Greed", title = "Greed Champion", icon = 133785, description = "Highest Greed average"},
-        {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02", description = "Most Uncommon loot rolls", tip = ("Most Uncommon loot rolls, with at least %d recorded. The dice don't have to be pretty."):format(greenFloor)},
-        {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", description = "Highest Rare loot average"},
+        {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02", description = "Most Uncommon items won", tip = ("Win at least %d Uncommon items on Need or Greed. Contested and uncontested wins both count. Most items wins."):format(qualityWinFloor)},
+        {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", description = "Most contested Rare wins", tip = ("Win at least %d contested Need or Greed rolls for Rare loot. Uncontested wins don't count. Most wins takes the ribbon."):format(qualityWinFloor)},
         {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", description = "Most confirmed Epic Need losses", tip = "Lose at least two contested Need rolls for Epic loot. Most losses wins, regardless of the dice. Greed, unconfirmed rolls, and verified roll-offs do not count."},
         {id = "goblin", title = "Loot Goblin", icon = "Interface\\Buttons\\Button-Backpack-Up", description = "Most Need rolls", tip = "Most Need rolls, with at least two recorded."},
         {id = "greedOnly", title = "Greed Only", icon = 133785, description = "Most Greed rolls without rolling Need", tip = "Most Greed rolls among players with no recorded Need rolls. At least three Greed rolls."},
@@ -222,31 +262,29 @@ function addon.guildAwards(rows, localQuality, scope)
         local quality = row.isPlayer and localQuality or nil
         local n, g = row.Need.count or 0, row.Greed.count or 0
         local total, sum = n+g, (row.Need.sum or 0)+(row.Greed.sum or 0)
-        local counts = {Need = row.Need, Greed = row.Greed}
-        local hasQuality = false
+        local green, blue = qualityWins(quality or {})
+        if not row.isPlayer and row.qualityWins then green, blue = unpack(row.qualityWins) end
         for i, id in ipairs(qualities) do
-            local q = quality and quality[id]
-            if not row.isPlayer and row.quality then
-                q = {count = row.quality[2*i-1], sum = row.quality[2*i]}
-            end
-            counts[id] = q
-            if q and q.count > 0 then hasQuality = true end
+            local count = quality and quality[id] and quality[id].count
+                or not row.isPlayer and row.quality and row.quality[2*i-1]
+            if count and count > 0 then reporting = reporting + 1; break end
         end
-        if hasQuality then reporting = reporting + 1 end
         for _, award in ipairs(rules) do
             local id = award.id
-            local s = counts[id]
             local score, detail
             if floors[id] then
-                if s and (s.count or 0) >= floors[id] then
+                local s = row[id]
+                if (s.count or 0) >= floors[id] then
                     score = s.sum/s.count
                     detail = ("%.1f avg  •  %d rolls"):format(score, s.count)
                 end
             elseif id == 4 and row.epicLosses and row.epicLosses[1] >= 2 then
                 local count, sum = row.epicLosses[1], row.epicLosses[2]
                 score, detail = count, ("%d losses  •  %.1f avg on losses"):format(count, sum/count)
-            elseif id == 2 and s and s.count >= greenFloor then
-                score, detail = s.count, s.count .. " Uncommon rolls"
+            elseif id == 2 and green >= qualityWinFloor then
+                score, detail = green, green .. " Uncommon items won"
+            elseif id == 3 and blue >= qualityWinFloor then
+                score, detail = blue, blue .. " contested Rare wins"
             elseif id == "twoHats" and n == g and n >= 3 then
                 score, detail = n, ("%d Need  •  %d Greed"):format(n, g)
             elseif id == "toughLuck" and row.crown and row.losses >= 3 then
@@ -307,7 +345,7 @@ local spotlightGroups = {
     toughLuck = "contest", Need = "champion", Greed = "champion",
 }
 local spotlightOrder = {"perfect", "ones", "balance", "twoHats", "toughLuck", 4,
-    "vendor", "greedOnly", 2, 3, "goblin", "Need", "Greed"}
+    2, 3, "vendor", "greedOnly", "goblin", "Need", "Greed"}
 
 function addon.featuredAwards(earned)
     local first, second, bestScore
@@ -331,14 +369,15 @@ end
 
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
-    local function add(name, stats, received, quality, crown, epicLosses)
+    local function add(name, stats, received, quality, crown, epicLosses, winsByQuality)
         local need, greed = stats.Need or {}, stats.Greed or {}
         local count = (need.count or 0) + (greed.count or 0)
         local sum = (need.sum or 0) + (greed.sum or 0)
         local wins, losses = crown and crown[1] or 0, crown and crown[2] or 0
         rows[#rows + 1] = {name = name, quality = quality, isPlayer = name == player, received = received,
             Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
-            crown = crown, wins = wins, losses = losses, qualified = wins > 0 and losses == 0, epicLosses = epicLosses}
+            crown = crown, wins = wins, losses = losses, qualified = wins > 0 and losses == 0,
+            epicLosses = epicLosses, qualityWins = winsByQuality}
     end
     local record = db.records[key]
     add(player, addon.stats(db, key, scope, now, true), nil, nil, addon.crownStats(record, now, scope),
@@ -347,7 +386,8 @@ function addon.standings(db, key, player, roster, scope, now)
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
             add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
-                peer.crown and peer.crown[scope], peer.epicLosses and peer.epicLosses[scope])
+                peer.crown and peer.crown[scope], peer.epicLosses and peer.epicLosses[scope],
+                peer.qualityWins and peer.qualityWins[scope])
         end
     end
     table.sort(rows, function(a, b)

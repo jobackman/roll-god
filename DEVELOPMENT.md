@@ -181,7 +181,9 @@ packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
 scope order. Accept it only against a matching sender, UTC day and revision,
 with consistent counts and sums. A `C` companion contains only crown wins/losses
 by scope. An `E` companion contains count/sum pairs by scope for confirmed
-Epic Need losses, bounded by the snapshot's Need rolls. Both are bound to
+Epic Need losses, bounded by the snapshot's Need rolls. A `W` companion
+adds Uncommon items won (including solo wins) and contested Rare wins,
+bounded by the matching `A` report's counts. Outcome companions are bound to
 the same day and revision and can update when a delayed outcome arrives.
 A newer numeric snapshot replaces the companions. Clients without support
 for a companion still exchange numeric reports. Epic Curse uses retained
