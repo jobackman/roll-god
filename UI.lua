@@ -265,7 +265,7 @@ function addon.showGuildAward(card, award)
     card.tip = table.concat(lines, "\n")
 end
 
-local function buildOverview(f, openAwards)
+local function buildOverview(f, openAwards, openLuck)
     local o = CreateFrame("Frame", nil, f)
     o:SetPoint("TOPLEFT", 0, -12)
     o:SetPoint("BOTTOMRIGHT")
@@ -284,19 +284,13 @@ local function buildOverview(f, openAwards)
         link:SetScript("OnClick", openAwards)
         card.link = link
     end
-    label(o, "GameFontNormalLarge", 19, 365, 600):SetText("My Loot Rolls")
-    o.personal = {}
-    for i, data in ipairs({{"Natural 100s", 135907}, {"Natural 1s", 136129}, {"Hot Streak", 135805}}) do
-        local p = panel(o, 14 + (i-1)*223, 388, 218, 99)
-        label(p, "GameFontNormal", 4, 17, 210, "CENTER"):SetText(data[1])
-        local icon = p:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(34, 34)
-        icon:SetPoint("TOPLEFT", 48, -42)
-        icon:SetTexture(data[2])
-        p.value = label(p, "GameFontHighlightHuge", 96, 47, 105)
-        p.note = label(p, "GameFontHighlightSmall", 4, 78, 210, "CENTER")
-        o.personal[i] = p
-    end
+    label(o, "GameFontNormalLarge", 19, 365, 400):SetText("Your Roll Story")
+    o.openLuck = button(o, "My Luck", 582, 360, 96, openLuck)
+    local p = panel(o, 14, 388, 664, 99)
+    p.title = label(p, "GameFontNormalLarge", 20, 15, 624)
+    p.detail = label(p, "GameFontHighlight", 20, 41, 624)
+    p.latest = label(p, "GameFontHighlightSmall", 20, 71, 624)
+    o.rollStory = p
     return o
 end
 
@@ -311,6 +305,46 @@ local function personalStory(loot)
         return {135846, "Cold Snap", "Longest streak below 25", tostring(loot.bestCold),
             loot.bestCold .. " consecutive loot rolls", "Consecutive Need or Greed rolls below 25. Someone thaw these dice."}
     end
+end
+
+local function showRollStory(p, moment, latest, count)
+    local rolls = {}
+    for i, roll in ipairs(latest) do
+        local value = roll.value
+        local color = value > 75 and "|cffffd479" or (value < 25 and "|cffff9285" or "|cffffffff")
+        rolls[i] = ("|T%s:16:16|t %s%d|r"):format(addon.lootRollIcons[roll.kind], color, value)
+    end
+    local trail = table.concat(rolls, "     ")
+    p.latest:SetShown(moment ~= nil or (#latest > 0 and scope == "all"))
+    if not moment then
+        p.title:SetText(#latest > 0 and "Latest Loot Rolls" or
+            (count > 0 and "No recent loot rolls" or "No loot rolls yet"))
+        p.latest:SetText("Last 30 days")
+        local empty = scope == "today" and "No Need or Greed rolls today."
+            or (scope == "week" and "No Need or Greed rolls this week."
+            or "No Need or Greed rolls in the last 30 days.")
+        p.detail:SetText(#latest > 0 and trail or empty)
+        return
+    end
+    local roll = moment.roll
+    if moment.kind == "hot" then
+        p.title:SetText("Heating Up")
+        p.detail:SetText(("Your last %d loot rolls were all above 75."):format(moment.count))
+    else
+        local item = roll.item and (" on " .. roll.item) or ""
+        if moment.kind == "comeback" then
+            p.title:SetText("The Drought Is Over")
+            p.detail:SetText(("After %d contested losses, you won with a %d (%s)%s."):format(
+                moment.count, roll.value, roll.kind, item))
+        else
+            local won = moment.kind == "closeWin"
+            p.title:SetText(won and "By a Hair" or "So Close!")
+            p.detail:SetText(("Rolled %d (%s) and %s by 1%s."):format(
+                roll.value, roll.kind, won and "won" or "lost", item))
+        end
+    end
+    local recent = scope == "all" and "Latest (last 30 days)" or "Latest loot rolls"
+    p.latest:SetText(recent .. "   •   " .. trail)
 end
 
 local function overview(o, rows, stats, db, key, now)
@@ -359,11 +393,8 @@ local function overview(o, rows, stats, db, key, now)
             card.tip = nil
         end
     end
-    local values = loot and {loot.hundreds, loot.ones, loot.bestHot} or {}
-    for i, p in ipairs(o.personal) do
-        p.value:SetText(values[i] or "—")
-        p.note:SetText(i == 3 and "Consecutive rolls above 75" or (count .. " loot rolls"))
-    end
+    local moment, latest = addon.rollStory(db, db.records[key], scope, now)
+    showRollStory(o.rollStory, moment, latest, count)
 end
 
 function addon.windowData(period)
@@ -463,6 +494,9 @@ local function build()
         GameTooltip:Hide()
         page, f.guild.section = 2, "Awards"
         f.guild.awards.scroll:SetVerticalScroll(0)
+        refresh()
+    end, function()
+        page, f.luck.section, f.luck.selected = 3, "Distribution", "Loot"
         refresh()
     end)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)

@@ -45,6 +45,7 @@ local function describe(record, roll, id)
     local lines = {}
     if not id then lines[1] = roll.item or "Manual roll" end
     if roll.instance or roll.zone then lines[#lines+1] = roll.instance or roll.zone end
+    if addon.lootRollIcons[roll.kind] then lines[#lines+1] = "Choice: " .. roll.kind end
     if roll.outcome then
         lines[#lines+1] = ("%s  •  Winning roll: %d  •  %d numeric rolls"):format(results[roll.outcome], roll.winning, roll.competitors)
         if roll.outcome == "win" and roll.runner and roll.runner > 0 then
@@ -276,7 +277,8 @@ local function historyControls(list, label, button, divider, refresh)
         refresh()
     end)
     label(bar, "GameFontNormal", 24, 84, 250):SetText("Item / location")
-    for _, column in ipairs({{"Choice", 352}, {"Roll", 396}, {"Result", 511}, {"Date", 639}}) do
+    label(bar, "GameFontNormal", 288, 84, 64, "CENTER"):SetText("Choice")
+    for _, column in ipairs({{"Roll", 396}, {"Result", 511}, {"Date", 639}}) do
         label(bar, "GameFontNormal", column[2]-70, 84, 70, "RIGHT"):SetText(column[1])
     end
     divider(bar, 103, 624)
@@ -331,7 +333,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         local b = CreateFrame("Button", nil, list)
         b:SetSize(624, 30)
         b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-        b.cells = {label(b, "GameFontHighlight", 4, 8, 262), label(b, "GameFontHighlight", 268, 8, 64, "RIGHT"),
+        b.cells = {label(b, "GameFontHighlight", 4, 8, 262), label(b, "GameFontHighlight", 268, 8, 64, "CENTER"),
             label(b, "GameFontHighlight", 334, 8, 42, "RIGHT"), label(b, "GameFontHighlight", 381, 8, 110, "RIGHT"),
             label(b, "GameFontHighlightSmall", 495, 9, 124, "RIGHT")}
         b.action = button(b, "", 507, 3, 110, function() change(b.id) end)
@@ -443,7 +445,9 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
                 if b.id and not origin then
                     b.tip = b.tip .. (ignored and "\nRight-click to include this item." or "\nRight-click to ignore this item.")
                 end
-                cells = {roll.item or roll.instance or roll.zone or "Manual roll", roll.kind,
+                local icon = addon.lootRollIcons[roll.kind]
+                local choice = icon and ("|T%s:18:18|t"):format(icon) or roll.kind
+                cells = {roll.item or roll.instance or roll.zone or "Manual roll", choice,
                     roll.value > 0 and roll.value or "—", results[roll.outcome] or (roll.kind == "Manual" and "" or "—"), date("%b %d %H:%M", roll.at)}
             elseif row and editing then
                 b.id = row

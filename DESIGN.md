@@ -51,6 +51,13 @@ contest, or champion). Clicking a guild award opens Guild → Awards. Fill spare
 slots with personal loot stories such as hitting both natural extremes or a cold
 streak, falling back to basic loot stats; do not show unearned guild awards.
 
+Follow the spotlight with **Your Roll Story**: the newest standout contest
+among the last 20 eligible loot rolls in the selected period (a one-point
+margin or a win after three contested losses), or an active hot streak if
+there's no standout contest. Show up to five rolls oldest to newest, each
+paired with the native Need dice or Greed coin, or a quiet empty state. All Time uses the last 30 days of retained detail. Link to the
+Loot distribution in My Luck without changing the selected period.
+
 ```text
  (portrait)                 Roll God                         [X]
  ┌──────────────────────────────────────────────────────────┐
@@ -62,9 +69,12 @@ streak, falling back to basic loot stats; do not show unearned guild awards.
  │ Guild or personal spotlight                             │
  │ Featured award             │ Featured award              │
  └────────────────────────────┴─────────────────────────────┘
- ┌──────────────────┬──────────────────┬────────────────────┐
- │ Natural 100s     │ Natural 1s       │ Hot Streak         │
- └──────────────────┴──────────────────┴────────────────────┘
+ Your Roll Story                                   [My Luck]
+ ┌──────────────────────────────────────────────────────────┐
+ │ So Close!                                                │
+ │ Rolled 96 (Need) and lost by 1 on [Item].                 │
+ │ Latest loot rolls  •  [die] 18  [coin] 42  [die] 81        │
+ └──────────────────────────────────────────────────────────┘
  Reporting guildmates · Loot rolls · Last update               [Cog]
  [Today] [This Week] [All Time]
 ```

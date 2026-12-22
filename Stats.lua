@@ -288,6 +288,48 @@ function addon.contestStats(db, record, scope, now, highlightKind)
     return s
 end
 
+-- The Overview is a snapshot, not another lifetime leaderboard.
+function addon.rollStory(db, record, scope, now)
+    local since = math.max(addon.historySince(scope, now), addon.historySince("all", now))
+    local rows, recent, latest = record and record.history or {}, {}, {}
+    for i = #rows, 1, -1 do
+        local row = rows[i]
+        local at, kind, value = addon.rollFields(row)
+        if at < since then break end
+        if at <= now and (kind == "Need" or kind == "Greed") and value > 0
+            and not addon.ignored(db, addon.itemID(addon.rowItem(record, row))) then
+            recent[#recent+1] = row
+            if #latest < 5 then table.insert(latest, 1, {kind = kind, value = value}) end
+            if #recent == 20 then break end
+        end
+    end
+
+    local moment, losses, hot = nil, 0, 0
+    for i = #recent, 1, -1 do
+        local row = recent[i]
+        local _, _, value, outcome = addon.rollFields(row)
+        hot = value > 75 and hot + 1 or 0
+        if outcome == "win" or outcome == "loss" then
+            local roll = addon.readRoll(record, row)
+            if outcome == "win" then
+                if losses >= 3 then
+                    moment = {kind = "comeback", roll = roll, count = losses}
+                elseif roll.runner and roll.runner > 0 and value - roll.runner == 1 then
+                    moment = {kind = "closeWin", roll = roll}
+                end
+                losses = 0
+            else
+                if roll.winning and roll.winning - value == 1 then
+                    moment = {kind = "closeLoss", roll = roll}
+                end
+                losses = losses + 1
+            end
+        end
+    end
+    if not moment and hot >= 3 then moment = {kind = "hot", count = hot} end
+    return moment, latest
+end
+
 function addon.updateItemStreak(item, outcome)
     if outcome == "loss" then
         item.streak = (item.streak or 0)+1

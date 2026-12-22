@@ -2,6 +2,12 @@ local _, addon = ...
 local scopes = { "all", "week", "today" }
 local kinds = { "Need", "Greed", "Manual" }
 
+-- Native group loot button art, shared by roll trails, standings, and awards.
+addon.lootRollIcons = {
+    Need = [[Interface\Buttons\UI-GroupLoot-Dice-Up]],
+    Greed = [[Interface\Buttons\UI-GroupLoot-Coin-Up]],
+}
+
 local function week(day)
     return day - (day + 3) % 7
 end
@@ -243,8 +249,8 @@ function addon.guildAwards(rows, localQuality, scope)
     local floors = {Need = today and 3 or 5, Greed = today and 3 or 5}
     local qualityWinFloor = 2
     local rules = {
-        {id = "Need", title = "Need Champion", icon = 132965, description = "Highest Need average"},
-        {id = "Greed", title = "Greed Champion", icon = 133785, description = "Highest Greed average"},
+        {id = "Need", title = "Need Champion", icon = addon.lootRollIcons.Need, description = "Highest Need average"},
+        {id = "Greed", title = "Greed Champion", icon = addon.lootRollIcons.Greed, description = "Highest Greed average"},
         {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02", description = "Most Uncommon items won", tip = ("Win at least %d Uncommon items on Need or Greed. Contested and uncontested wins both count. Most items wins."):format(qualityWinFloor)},
         {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", description = "Most contested Rare wins", tip = ("Win at least %d contested Need or Greed rolls for Rare loot. Uncontested wins don't count. Most wins takes the ribbon."):format(qualityWinFloor)},
         {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", description = "Most confirmed Epic Need losses", tip = "Lose at least two contested Need rolls for Epic loot. Most losses wins, regardless of the dice. Greed, unconfirmed rolls, and verified roll-offs do not count."},

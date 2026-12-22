@@ -27,6 +27,8 @@ test("chat and loot history merge; personal ignore is reversible from History an
         window.tabs[5]:OnMouseUp("LeftButton", true)
         assertEquals("Need priority", list.entries[1].cells[4]:GetText())
         assertEquals("Lost", list.entries[2].cells[4]:GetText())
+        assert(list.entries[2].cells[2]:GetText():find("UI-GroupLoot-Coin-Up", 1, true))
+        assert(list.entries[2].tip:find("Choice: Greed", 1, true))
         list.entries[2]:Click("LeftButton")
         assert(list.detail:IsShown())
         assertEquals("Other", list.detail.rows[1][1]:GetText())

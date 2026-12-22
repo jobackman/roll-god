@@ -1,9 +1,9 @@
 local _, addon = ...
 local columns = {
-    {"rank", "Rank", 0, 39}, {"name", "Player", 39, 114},
-    {"count", "Rolls", 153, 43}, {"average", "Avg", 196, 43},
-    {"Need", "Need", 239, 48, "Sort by average Need roll"},
-    {"Greed", "Greed", 287, 48, "Sort by average Greed roll"},
+    {"rank", "Rank", 0, 45}, {"name", "Player", 45, 118},
+    {"count", "Rolls", 163, 43}, {"average", "Avg", 206, 43},
+    {"Need", "Need", 249, 43, "Sort by average Need roll"},
+    {"Greed", "Greed", 292, 43, "Sort by average Greed roll"},
     {"wins", "Won", 335, 50},
 }
 local medals = {"ffffd159", "ffd2dfed", "ffdf9d67"}
@@ -87,9 +87,9 @@ local function details(view, panel, label, divider)
     split.tip = "Bars show the raw average for each roll type on a scale of 0 to 100."
     local average = label(split, "GameFontNormal", 10, 15, 220, "CENTER")
     divider(split, 37, 220)
-    local function category(kind, icon, y)
+    local function category(kind, y)
         local art = split:CreateTexture(nil, "ARTWORK")
-        art:SetTexture(icon)
+        art:SetTexture(addon.lootRollIcons[kind])
         art:SetSize(35, 35)
         art:SetPoint("TOPLEFT", 19, -y)
         label(split, "GameFontNormal", 64, y, 80):SetText(kind)
@@ -104,8 +104,8 @@ local function details(view, panel, label, divider)
             bar((raw or 0)/100)
         end
     end
-    local need = category("Need", 132965, 58)
-    local greed = category("Greed", 133785, 143)
+    local need = category("Need", 58)
+    local greed = category("Greed", 143)
     return function(row)
         summary:SetShown(row ~= nil)
         split:SetShown(row ~= nil)
@@ -317,7 +317,15 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     for _, column in ipairs(columns) do
         local field, text, x, width, tip = unpack(column)
         local b = selectable(list, 13+x, 39, width, 29)
-        label(b, "GameFontNormal", 0, 8, width-10, field == "name" and "LEFT" or "CENTER"):SetText(text)
+        local icon = addon.lootRollIcons[field]
+        if icon then
+            local art = b:CreateTexture(nil, "ARTWORK")
+            art:SetTexture(icon)
+            art:SetSize(22, 22)
+            art:SetPoint("CENTER", -5, 0)
+        else
+            label(b, "GameFontNormal", 0, 8, width-10, field == "name" and "LEFT" or "CENTER"):SetText(text)
+        end
         b.arrow = b:CreateTexture(nil, "ARTWORK")
         b.arrow:SetAtlas("auctionhouse-ui-sortarrow")
         b.arrow:SetSize(9, 9)
