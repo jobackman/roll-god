@@ -28,7 +28,7 @@ Start with these designs, then consider variants after a guild night. Use origin
 
 ## Local chat recaps
 
-Each live celebration adds one line to the default chat window with the roller, the item, the result, and a **[Replay]** link. Clicking it restarts the banner on that client, using the existing display and sound settings. It doesn’t post another recap, record another roll, or send anything over the network. The last 100 recaps are replayable until reload. Previews don’t add chat lines.
+Each live celebration adds one line to the default chat window with the roller, the item, the result, and a **[Replay]** link. Clicking it restarts the banner on that client, using the existing display and sound settings. It doesn’t post another recap, record another roll, or send anything over the network. The last 100 recaps are replayable until reload. Development previews add a clearly labeled **[Roll God Preview]** recap and exercise the same replay link without recording or sharing a roll.
 
 ## Guild delivery
 

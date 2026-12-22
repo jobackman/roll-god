@@ -7,7 +7,7 @@ function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
     if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
     divider(content, y, 598)
     label(content, "GameFontNormalLarge", 20, y+18, 430):SetText("Celebration previews")
-    label(content, "GameFontHighlightSmall", 25, y+44, 594):SetText("Development only. Previews never record a roll or send a guild message.")
+    label(content, "GameFontHighlightSmall", 25, y+44, 594):SetText("Development only. Try the Replay link in chat; nothing is recorded or shared.")
     f.previews = {}
     local previews = {{"one", "Natural 1", 88}, {"guildOne", "Guildmate 1", 99}, {"hundred", "Natural 100", 102},
         {"win", "Tie win", 77}, {"loss", "Tie loss", 77}, {"showdown", "Showdown", 96}}
@@ -15,7 +15,7 @@ function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
     for _, preview in ipairs(previews) do
         local kind, text, width = unpack(preview)
         f.previews[kind] = button(content, text, x, y+68, width, function()
-            addon.showCelebration({kind = kind, roller = "Johan", opponent = "Mira Stormhand",
+            addon.announceCelebration({kind = kind, roller = "Johan", opponent = "Mira Stormhand",
                 item = item, preview = true})
         end)
         x = x + width + 6

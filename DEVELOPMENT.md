@@ -108,7 +108,9 @@ With guild sharing enabled on both clients, online guildmates running the new
 version receive a live banner and their own local recap. In `/rollgod settings`
 → **Roll celebrations**, you can hide personal and guildmate banners and recaps,
 or mute their sounds independently. In a checkout, scroll further to
-**Celebration previews** to try all six styles without sending a guild message.
+**Celebration previews** to try all six styles. Each adds a **[Roll God Preview]**
+chat line with the real **[Replay]** link, without recording a roll or sending a
+guild message.
 `tests/guild-celebrations.lua` exercises the wire path and the recipient's chat
 and replay. Actual delivery and timing still need a two-client Forever check.
 The two natural-1 banners share the human male `/cry`; **Tie win** and

@@ -376,9 +376,9 @@ function addon.showCelebration(data)
     showNext()
 end
 
--- Use this for each live event when it is first delivered, not for previews or replays.
+-- Add one local recap for a new celebration or preview, never for a replay.
 function addon.announceCelebration(data)
-    if not displayEnabled(data) then return end
+    if not data.preview and not displayEnabled(data) then return end
     local kind = data.kind
     local summary
     if kind == "one" or kind == "guildOne" then
@@ -394,8 +394,9 @@ function addon.announceCelebration(data)
     replayID = replayID + 1
     replays[replayID] = data
     replays[replayID - replayLimit] = nil
-    DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[Roll God]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
-        :format(data.roller, summary, data.item, replayPrefix, replayID))
+    local tag = data.preview and "Roll God Preview" or "Roll God"
+    DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[%s]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
+        :format(tag, data.roller, summary, data.item, replayPrefix, replayID))
     addon.showCelebration(data)
 end
 
@@ -405,7 +406,7 @@ EventRegistry:RegisterCallback("SetItemRef", function(_, link, _, button)
     if not id or not RollGodDB then return end
     local data = replays[id]
     if data then
-        if displayEnabled(data) then show(data) end
+        if data.preview or displayEnabled(data) then show(data) end
     elseif id >= 1 and id <= replayID then
         DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Roll God]|r That replay is no longer available.")
     end

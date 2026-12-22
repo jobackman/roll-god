@@ -2,24 +2,29 @@ local fixtureID, fixtureName = 13368, "Bonescraper"
 local fixtureRef = "item:" .. fixtureID
 local fixtureLink = "|cff0070dd|H" .. fixtureRef .. "|h[" .. fixtureName .. "]|h|r"
 
-test("settings previews roll banners without recording or sharing", function()
+test("settings previews add local replays without recording or sharing", function()
     SlashCmdList.ROLLGOD("settings")
     local window = RollGodFrame
     local settings = window.list.settings
     settings.scroll:SetVerticalScroll(settings.scroll:GetVerticalScrollRange())
-    local send = C_ChatInfo.SendAddonMessage
-    local records = RollGodDB.records
+    local send, addMessage = C_ChatInfo.SendAddonMessage, DEFAULT_CHAT_FRAME.AddMessage
+    local records, personal, guild = RollGodDB.records, RollGodDB.celebrations, RollGodDB.guildCelebrations
+    local messages = {}
     local trap = setmetatable({}, {
         __index = function() error("preview accessed roll records") end,
         __newindex = function() error("preview wrote a roll record") end,
     })
     local ok, err = pcall(function()
         C_ChatInfo.SendAddonMessage = function() error("preview sent a guild message") end
-        RollGodDB.records = trap
-        for _, example in ipairs({{"one", "YOU DIED"}, {"guildOne", "Johan"}, {"hundred", "NOT EVEN CLOSE"},
+        DEFAULT_CHAT_FRAME.AddMessage = function(_, text) messages[#messages+1] = text end
+        RollGodDB.records, RollGodDB.celebrations, RollGodDB.guildCelebrations = trap, false, false
+        for i, example in ipairs({{"one", "YOU DIED"}, {"guildOne", "Johan"}, {"hundred", "NOT EVEN CLOSE"},
             {"win", "NEVER IN DOUBT", "right"}, {"loss", "100 WASN’T ENOUGH", "left"},
             {"showdown", "JOHAN WINS", "right"}}) do
             settings.previews[example[1]]:Click()
+            assertEquals(i, #messages)
+            assert(messages[i]:find("[Roll God Preview]", 1, true))
+            assert(messages[i]:find(fixtureLink, 1, true))
             local f = RollGodCelebrationBanner
             assert(f:IsShown() and f:IsMouseEnabled())
             local point, parent, relativePoint, x, y = f:GetPoint()
@@ -117,9 +122,17 @@ test("settings previews roll banners without recording or sharing", function()
         assert(f.left.glow:IsShown())
         window:Hide()
         assert(not f:IsShown() and not f:GetScript("OnUpdate"))
+        local count = #messages
+        local text, link = messages[count]:match("(|H(addon:RollGod:celebration:%d+)|h%[Replay%]|h)")
+        assert(link)
+        SetItemRef(link, text, "LeftButton", DEFAULT_CHAT_FRAME)
+        assert(f:IsShown() and f.preview)
+        assertEquals("hundred", f.kind)
+        assertEquals(count, #messages)
+        f:Hide()
     end)
-    RollGodDB.records = records
-    C_ChatInfo.SendAddonMessage = send
+    RollGodDB.records, RollGodDB.celebrations, RollGodDB.guildCelebrations = records, personal, guild
+    C_ChatInfo.SendAddonMessage, DEFAULT_CHAT_FRAME.AddMessage = send, addMessage
     window:Hide()
     assert(ok, err)
 end)
