@@ -2,7 +2,8 @@
 local now = 21004 * 86400 + 100 -- Monday UTC
 local names = { "Lucy On", "Lucy Off" }
 local function client(index)
-    local c = { name = names[index], guild = "Realm:Guild", db = {}, queue = {}, sent = {}, roster = names }
+    -- Epic Loot has its own three-client transport spec.
+    local c = { name = names[index], guild = "Realm:Guild", db = {shareEpicLoot = false}, queue = {}, sent = {}, roster = names }
     local env = setmetatable({
         RollGodDB = c.db,
         issecretvalue = function(value) return c.protected ~= nil and value == c.protected end,

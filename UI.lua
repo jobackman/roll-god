@@ -388,7 +388,7 @@ local function refresh()
         detail = found
     end
     if f.list.origin and not detail then f.list.origin, f.list.selected = nil, nil end
-    f.period:SetShown(page <= 3 and not detail)
+    f.period:SetShown(page <= 3 and not detail and not (page == 2 and f.guild.section == "Epic Loot"))
     f.overview:SetShown(page == 1)
     f.luck:SetShown(page == 3 and not detail)
     f.adventures:SetShown(page == 4 and not detail)

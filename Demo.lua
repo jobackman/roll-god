@@ -11,12 +11,28 @@ local instances = {"Molten Core", "Stratholme", "Stratholme", "Blackrock Depths"
 local items = {"|cnIQ3:|Hitem:13368|h[Bonescraper]|h|r", "|cnIQ2:|Hitem:2776|h[Gold Ore]|h|r",
     "|cnIQ3:|Hitem:16709|h[Shadowcraft Pants]|h|r", "|cnIQ3:|Hitem:22411|h[Helm of the Executioner]|h|r",
     "|cnIQ2:|Hitem:12808|h[Essence of Undeath]|h|r"}
+-- Hours ago, item ID, reporter, instance, signature, Need roll, winning roll,
+-- won, opponent count, and packed anonymous rolls.
+local epicReports = {
+    -- Two guildmates independently reporting the same Brutality Blade drop.
+    {1, 18832, 3, "Molten Core", "R409.9", 89, 94, false, 5, "9482736240"},
+    {1, 18832, 2, "Molten Core", "R409.9", 94, 94, true, 5, "8982736240"},
+    -- A different copy from a previous evening, in a separate contest.
+    {26, 18832, 2, "Molten Core", "R409.9", 91, 91, true, 2, "8056"},
+    {1.2, 17063, 3, "Molten Core", "R409.9", 81, 93, false, 3, "937652"},
+    {1.5, 17103, 1, "Molten Core", "R409.9", 99, 99, true, 2, "9155"},
+    {2, 18821, 4, "Molten Core", "R409.9", 68, 96, false, 4, "96857247"},
+    {25, 13335, 7, "Stratholme", "D329.1", 92, 92, true, 0, ""},
+    {50, 19395, 5, "Blackwing Lair", "R469.9", 87, 100, false, 5, "0093715842"},
+    {51, 19379, 6, "Blackwing Lair", "R469.9", 97, 97, true, 9, "929188807369644830"},
+    {74, 11726, 8, "Blackrock Depths", "D230.1", 79, 79, true, 1, "44"},
+}
 local active, menu
 
 local function build(mode)
     local player = GetUnitName("player", true)
     local key = "demo:" .. mode
-    local db = {records = {}, peers = {[key] = {}}, runs = {}}
+    local db = {demo = true, records = {}, peers = {[key] = {}}, runs = {}, epicLoot = {[key] = {}}}
     local roster = {}
     -- Anchor the sample at the end of a completed UTC week, even on Monday morning.
     local day = math.floor(GetServerTime()/86400) - 1
@@ -60,6 +76,16 @@ local function build(mode)
                         low and 19 or 0, chase and 2 or 0, rematch and 84 or 0}
                 end
             end
+        end
+    end
+    for serial, sample in ipairs(epicReports) do
+        local hours, item, reporter, place, signature, value, winning, won, opponents, dice = unpack(sample)
+        local author, at = names[reporter], math.floor(now - hours*3600)
+        if roster[author] then
+            local id = author .. ":" .. at .. ":" .. serial
+            db.epicLoot[key][id] = {id = id, author = author, at = at, serial = serial, item = item,
+                place = place, signature = signature, value = value, winning = winning, won = won == true,
+                opponents = opponents, dice = dice}
         end
     end
     local offsets = {0, 1, 1, 2, 4, 6, 9, 14, 21}

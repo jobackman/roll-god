@@ -436,7 +436,7 @@ function addon.record(db, key, roll)
                 if row[8] or not roll.outcome or row[3] ~= roll.value
                     or addon.itemID(addon.rowItem(record, row)) ~= addon.itemID(roll.item) then return end
                 addon.attachResult(record, row, roll)
-                return "updated"
+                return "updated", row
             end
         end
     end
@@ -448,11 +448,11 @@ function addon.record(db, key, roll)
         runRoll(run, roll)
     end
     indexItem(record, roll)
-    addon.appendRoll(record, roll)
-    if roll.value == 0 then return "updated" end -- priority loss, not a bad roll
+    local row = addon.appendRoll(record, roll)
+    if roll.value == 0 then return "updated", row end -- priority loss, not a bad roll
     accumulate(record.totals, roll.kind, roll.value)
     record.revision = record.revision + 1
-    return "new"
+    return "new", row
 end
 
 local function subtract(totals, kind, contribution)

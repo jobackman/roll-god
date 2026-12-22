@@ -14,6 +14,94 @@ local function canonical(name)
     return name
 end
 
+local function epicEnabled(state)
+    return state and registered and active == state and state.key == guildKey()
+        and RollGodDB.sharing ~= false and RollGodDB.shareEpicLoot ~= false
+end
+
+local function epicSend(text)
+    return C_ChatInfo.SendAddonMessage(prefix, text, "GUILD") == Enum.SendAddonMessageResult.Success
+end
+
+-- Pace catch-up separately from standings. Overhearing a valid copy cancels
+-- our queued copy so multiple guild caches don't all replay the same report.
+local function pumpEpic(state, delay)
+    if state.epicPending or not next(state.epicQueue) then return end
+    state.epicPending = true
+    C_Timer.After(delay, function()
+        state.epicPending = false
+        if not epicEnabled(state) then state.epicQueue = {}; return end
+        local now, report = math.floor(GetServerTime()), nil
+        local rows = addon.epicRows(RollGodDB, state.key, now)
+        for _, r in ipairs(rows) do
+            if state.epicQueue[r.id] ~= nil and state.roster[r.author] then report = r; break end
+        end
+        if not report then state.epicQueue = {}; return end
+        local retried = state.epicQueue[report.id]
+        if epicSend(addon.encodeEpicLoot(report)) or retried then
+            state.epicQueue[report.id] = nil
+        else
+            state.epicQueue[report.id] = true
+        end
+        pumpEpic(state, retried and 4 or 2)
+    end)
+end
+
+local function requestEpic(state)
+    if not epicEnabled(state) then return end
+    C_Timer.After(6 + math.random() * 4, function()
+        if epicEnabled(state) then epicSend("J?") end
+    end)
+end
+
+local function queueEpicHistory(state)
+    local reports = addon.backfillEpicLoot(RollGodDB, state.key, state.player, math.floor(GetServerTime()))
+    RollGodDB.epicBackfilled = RollGodDB.epicBackfilled or {}
+    RollGodDB.epicBackfilled[state.key] = true
+    for _, r in ipairs(reports) do state.epicQueue[r.id] = false end
+    pumpEpic(state, 2)
+    return #reports
+end
+
+local function backfillOnce(state)
+    if not epicEnabled(state) or state.epicBackfillPending
+        or (RollGodDB.epicBackfilled and RollGodDB.epicBackfilled[state.key]) then return end
+    state.epicBackfillPending = true
+    C_Timer.After(5 + math.random() * 3, function()
+        state.epicBackfillPending = false
+        if epicEnabled(state) and not (RollGodDB.epicBackfilled and RollGodDB.epicBackfilled[state.key]) then
+            if queueEpicHistory(state) > 0 then addon.invalidateWindow() end
+        end
+    end)
+end
+
+function addon.epicSharing(enabled)
+    RollGodDB.shareEpicLoot = enabled
+    if enabled then
+        requestEpic(active)
+        backfillOnce(active)
+    elseif active then active.epicQueue = {} end
+end
+
+function addon.shareEpicResult(key, roll, row)
+    if not epicEnabled(active) or key ~= active.key then return end
+    local r = addon.recordEpicLoot(RollGodDB, key, active.player, roll, addon.currentRun(RollGodDB), row)
+    if r then
+        active.epicQueue[r.id] = false
+        pumpEpic(active, 2)
+    end
+end
+
+function addon.shareEpicHistory()
+    if RollGodDB.sharing == false or RollGodDB.shareEpicLoot == false then
+        return "Enable Epic Loot sharing first."
+    end
+    if not epicEnabled(active) then return "Guild sync isn't ready yet." end
+    local count = queueEpicHistory(active)
+    if count == 0 then return "No unshared epic Need results from recorded visits in the last 7 days." end
+    return ("Queued %d recent epic Need %s for guild sharing."):format(count, count == 1 and "result" or "results")
+end
+
 -- A queued send belongs to one guild session. Build the packet at send time
 -- so a burst of rolls, login requests or both costs only one snapshot.
 local function schedule(state, delay)
@@ -79,8 +167,10 @@ function addon.refreshGuild()
         active.roster = roster
         return
     end
-    active = { key = key, player = player, roster = roster, hello = true, nextSend = 0 }
+    active = { key = key, player = player, roster = roster, hello = true, nextSend = 0, epicQueue = {}, epicAnswered = {} }
     if registered then schedule(active, 1 + math.random() * 3) end
+    requestEpic(active)
+    backfillOnce(active)
 end
 
 function addon.startSync()
@@ -104,6 +194,24 @@ function addon.receive(channelPrefix, text, channel, sender)
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
     local now = math.floor(GetServerTime())
+    if type(text) == "string" and (text == "J?" or text:match("^J[12]:")) then
+        if not epicEnabled(active) then return end
+        if text == "J?" then
+            local answered = active.epicAnswered[name]
+            if answered and now - answered < 45 then return end
+            active.epicAnswered[name] = now
+            for _, r in ipairs(addon.epicRows(RollGodDB, active.key, now)) do
+                if r.author ~= name and active.roster[r.author] and active.epicQueue[r.id] == nil then
+                    active.epicQueue[r.id] = false
+                end
+            end
+            pumpEpic(active, 2 + math.random() * 5)
+            return
+        end
+        local report, id = addon.receiveEpicLoot(RollGodDB, active, name, text, now)
+        if id then active.epicQueue[id] = nil end
+        return report ~= nil
+    end
     if type(text) == "string" and text:match("^[QR]:") then
         local request, changed = addon.receiveRun(active.key, name, text, now)
         if request then schedule(active, 1 + math.random() * 4) end
@@ -147,6 +255,8 @@ function addon.syncCommand(arg)
         RollGodDB.sharing = true
         addon.refreshGuild()
         if active and registered then active.hello = true; schedule(active, 1) end
+        requestEpic(active)
+        backfillOnce(active)
     elseif arg:match("^forget .+") then
         local peers = RollGodDB.peers[guildKey()] or {}
         for name in pairs(peers) do

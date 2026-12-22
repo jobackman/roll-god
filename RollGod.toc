@@ -20,6 +20,7 @@ Runs.lua
 RunSync.lua
 StoryAwards.lua
 Competition.lua
+EpicLoot.lua
 Sync.lua
 Core.lua
 Launchers.lua

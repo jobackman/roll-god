@@ -148,6 +148,139 @@ local function buildAwards(parent, panel, label)
     return f
 end
 
+local function buildEpicLoot(view, panel, label, divider, refresh)
+    local win, loss = "|cff88dd99", "|cffff9288"
+    local f = CreateFrame("Frame", nil, view)
+    f:SetAllPoints()
+    local list = panel(f, 14, 93, 419, 406)
+    local detail = panel(f, 437, 93, 241, 406)
+    label(list, "GameFontNormalLarge", 15, 14, 190):SetText("Reported epic loot")
+    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("Need rolls  •  Last 7 days  •  Select a contest to see reports")
+    divider(list, 60, 389)
+    local empty = label(list, "GameFontDisable", 15, 97, 389, "CENTER")
+    local status = label(list, "GameFontHighlightSmall", 15, 374, 389, "CENTER")
+    local function makeRow(parent, width)
+        local b = selectable(parent, 0, 0, width, 48)
+        addon.itemButton(b, nil, function(self) f.selected = self.row; refresh() end)
+        b.item = label(b, "GameFontHighlight", 4, 5, width - 172)
+        b.reporters = label(b, "GameFontHighlight", width - 165, 6, 160, "RIGHT")
+        b.context = label(b, "GameFontHighlightSmall", 4, 29, width - 10)
+        b.glow = b:CreateTexture(nil, "BACKGROUND")
+        b.glow:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+        b.glow:SetAllPoints()
+        b.glow:SetVertexColor(.81, .63, .34, .6)
+        return b
+    end
+    local function updateRow(b, group)
+        local r = group.reports[1]
+        b.row = group.id
+        b.glow:SetShown(b.row == f.openGroup)
+        b.item:SetText(addon.itemDisplay(b, nil, r.item, 18))
+        local names, seen = {}, {}
+        for _, report in ipairs(group.reports) do
+            if not seen[report.author] then
+                names[#names + 1] = (report.won and win or loss) .. report.author .. "|r"
+                seen[report.author] = true
+            end
+        end
+        for n = math.min(2, #names), 1, -1 do
+            local extra = #names > n and (" +" .. (#names - n)) or ""
+            b.reporters:SetText(table.concat(names, ", ", 1, n) .. extra)
+            local measure = b.reporters.GetUnboundedStringWidth or b.reporters.GetStringWidth
+            if not measure or measure(b.reporters) <= b.reporters:GetWidth() then break end
+        end
+        b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at))
+        b.tip = win .. "Won|r  •  " .. loss .. "Lost|r\nClick to see the contest details. Shift-click to link the item."
+    end
+    f.scroll, f.entries = addon.scrollRows(list, 12, 67, 379, 292, 49, makeRow, updateRow)
+    label(detail, "GameFontNormalLarge", 13, 14, 214):SetText("Need reports")
+    divider(detail, 39, 215)
+    local item = CreateFrame("Button", nil, detail)
+    item:SetPoint("TOPLEFT", 13, -51)
+    item:SetSize(213, 23)
+    addon.itemButton(item)
+    local itemText = label(item, "GameFontHighlight", 0, 0, 212)
+    local place = label(detail, "GameFontHighlight", 13, 80, 214)
+    local difficulty = label(detail, "GameFontHighlightSmall", 13, 103, 214)
+    divider(detail, 124, 215)
+    local rolls = selectable(detail, 13, 130, 212, 43)
+    rolls.title = label(rolls, "GameFontNormal", 0, 4, 212)
+    rolls.values = label(rolls, "GameFontHighlightSmall", 0, 23, 212)
+    f.rolls = rolls
+    local function showRolls(r)
+        local dice, total = addon.epicDice(r), r.opponents and r.opponents + 1
+        -- A confirmed loss identifies the winning die even if an old or
+        -- partial report lacks its opponent list. Don't count it twice.
+        if not r.won and (not total or #dice + 1 < total) then
+            local present = false
+            for _, die in ipairs(dice) do
+                if tonumber(die) == r.winning then present = true; break end
+            end
+            if not present then dice[#dice + 1] = tostring(r.winning) end
+        end
+        dice[#dice + 1] = tostring(r.value)
+        table.sort(dice, function(a, b) return tonumber(a) > tonumber(b) end)
+        local title = not total and "Rolls (total unknown)"
+            or total == 1 and "Rolls (1, uncontested)"
+            or #dice < total and ("Rolls (%d of %d known)"):format(#dice, total)
+            or ("Rolls (%d total)"):format(total)
+        rolls.title:SetText(title)
+        rolls.values:SetText(table.concat(dice, ", ", 1, math.min(8, #dice)) .. (#dice > 8 and " …" or ""))
+        rolls.tip = title .. "\n" .. table.concat(dice, ", ")
+    end
+    divider(detail, 179, 215)
+    local function makeReport(parent, width)
+        local b = selectable(parent, 0, 0, width, 41)
+        b.author = label(b, "GameFontNormal", 0, 3, width - 31)
+        b.roll = label(b, "GameFontHighlight", width - 29, 3, 29, "RIGHT")
+        b.result = label(b, "GameFontHighlightSmall", 0, 21, width)
+        divider(b, 38, width)
+        return b
+    end
+    f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 42, makeReport, function(b, r)
+        b.author:SetText(r.author)
+        b.roll:SetText(r.value)
+        b.result:SetText(r.won and (win .. "Won|r") or (loss .. "Lost|r  •  Winner rolled " .. r.winning))
+        b.tip = date("%b %d %H:%M", r.at)
+    end)
+    local coverage = label(detail, "GameFontHighlightSmall", 13, 362, 214)
+    coverage:SetWordWrap(true)
+
+    function f:render(db, key, now)
+        if self.key ~= key then
+            self.key, self.selected = key, nil
+            self.scroll:SetVerticalScroll(0)
+        end
+        local groups, byID = addon.epicContests(db, key, now)
+        local chosen = self.selected and byID[self.selected] or groups[1]
+        local openGroup = chosen and chosen.id
+        if key ~= self.reportKey or openGroup ~= self.openGroup then
+            self.reportKey, self.openGroup = key, openGroup
+            self.reportScroll:SetVerticalScroll(0)
+        end
+        empty:SetShown(not chosen)
+        empty:SetText("No confirmed epic Need reports yet.")
+        detail:SetShown(chosen ~= nil)
+        status:SetText(db.demo and "Demo reports only  •  Nothing is shared"
+            or db.sharing == false and "Guild sharing is off  •  Saved reports only"
+            or db.shareEpicLoot == false and "Epic Loot sharing is off  •  Saved reports only"
+            or "Sharing enabled  •  Manage in Settings")
+        self.scroll:render(groups)
+        if not chosen then return end
+        local latest = chosen.reports[1]
+        itemText:SetText(addon.itemDisplay(item, nil, latest.item, 18))
+        local difficultyID = tonumber(latest.signature:match("%.(%d+)$"))
+        local difficultyName = GetDifficultyInfo and GetDifficultyInfo(difficultyID)
+        place:SetText(latest.place)
+        difficulty:SetText(difficultyName or "")
+        coverage:SetText(#chosen.reports > 1 and "Likely same contest: matching dice and time. Hover Rolls for all available dice."
+            or "Hover Rolls for all available dice, or a report for its time.")
+        showRolls(latest)
+        self.reportScroll:render(chosen.reports)
+    end
+    return f
+end
+
 function addon.buildGuild(parent, panel, label, button, divider, refresh)
     local view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints()
@@ -155,7 +288,9 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     view.section = "Standings"
     view.standingsTab = tab("Standings", 115, 98)
     view.awardsTab = tab("Awards", 215, 83)
+    view.epicTab = tab("Epic Loot", 300, 91)
     view.awards = buildAwards(view, panel, label)
+    view.epic = buildEpicLoot(view, panel, label, divider, refresh)
     local list = panel(view, 14, 93, 420, 406)
     local title = label(list, "GameFontNormalLarge", 16, 15, 257)
     local qualified = label(list, "GameFontHighlightSmall", 275, 19, 127, "RIGHT")
@@ -211,15 +346,22 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     function view:render(rows, key, guild, scope, db, now)
         self.standingsTab:update()
         self.awardsTab:update()
+        self.epicTab:update()
         if key ~= self.key or scope ~= self.scope then
             self.key, self.scope, self.selected = key, scope, nil
             self.scroll:SetVerticalScroll(0)
             self.awards.scroll:SetVerticalScroll(0)
         end
         self.total = #rows
-        empty:SetShown(#rows == 0)
+        local epic = self.section == "Epic Loot"
+        empty:SetShown(#rows == 0 and not epic)
+        self.epic:SetShown(epic)
         list:SetShown(#rows > 0 and self.section == "Standings")
         self.awards:SetShown(#rows > 0 and self.section == "Awards")
+        if epic then
+            showDetails(nil)
+            return self.epic:render(db, key, now)
+        end
         if self.awards:IsShown() then
             showDetails(nil)
             return self.awards:render(rows, db, key, scope, now)

@@ -1,0 +1,254 @@
+-- Three isolated characters, one guild channel, and controlled time. Relay
+-- only overlap: A and C never have to be online together.
+local epoch = 21004 * 86400
+local now, pending, online, packets = epoch, {}, {}, {}
+local roster = {"Ana", "Bryn", "Cleo"}
+local guild = "Realm:Guild"
+local function client(name, db)
+    local c, addon = {name = name, db = db or {}}, {}
+    online[name] = c
+    local env = setmetatable({
+        RollGodDB = c.db,
+        issecretvalue = function() return false end,
+        GetServerTime = function() return now end,
+        GetTime = function() return now end,
+        GetUnitName = function(unit) if unit == "player" then return name end end,
+        GetNormalizedRealmName = function() return "Realm" end,
+        GetNumGuildMembers = function() return #roster end,
+        GetGuildRosterInfo = function(i) return roster[i] end,
+        IsInGuild = function() return true end,
+        IsInGroup = function() return false end,
+        C_GuildInfo = {GuildRoster = function() end},
+        C_Timer = {After = function(delay, fn)
+            pending[#pending + 1] = {now + delay, fn, c}
+        end},
+        Enum = {SendAddonMessageResult = {Success = 0}},
+        C_ChatInfo = {
+            IsAddonMessagePrefixRegistered = function() return true end,
+            SendAddonMessage = function(prefix, text, channel)
+                assert(prefix == "RollGod2" and channel == "GUILD" and #text <= 220)
+                packets[#packets + 1] = {name, text}
+                for peer, target in pairs(online) do
+                    if peer ~= name then target:receive(text, name) end
+                end
+                return 0
+            end,
+        },
+    }, {__index = _G})
+    addon.identity = function() return c.guild or guild end
+    addon.invalidateWindow = function() end
+    for _, file in ipairs({"Storage", "Stats", "Runs", "RunSync", "StoryAwards", "Competition", "EpicLoot", "Sync"}) do
+        setfenv(assert(loadfile(file .. ".lua")), env)("RollGod", addon)
+    end
+    c.addon = addon
+    function c:receive(text, sender) return addon.receive("RollGod2", text, "GUILD", sender) end
+    function c:rows() return addon.epicRows(self.db, self.guild or guild, math.floor(now)) end
+    addon.open(c.db, math.floor(now))
+    addon.pruneEpicLoot(c.db, math.floor(now))
+    addon.startSync()
+    return c
+end
+
+local function wait(seconds)
+    local untilTime = now + seconds
+    while #pending > 0 do
+        table.sort(pending, function(a, b) return a[1] < b[1] end)
+        if pending[1][1] > untilTime then break end
+        local timer = table.remove(pending, 1)
+        now = timer[1]
+        if online[timer[3].name] == timer[3] then timer[2]() end
+    end
+    now = untilTime
+end
+
+local a, b = client("Ana"), client("Bryn")
+a.addon.visit(a.db, guild, now, {signature = "R409.9", name = "Molten Core", kind = "raid"})
+wait(12) -- This character's one-time scan runs before later opt-out toggles.
+local function award(c, handle, outcome, opts)
+    opts = opts or {}
+    local roll = {at = opts.at or math.floor(now), item = opts.item or "|cnIQ4:|Hitem:18832|h[Private Item Link]|h|r",
+        kind = opts.kind or "Need", outcome = outcome, value = 75, winning = outcome == "loss" and 95 or 75,
+        handle = handle, competitors = outcome == "loss" and 4 or 1,
+        players = {{"Self", 0, 75, outcome == "loss" and 1 or 3}}}
+    if outcome == "loss" then
+        local players = roll.players
+        players[2] = {"Private Opponent", 0, 95, 2}
+        players[3] = {"Private Opponent 2", 0, 60, 0}
+        players[4] = {"Private Opponent 3", 0, 60, 0}
+        players[5] = {"Other Need tier", 1, 100, 0}
+        players[6] = {"Suppressed", 0, 0, 0}
+        players[7] = {"Greed", 3, 99, 0}
+    end
+    local key = opts.key or guild
+    local recorded, row = c.addon.record(c.db, key, roll)
+    if recorded and not opts.localOnly then
+        if opts.legacy then row = nil end
+        c.addon.shareEpicResult(key, roll, row)
+    end
+    return row
+end
+a.addon.epicSharing(false)
+award(a, 100, "win")
+assert(#a:rows() == 0) -- Opt-out prevents publishing; re-enabling does not backfill.
+a.addon.epicSharing(true)
+wait(20)
+award(a, 101, nil)
+award(a, 101, "loss") -- The confirmed update attaches to an existing roll.
+award(a, 101, "loss") -- Duplicate notification.
+award(a, 102, "solo") -- Another physical copy of the exact same epic.
+award(a, 103, "win", {kind = "Greed"})
+award(a, 104, "win", {item = "|cnIQ3:|Hitem:20020|h[Blue item]|h|r"})
+award(a, 105, nil)
+wait(15)
+assert(#a:rows() == 2 and #b:rows() == 2)
+local copy, first = unpack(b:rows())
+assert(copy.item == first.item and copy.at == first.at and copy.id ~= first.id)
+assert(copy.won and not first.won and first.winning == 95 and first.value == 75)
+assert(first.place == "Molten Core" and first.signature == "R409.9")
+assert(first.opponents == 3 and table.concat(b.addon.epicDice(first), ",") == "95,60,60")
+assert(copy.opponents == 0 and #b.addon.epicDice(copy) == 0)
+local large = a.addon.encodeEpicLoot({author = ("A"):rep(64), at = math.floor(now), serial = 9999999999,
+    item = 2147483647, signature = "R12345678.12345678", won = true, value = 100, winning = 100,
+    place = ("P"):rep(80), opponents = 39, dice = ("00"):rep(39)})
+assert(#large <= 220 and large:match(":39:%d+:"), "long metadata must keep the count and fit the packet")
+local original = a.addon.encodeEpicLoot(first)
+assert(not original:find("Private", 1, true) and not original:find("|", 1, true))
+
+online.Ana = nil
+-- Reload Bryn from character data: no live transport state is carried over.
+b = client("Bryn", b.db)
+local c = client("Cleo") -- Default-on catch-up after the original reporter has logged off.
+wait(25)
+assert(#c:rows() == 2 and c:rows()[2].id == first.id and c:rows()[2].at == first.at)
+assert(c:rows()[2].opponents == 3 and c:rows()[2].dice == "956060")
+assert(not c:receive(original:gsub(":1:18832:", ":90:18832:"):gsub(":3:956060:", ":2:956060:"), "Bryn"))
+assert(not c:receive(original:gsub(":1:18832:", ":90:18832:"):gsub(":3:956060:", ":3:95606:"), "Bryn"))
+local relayed
+for _, p in ipairs(packets) do
+    if p[1] == "Bryn" and p[2] == original then relayed = true end
+end
+assert(relayed)
+-- A direct copy can supersede relay attribution, but neither repeats the row.
+c:receive(original, "Ana")
+assert(not c:receive(original, "Bryn") and #c:rows() == 2)
+assert(not c:receive(original:gsub("Ana", "Stranger", 1), "Bryn"))
+assert(not c:receive(original:gsub("Molten Core", "|Hitem:1|h", 1), "Bryn"))
+assert(not c:receive(original:gsub("Ana", "Cleo", 1), "Bryn"))
+assert(not c:receive(original, "Stranger"))
+
+-- Opting out stops receipt and relay while keeping the cached view.
+b.addon.epicSharing(false)
+local mark = #packets
+b:receive("J?", "Cleo")
+wait(12)
+assert(#packets == mark and #b:rows() == 2)
+c.guild = "Realm:OtherGuild"
+c.addon.refreshGuild()
+assert(#c:rows() == 0)
+c.guild = nil
+c.addon.refreshGuild()
+wait(first.at + 7 * 86400 - now)
+assert(#b:rows() == 0 and #c:rows() == 0 and not c:receive(original, "Bryn"))
+local recent = original:gsub(tostring(first.at), tostring(math.floor(now)), 1)
+assert(c:receive(recent, "Ana"))
+local winnerReport = recent:gsub("^J2:Ana:", "J2:Bryn:"):gsub(":L:75:95:3:956060:", ":W:95:95:3:756060:")
+assert(c:receive(winnerReport, "Bryn"))
+assert(#c:rows() == 2) -- The raw reports remain independent.
+local matched = c.addon.epicContests(c.db, guild, math.floor(now))
+assert(#matched == 1 and #matched[1].reports == 2) -- Only the view matches them.
+
+local time = math.floor(now)
+local function grouped(profiles)
+    local cache = {}
+    for i, p in ipairs(profiles) do
+        local r = {author = p[1], at = time - p[2], won = p[3], value = p[3] and 94 or 89,
+            dice = p[4] or (p[3] and "898273" or "948273"), opponents = p[5] or 3,
+            signature = p[6] or "R409.9", item = p[7] or 18832, winning = p[8] or 94, serial = i}
+        r.id = r.author .. ":" .. r.at .. ":" .. r.serial
+        cache[r.id] = r
+    end
+    return c.addon.epicContests({epicLoot = {[guild] = cache}}, guild, time)
+end
+local win = {"Ana", 0, true}
+local group, aliases = grouped({win, {"Bryn", 9, false, "738294"}})
+assert(#group == 1 and #group[1].reports == 2)
+assert(aliases[group[1].reports[2].id] == group[1]) -- A selected older report survives a match.
+assert(#grouped({win, {"Bryn", 11, false}}) == 2) -- Same rolls but too far apart.
+assert(#grouped({win, {"Bryn", 1, false, "9473"}}) == 2) -- Incomplete.
+assert(#grouped({win, {"Bryn", 1, false, "948274"}}) == 2) -- Different roll.
+assert(#grouped({win, {"Bryn", 1, false, nil, nil, "R469.9"}}) == 2) -- Different map.
+assert(#grouped({win, {"Bryn", 1, false, nil, nil, nil, 18821}}) == 2) -- Different item.
+assert(#grouped({win, {"Bryn", 1, false, nil, nil, nil, nil, 82}}) == 2) -- Different winning roll.
+assert(#grouped({win, {"Bryn", 1, true}}) == 2) -- Two winners.
+assert(#grouped({win, {"Bryn", 2, false}, {"Cleo", 1, false}}) == 3) -- Only one 89 in the pool.
+assert(#grouped({win, {"Ana", 2, true}, {"Bryn", 1, false}}) == 3) -- Repeated author.
+assert(#grouped({win, {"Bryn", 8, false}, {"Cleo", 16, false}}) == 3) -- Ambiguous time chain.
+print("Epic Need capture, offline relay, privacy, expiry and conservative contest matching passed")
+
+local backfiller = client("Ana")
+local zone = {signature = "R409.9", name = "Molten Core", kind = "raid"}
+local expired, yesterday = math.floor(now) - 8 * 86400, math.floor(now) - 86400
+backfiller.addon.visit(backfiller.db, guild, expired, zone)
+local old = award(backfiller, 399, "win", {at = expired + 10, localOnly = true})
+backfiller.addon.visit(backfiller.db, guild, expired + 20, nil, "end")
+backfiller.addon.visit(backfiller.db, guild, yesterday, zone)
+local unshared = award(backfiller, 400, "loss", {at = yesterday + 10, localOnly = true})
+award(backfiller, 401, "win", {at = yesterday + 20, legacy = true})
+local marked = award(backfiller, 402, "solo", {at = yesterday + 30})
+local noResult = award(backfiller, 403, nil, {at = yesterday + 40, localOnly = true})
+local blue = award(backfiller, 404, "win", {at = yesterday + 50, localOnly = true,
+    item = "|cnIQ3:|Hitem:13368|h[Blue item]|h|r"})
+backfiller.addon.visit(backfiller.db, guild, yesterday + 60, nil, "end")
+local noVisit = award(backfiller, 405, "win", {at = yesterday + 70, localOnly = true})
+backfiller.addon.visit(backfiller.db, "Realm:OtherGuild", yesterday + 80, zone)
+local otherGuild = award(backfiller, 406, "win", {at = yesterday + 90, localOnly = true, key = "Realm:OtherGuild"})
+assert(#backfiller:rows() == 2 and marked.epicShared and not unshared.epicShared)
+backfiller.addon.epicSharing(false)
+assert(backfiller.addon.shareEpicHistory():find("Enable Epic Loot", 1, true))
+assert(not unshared.epicShared)
+backfiller.addon.epicSharing(true)
+assert(backfiller.addon.shareEpicHistory():find("Queued 1 recent epic Need result", 1, true))
+assert(unshared.epicShared and #backfiller:rows() == 3)
+assert(not old.epicShared and not noResult.epicShared and not blue.epicShared
+    and not noVisit.epicShared and not otherGuild.epicShared)
+wait(20)
+local found
+for _, r in ipairs(c:rows()) do
+    if r.author == "Ana" and r.at == yesterday + 10 then found = r; break end
+end
+assert(found and not found.won and found.dice == "956060")
+backfiller = client("Ana", backfiller.db)
+assert(backfiller.addon.shareEpicHistory():find("No unshared", 1, true))
+local own = 0
+for _, r in ipairs(backfiller:rows()) do if r.author == "Ana" then own = own + 1 end end
+assert(own == 3)
+print("Explicit epic backfill preserves dates, skips existing reports, and respects guild and retention limits")
+
+-- Simulate an existing character upgrading with only private roll history.
+local upgrader = client("Ana")
+upgrader.addon.visit(upgrader.db, guild, yesterday, zone)
+local pendingOldRoll = award(upgrader, 500, "loss", {at = yesterday + 100, localOnly = true})
+upgrader.addon.visit(upgrader.db, guild, yesterday + 110, nil, "end")
+upgrader = client("Ana", upgrader.db)
+upgrader.addon.epicSharing(false) -- Opting out before the timer fires must cancel the scan.
+wait(15)
+assert(not pendingOldRoll.epicShared and not upgrader.db.epicBackfilled)
+upgrader.addon.epicSharing(true)
+wait(15)
+assert(pendingOldRoll.epicShared and upgrader.db.epicBackfilled[guild])
+local upgradedSerial = upgrader.db.epicSerial
+local retro
+for _, r in ipairs(upgrader:rows()) do if r.author == "Ana" then retro = r end end
+assert(retro and retro.at == yesterday + 100 and not retro.won)
+upgrader = client("Ana", upgrader.db)
+wait(15)
+assert(upgrader.db.epicSerial == upgradedSerial)
+
+local defaultUpgrade = client("Ana")
+defaultUpgrade.addon.visit(defaultUpgrade.db, guild, yesterday, zone)
+local priorWin = award(defaultUpgrade, 501, "win", {at = yesterday + 150, localOnly = true})
+defaultUpgrade.addon.visit(defaultUpgrade.db, guild, yesterday + 160, nil, "end")
+defaultUpgrade = client("Ana", defaultUpgrade.db)
+wait(15)
+assert(priorWin.epicShared and defaultUpgrade.db.epicBackfilled[guild])
+print("Upgrade backfill runs automatically once and respects opt-out")

@@ -33,6 +33,12 @@ Forever's `LootHistoryDocumentation.lua` and `Blizzard_FrameXML/Mainline/LootHis
 
 Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` roll ID and loot handle, chat history links and `LOOT_ROLLS_COMPLETE` handle. Do not assume IDs are interchangeable or join by item alone. A leader, missing winner, cancellation, receipt or absent message does not establish a loss. The trace does not alter production capture, standings or sync.
 
+### Guild epic-loot sync
+
+`spec/epic-loot.lua` runs three independent clients with controlled guild packet delivery, including a relay after the original reporter goes offline. `J?` asks guildmates with Epic Loot sharing enabled for their bounded recent cache; `J1` carries a basic report; `J2` adds the number of opposing Need rollers and their anonymous dice, capped to one packet. Each die uses two digits (`00` = 100). Older reports remain readable without opponent details. Catch-up is paced and cancels pending copies when another guildmate sends them. The original reporter, award time, and reporter-local serial identify a report across relays. The relay sender is a guild member, but the original reporter is a claim, not authenticated by the transport.
+
+The simulator cannot establish whether Blizzard gives different players the same `encounterID` and `lootListKey`. The Guild view groups likely matches using the item, instance signature, winning roll, full multiset of dice, and a ten-second window. Repeated reporters, multiple winners, incomplete dice, and time chains spanning more than ten seconds are not grouped. Matching is presentation-only; records and relay IDs are unchanged. To validate cross-client identity later, use the live trace above on two clients and compare both keys for the same drop and for two separate copies of the same item.
+
 ### Roll-off adapter API
 
 Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Register a connector at file load with `addon.registerRollOffSource("Name", function(sink) ... end)`. At player login the connector subscribes to its addon's notifications and returns true if connected. Missing addons should return without subscribing. Each connector gets its own sink. No external globals are exported.

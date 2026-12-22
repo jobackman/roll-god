@@ -242,6 +242,58 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
     assert(ok, err)
 end)
 
+test("Guild Epic Loot shares by default and can be turned off independently", function()
+    local originalDB = RollGodDB
+    RollGodDB = {records = {}, peers = {}}
+    local f = openOverview()
+    local ok, err = pcall(function()
+        local sender = GetGuildRosterInfo(2)
+        local epic = f.guild.epic
+        f.tabs[2]:OnMouseUp("LeftButton", true)
+        f.guild.epicTab:Click()
+        assert(epic:IsShown() and not f.period:IsShown())
+        local at = math.floor(GetServerTime())
+        local function report(serial, result, otherInstance)
+            A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2",
+                ("J1:%s:%d:%d:18832:%s:%s:75:%d:%s"):format(sender, otherInstance and at - 60 or at,
+                    serial, otherInstance and "R469.9" or "R409.9", result, result == "W" and 75 or 89,
+                    otherInstance and "Blackwing Lair" or "Molten Core"),
+                "GUILD", sender)
+        end
+        report(1, "W")
+        assert(RollGodDB.epicLoot)
+        report(2, "L")
+        report(3, "W", true)
+        f.guild.epicTab:Click()
+        assertEquals("|cffff9288" .. sender .. "|r", epic.entries[1].reporters:GetText())
+        assertEquals("|cff88dd99" .. sender .. "|r", epic.entries[2].reporters:GetText())
+        -- The same item, place, time and reporter are not enough to merge two awards.
+        assertEquals(epic.entries[1].context:GetText(), epic.entries[2].context:GetText())
+        assertEquals(epic.entries[1].itemRef, epic.entries[2].itemRef)
+        assert(epic.entries[1].row ~= epic.entries[2].row)
+        assertEquals("|cffff9288Lost|r  •  Winner rolled 89", epic.reports[1].result:GetText())
+        assertEquals("Rolls (total unknown)", epic.rolls.title:GetText())
+        assertEquals("89, 75", epic.rolls.values:GetText())
+        assert(not epic.reports[2]:IsShown())
+        epic.entries[2]:Click("LeftButton")
+        assert(epic.reports[1].result:GetText():find("Won", 1, true))
+        SlashCmdList.ROLLGOD("settings")
+        local sharing = f.list.settings.epicSharing
+        assert(sharing:GetChecked())
+        sharing:Click()
+        assert(RollGodDB.shareEpicLoot == false and f.list.settings.sharing:GetChecked())
+        report(4, "W")
+        f.tabs[2]:OnMouseUp("LeftButton", true)
+        assert(not epic.entries[4]:IsShown())
+        f.guild.standingsTab:Click()
+        assert(f.period:IsShown() and not epic:IsShown())
+    end)
+    RollGodDB = originalDB
+    f.guild.section = "Standings"
+    f:Hide()
+    assert(ok, err)
+end)
+
 test("overview distinguishes vacant, earned and shared crowns", function()
     local saved = RollGodDB
     RollGodDB = {records = {}, peers = {}}

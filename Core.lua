@@ -73,6 +73,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             return
         end
         addon.pruneVisitPlaceholders(RollGodDB)
+        addon.pruneEpicLoot(RollGodDB, now())
         SLASH_ROLLGOD1 = "/rollgod"
         SlashCmdList.ROLLGOD = addon.command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
@@ -131,7 +132,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         end
         local key = addon.identity()
         addon.checkRun()
-        local recorded = addon.record(RollGodDB, key, roll)
+        local recorded, row = addon.record(RollGodDB, key, roll)
         if recorded then addon.invalidateWindow() end
         if recorded == "new" then
             if roll.kind == "Manual" then
@@ -147,6 +148,9 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             and (roll.outcome == "win" or roll.outcome == "loss") then
             addon.changed(key)
         end
-        if recorded then addon.onCelebrationRoll(roll, recorded) end
+        if recorded then
+            addon.shareEpicResult(key, roll, row)
+            addon.onCelebrationRoll(roll, recorded)
+        end
     end
 end)
