@@ -51,7 +51,7 @@ test("guild celebrations broadcast once and play with a local chat replay for re
         assertEquals(guildmate, f.title:GetText())
         assertEquals("item:13368", f.itemButton.itemRef)
         assertEquals(1, #messages)
-        assert(messages[1]:find(guildmate .. " rolled 1 on Need for ", 1, true))
+        assert(messages[1]:find("PRESS F for " .. guildmate .. " — rolled 1 on Need for ", 1, true))
         assert(messages[1]:find("[Item 13368]", 1, true))
         local replayText, replayLink = messages[1]:match("(|H(addon:RollGod:celebration:%d+)|h%[Replay%]|h)")
         assert(replayLink)

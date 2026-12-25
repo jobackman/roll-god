@@ -7,7 +7,8 @@ local function displayEnabled(data)
     return RollGodDB[data.guild and "guildCelebrations" or "celebrations"] ~= false
 end
 local duration, fade = 3.8, .75
-local tieDuration, reveal, oneReveal = 4.9, 1.15, .34
+local tieDuration, reveal = 4.9, 1.15
+local oneReveal, guildOneReveal = .50, .90
 local media = "Interface\\AddOns\\RollGod\\media\\"
 local feather = media .. "CelebrationFeather"
 local weeklyReveal = .76
@@ -20,21 +21,22 @@ local styles = {
     one = {"YOU DIED", .94, .22, .21, "rolled 1"},
     guildOne = {nil, .83, .67, 1},
     hundred = {"NOT EVEN CLOSE", 1, .77, .31, "rolled 100"},
-    win = {"NEVER IN DOUBT", 1, .85, .45, "won a tie at 100"},
-    loss = {"100 WASN’T ENOUGH", 1, .59, .54, "lost a tie at 100"},
+    win = {"NO SWEAT", 1, .85, .45, "won a tie at 100"},
+    loss = {"NOT GOOD ENOUGH", 1, .59, .54, "lost a tie at 100"},
     showdown = {nil, 1, .85, .45},
     syncTest = {"GUILD SYNC TEST", .55, .82, 1, "test received"},
     rollGod = {"ROLL GOD", .94, .72, .36},
     rollPeasant = {"ROLL PEASANT", .81, .60, .98},
 }
 local tieIntro = {"100 VS 100", .91, .86, .77}
+local pressF = "PRESS F"
 local mySounds, guildSounds = "celebrationSounds", "guildCelebrationSounds"
 local humanMainDeath = 542372 -- HumanMaleMainDeathA.ogg
 local humanCry = 540736 -- HumanMaleCry01.ogg
 local victoryCue = "UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE"
 local cues = {
     one = {at = oneReveal, setting = mySounds, file = humanMainDeath},
-    guildOne = {at = oneReveal, setting = guildSounds, file = humanMainDeath},
+    guildOne = {at = guildOneReveal, setting = guildSounds, file = humanMainDeath},
     win = {at = reveal, setting = mySounds, kit = victoryCue},
     loss = {at = reveal, setting = mySounds, kit = "IG_QUEST_LOG_ABANDON_QUEST"},
     showdown = {at = reveal, setting = guildSounds, kit = victoryCue},
@@ -153,14 +155,20 @@ local function build()
     f.title:SetPoint("CENTER")
     f.title:SetWidth(500)
     f.title:SetWordWrap(false)
-    f.oneNumber = caption(f, 20)
-    f.oneNumber:SetPoint("CENTER", 0, 38)
+    f.oneFace = CreateFrame("Frame", nil, f)
+    f.oneFace:SetSize(64, 42)
+    f.oneNumber = caption(f.oneFace, 26)
+    f.oneNumber:SetPoint("CENTER")
     f.oneNumber:SetText("1")
     f.oneNumber:SetTextColor(1, .94, .84)
-    f.pressF = caption(f, 15)
-    f.pressF:SetPoint("CENTER", 0, 38)
-    f.pressF:SetText("PRESS F FOR")
+    f.pressF = caption(f.oneFace, 20)
+    f.pressF:SetPoint("CENTER", 0, 7)
+    f.pressF:SetText(pressF)
     f.pressF:SetTextColor(.91, .84, 1)
+    f.pressFor = caption(f.oneFace, 12)
+    f.pressFor:SetPoint("CENTER", 0, -11)
+    f.pressFor:SetText("For")
+    f.pressFor:SetTextColor(.78, .68, .90)
     f.subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.subtitle:SetPoint("CENTER", 0, -49)
     f.subtitle:SetWidth(460)
@@ -247,17 +255,43 @@ local function ease(t)
     return t * t * (3 - 2 * t)
 end
 
+local function positionOneLead(f, arrive, lift)
+    position(f.oneFace, 0, 4 + 39 * lift, .88 + .65 * arrive - .58 * lift, 1)
+end
+
 local function drawOne(f, t)
+    -- The 1 opens alone at center, then moves up to stay above the epitaph.
     local age = t - oneReveal
-    local headline = ease(age / 1.25)
-    local detail = ease((age - .50) / .95)
-    f.oneNumber:SetAlpha(ease(t / .24) * (1 - ease(age / .82)))
-    f.pressF:SetAlpha(headline)
-    position(f.headline, 0, 4, 1.16, headline)
+    local arrive = ease(t / .18)
+    local lift = ease((age + .07) / .36)
+    positionOneLead(f, arrive, lift)
+    f.oneNumber:SetAlpha(arrive)
+
+    local line = ease(age / .46)
+    local headline = ease((age - .11) / .34)
+    local detail = ease((age - .46) / .38)
+    position(f.headline, 0, 4, 1.10, headline)
+    f.halo:SetAlpha(.16 * headline + .18 * math.sin(math.pi * line))
+    f.rule:SetAlpha(ease(age / .09))
+    f.rule:SetWidth(12 + 328 * line)
     f.subtitle:SetAlpha(detail)
-    f.halo:SetAlpha(.12 * headline)
+end
+
+local function drawGuildOne(f, t)
+    -- Give the lead-in center stage, then lift it as the guildmate's name appears.
+    local age = t - guildOneReveal
+    local intro = ease((t - .12) / .32)
+    local lift = ease((age + .07) / .36)
+    positionOneLead(f, intro, lift)
+    f.pressF:SetAlpha(intro)
+    f.pressFor:SetAlpha(ease((t - .24) / .30))
+    local name = ease(age / .42)
+    local detail = ease((age - .26) / .48)
+    position(f.headline, 0, 4 + 7 * (1 - name), .95 + .10 * name, name)
+    f.halo:SetAlpha(.08 * intro + .15 * name + .13 * math.sin(math.pi * name))
     f.rule:SetAlpha(detail)
-    f.rule:SetWidth(320)
+    f.rule:SetWidth(86 + 214 * ease((age - .12) / .62))
+    f.subtitle:SetAlpha(detail)
 end
 
 local function rollSummary(f, result)
@@ -325,12 +359,12 @@ end
 
 local function draw(f, t)
     local k = f.kind
-    local memorial = k == "one" or k == "guildOne"
     if f.tied and t >= reveal and not f.revealed then revealTie(f) end
     playCue(f, t)
-    f:SetAlpha(math.min(1, t / (memorial and .40 or .16),
+    f:SetAlpha(math.min(1, t / (k == "guildOne" and .34 or .16),
         (f.duration - t) / f.fadeLength))
-    if memorial then return drawOne(f, t) end
+    if k == "one" then return drawOne(f, t) end
+    if k == "guildOne" then return drawGuildOne(f, t) end
     if weekly[k] then return drawWeekly(f, t) end
     local beat = f.revealed and reveal or .29
     local hit = math.max(0, 1 - math.abs(t - beat) / .16)
@@ -405,12 +439,15 @@ show = function(data)
         if kind == "rollPeasant" then f.title:SetTextColor(.95, .88, 1)
         else f.title:SetTextColor(1, .94, .76) end
     end
-    local memorial = kind == "one" or guildOne
-    f.settledAt = memorial and oneReveal + 1.45 or (tied and reveal or .29) + .65
-    f.fadeLength = memorial and .95 or fade
+    f.settledAt = (tied and reveal or .29) + .65
+    f.fadeLength = fade
+    if kind == "one" then f.settledAt, f.fadeLength = oneReveal + .91, .95 end
+    if guildOne then f.settledAt, f.duration, f.fadeLength = guildOneReveal + .83, 4.5, 1 end
     if award then f.settledAt, f.duration, f.fadeLength = weeklyReveal + 1.42, 4.5, .85 end
+    f.oneFace:SetShown(kind == "one" or guildOne)
     f.oneNumber:SetShown(kind == "one")
     f.pressF:SetShown(guildOne)
+    f.pressFor:SetShown(guildOne)
     f.subtitle:SetAlpha(1)
     f.rule:SetAlpha(1)
     f:SetHeight(award and 180 or 156)
@@ -489,12 +526,16 @@ end
 function addon.announceCelebration(data)
     if not data.preview and not displayEnabled(data) then return end
     local kind = data.kind
-    local summary, award = nil, weekly[kind]
+    local subject, summary, award = data.roller, nil, weekly[kind]
     if award then
         summary = award.action .. " with " .. weeklyDetail(data, award) .. "!"
     elseif kind == "syncTest" then
         summary = "sent a live Need test for "
-    elseif kind == "one" or kind == "guildOne" then
+    elseif kind == "one" then
+        subject = styles.one[1] .. " — " .. subject
+        summary = "rolled 1 on Need for "
+    elseif kind == "guildOne" then
+        subject = pressF .. " for " .. subject .. " —"
         summary = "rolled 1 on Need for "
     elseif kind == "hundred" then
         summary = "rolled 100 on Need for "
@@ -509,7 +550,7 @@ function addon.announceCelebration(data)
     replays[replayID - replayLimit] = nil
     local tag = kind == "syncTest" and "Roll God Sync Test" or data.preview and "Roll God Preview" or "Roll God"
     DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[%s]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
-        :format(tag, data.roller, summary, data.item or "", replayPrefix, replayID))
+        :format(tag, subject, summary, data.item or "", replayPrefix, replayID))
     addon.showCelebration(data)
 end
 

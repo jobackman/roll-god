@@ -19,7 +19,7 @@ test("settings previews add local replays without recording or sharing", functio
         DEFAULT_CHAT_FRAME.AddMessage = function(_, text) messages[#messages+1] = text end
         RollGodDB.records, RollGodDB.celebrations, RollGodDB.guildCelebrations = trap, false, false
         for i, example in ipairs({{"one", "YOU DIED"}, {"guildOne", "Johan"}, {"hundred", "NOT EVEN CLOSE"},
-            {"win", "NEVER IN DOUBT", "right"}, {"loss", "100 WASN’T ENOUGH", "left"},
+            {"win", "NO SWEAT", "right"}, {"loss", "NOT GOOD ENOUGH", "left"},
             {"showdown", "JOHAN WINS", "right"}}) do
             settings.previews[example[1]]:Click()
             assertEquals(i, #messages)
@@ -43,6 +43,7 @@ test("settings previews add local replays without recording or sharing", functio
             assertEquals(tied, f.leftName:IsShown())
             assertEquals(tied, f.rightName:IsShown())
             assertEquals(example[1] == "guildOne", f.pressF:IsShown())
+            assertEquals(example[1] == "guildOne", f.pressFor:IsShown())
             if tied then
                 assertEquals("Johan", f.leftName:GetText())
                 assertEquals("Mira Stormhand", f.rightName:GetText())
@@ -53,7 +54,11 @@ test("settings previews add local replays without recording or sharing", functio
                 assert(not f.left.glow:IsShown() and not f.right.glow:IsShown())
             elseif example[1] == "one" or example[1] == "guildOne" then
                 if example[1] == "guildOne" then
-                    assertEquals("PRESS F FOR", f.pressF:GetText())
+                    assertEquals("PRESS F", f.pressF:GetText())
+                    assertEquals("For", f.pressFor:GetText())
+                    local _, pressSize = f.pressF:GetFont()
+                    local _, forSize = f.pressFor:GetFont()
+                    assert(forSize < pressSize)
                     assertEquals("Needed on " .. fixtureLink .. "  •  rolled 1", subtitle)
                 else
                     assertEquals("Johan needed on " .. fixtureLink .. "  •  rolled 1", subtitle)
@@ -67,15 +72,35 @@ test("settings previews add local replays without recording or sharing", functio
                 assertEquals("1", f.oneNumber:GetText())
                 tick(f, .20)
                 assertEquals(0, f.headline:GetAlpha())
-                tick(f, .65)
-                local alpha = f.headline:GetAlpha()
-                assert(alpha > 0 and alpha < 1)
-                assert(f.subtitle:GetAlpha() < alpha)
-                tick(f, 1)
+                if example[1] == "guildOne" then
+                    assert(f.pressF:GetAlpha() > 0)
+                    assertEquals(0, f.pressFor:GetAlpha())
+                    tick(f, .52)
+                    assertEquals(1, f.pressF:GetAlpha())
+                    assertEquals(1, f.pressFor:GetAlpha())
+                    assertEquals(0, f.headline:GetAlpha())
+                    local _, _, _, _, centerY = f.oneFace:GetPoint()
+                    local centerScale = f.oneFace:GetScale()
+                    tick(f, .31)
+                    local _, _, _, _, raisedY = f.oneFace:GetPoint()
+                    assert(raisedY > centerY and f.oneFace:GetScale() < centerScale)
+                    assertEquals(1, f.pressF:GetAlpha())
+                else
+                    assertEquals(1, f.oneNumber:GetAlpha())
+                    tick(f, .27)
+                    assertEquals(0, f.headline:GetAlpha())
+                    local startWidth = f.rule:GetWidth()
+                    tick(f, .10)
+                    assert(f.rule:GetWidth() > startWidth)
+                    assertEquals(0, f.headline:GetAlpha())
+                    tick(f, .20)
+                end
+                assert(f.headline:GetAlpha() > 0 and f.headline:GetAlpha() < 1)
+                assertEquals(0, f.subtitle:GetAlpha())
+                tick(f, 1.25)
                 assertEquals(1, f.headline:GetAlpha())
-                if example[1] == "guildOne" then assertEquals(1, f.pressF:GetAlpha()) end
                 assertEquals(1, f.subtitle:GetAlpha())
-                assertEquals(0, f.oneNumber:GetAlpha())
+                if example[1] == "one" then assertEquals(1, f.oneNumber:GetAlpha()) end
             else
                 tick(f, .8)
                 assert(not f.oneNumber:IsShown())
@@ -105,11 +130,19 @@ test("settings previews add local replays without recording or sharing", functio
         settings.previews.one:Click()
         assert(not f.left.mark:IsShown() and not f.right.mark:IsShown())
         local animate = f:GetScript("OnUpdate")
-        animate(f, .36)
-        local scaleAtReveal = f.headline:GetScale()
-        animate(f, .44)
-        assertEquals(scaleAtReveal, f.headline:GetScale())
-        animate(f, 2)
+        animate(f, .22)
+        local _, _, _, _, centerY = f.oneFace:GetPoint()
+        local centerScale = f.oneFace:GetScale()
+        animate(f, .38)
+        local lineWidth = f.rule:GetWidth()
+        assertEquals(0, f.headline:GetAlpha())
+        animate(f, .55)
+        local _, _, _, _, raisedY = f.oneFace:GetPoint()
+        assert(raisedY > centerY and f.oneFace:GetScale() < centerScale)
+        assert(f.rule:GetWidth() > lineWidth)
+        assertEquals(1, f.oneNumber:GetAlpha())
+        assertEquals(1, f.headline:GetAlpha())
+        animate(f, 1.65)
         assert(f:IsShown())
         assertEquals(1, f:GetAlpha())
         animate(f, .6)
@@ -299,7 +332,7 @@ test("personal and guild cues default on, play once at reveal and mute independe
         end
         local victory = SOUNDKIT.UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE
         local death = 542372
-        for i, example in ipairs({{"one", .30, death}, {"guildOne", .30, death},
+        for i, example in ipairs({{"one", .44, death}, {"guildOne", .80, death},
             {"win", 1, victory}, {"loss", 1, SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST},
             {"showdown", 1, victory}}) do
             local tick = preview(example[1])
