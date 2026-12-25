@@ -93,7 +93,7 @@ record, with sortable headers, subtle medal accents and a mark for your own
 character. On the right: the selected player's Need/Greed split, raw average
 and crown status. Keep the selected row distinct from your own row.
 
-Separate undefeated players who have a win from those who don't qualify.
+Separate players with an eligible win from those who don't qualify.
 Show the latest known standings, including cached contributors, with
 freshness available per player. Raw averages don't determine the crown.
 
@@ -148,9 +148,10 @@ doesn't remove summaries already cached by other players.
 
 ## Design for the data we actually have
 
-- **Crown:** Most wins without a loss, from confirmed contested Need and loot
-  roll-offs in the selected period. One win qualifies. Share exact ties and
-  leave the crown vacant when nobody qualifies.
+- **Crown:** Most confirmed contested Need wins on Rare or better loot. One
+  win qualifies; equal win totals share the crown, and losses don't affect rank.
+- **Roll Peasant:** Most confirmed losses on the same rolls (at least three).
+  Equal loss totals share the spotlight.
 - **Small or empty guild:** show personal highlights and distinguish no guild,
   sync off, no crown report, and no confirmed contests. Use “—” for unknown values.
 - **Evidence:** guild standings share numeric summaries and confirmed outcome

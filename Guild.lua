@@ -114,8 +114,6 @@ local function details(view, panel, label, divider)
         source:SetText(report(row))
         if row.qualified then
             status:SetText((row.tied and "Shared crown rank #" or "Crown rank #") .. row.rank)
-        elseif row.losses > 0 then
-            status:SetText("Not undefeated")
         else
             status:SetText("Unranked for the crown")
         end
@@ -422,7 +420,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         self.scroll:render(rows)
         if db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")
-        else hint:SetText("Crown: most wins without a loss") end
+        else hint:SetText("Crown: most contested Need wins on Rare+ loot") end
     end
     return view
 end

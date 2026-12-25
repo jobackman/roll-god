@@ -52,7 +52,7 @@ Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Reg
 
 The table entries above are **field names**, e.g. `sink:start({item = link, duration = 20})`. An optional ID must identify a contest, not an item or award. Pass it consistently or omit it throughout. Adapters validate source fields, reject protected values and suppress duplicate notifications. Never emit an acceptance from an unverified candidate or infer a winner from a receipt.
 
-`RollOff.lua` joins local accepted 1–100 dice to existing manual rows in either callback order until the next frame. Concurrent sources suppress attribution while overlapping. The tracker considers up to 64 contests per source for delayed awards, until one hour after each deadline or reload. The optional private `row.rollOff` stores source, item, first linked revision, accepted die index and confirmed winner if known. This is separate from Blizzard handles and outcomes. For a confirmed epic from a recorded visit, the first linked row can also store a recap of the accepted 1–100 dice for Epic Loot. The recap can name observed guildmates, but excludes non-guild names and other ranges. It is omitted if the awarded die cannot be identified uniquely. The manual roll and crown rules are unchanged. See `spec/roll-off.lua` for two independent example sources.
+`RollOff.lua` joins local accepted 1–100 dice to existing manual rows in either callback order until the next frame. Concurrent sources suppress attribution while overlapping. The tracker considers up to 64 contests per source for delayed awards, until one hour after each deadline or reload. The optional private `row.rollOff` stores source, item, first linked revision, accepted die index and confirmed winner if known. This is separate from Blizzard handles and outcomes. For a confirmed epic from a recorded visit, the first linked row can also store a recap of the accepted 1–100 dice for Epic Loot. The recap can name observed guildmates, but excludes non-guild names and other ranges. It is omitted if the awarded die cannot be identified uniquely. Verified roll-offs do not count toward crown standings or Roll Peasant. See `spec/roll-off.lua` for two independent example sources.
 
 ### Gargul simulator integration (optional)
 
@@ -189,23 +189,26 @@ count, or `/rollgod sync off` to stop sending and receiving. This does not erase
 data already shared. `/rollgod sync on` requests fresh snapshots.
 
 `/rollgod top` shows all-time standings; append `today` or `week` for the
-same UTC windows as personal stats. The most confirmed wins without a loss
-earns the crown; at least one win qualifies and ties share it. The eligible
-results are contested Need and matched loot roll-offs, dated by the roll
-rather than the award. Offline members can appear from cache; players who
-never overlap online do not exchange data.
+same UTC windows as personal stats. Most confirmed contested Need wins on Rare
+or better loot earns the crown; losses do not change rank and equal win totals
+share it. Roll Peasant uses the most losses on the same rolls (minimum three).
+Results are dated by the roll rather than the award. Offline members can
+appear from cache; players who never overlap online do not exchange data.
 
 For a live check, have two guildmates enable sync and wait 15 seconds.
 Each should see the other in `/rollgod top`. Try an ordinary `/roll` and check
-that it doesn't affect the crown. Confirm a contested Need or Gargul roll-off
-changes standings only when its result is known.
+that it doesn't affect the crown, even if linked to a Gargul roll-off.
+Confirm that an eligible contested Need changes standings only once resolved.
 
 The RollGod2 standings packet sends only the local character's counts and sums
 for Need, Greed and manual rolls across all three scopes. An optional `A`
 packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
 scope order. Accept it only against a matching sender, UTC day and revision,
-with consistent counts and sums. A `C` companion contains only crown wins/losses
-by scope. An `E` companion contains count/sum pairs by scope for confirmed
+with consistent counts and sums. A `C2` companion contains confirmed Rare-or-better
+contested Need wins/losses by scope, bounded by the snapshot's Need rolls.
+It is not interchangeable with the older `C` report. The new lifetime archive
+uses retained history plus results pruned under the new rule; the old aggregate
+cannot be split by rarity or roll type. An `E` companion contains count/sum pairs by scope for confirmed
 Epic Need losses, bounded by the snapshot's Need rolls. A `W` companion
 adds Uncommon items won (including solo wins) and contested Rare wins,
 bounded by the matching `A` report's counts. Outcome companions are bound to

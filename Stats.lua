@@ -12,21 +12,29 @@ function addon.historySince(scope, now)
     return scope == "all" and now - 30*day or cutoff(scope, now)
 end
 
--- Need outcomes distinguish contested wins from solo loot. A manual roll-off
--- contributes once, on its first accepted local die, only after a matched award.
+-- Both guild awards use the same confirmed, contested Need outcomes.
+-- Modern links carry a quality token; older links use standard item colors.
+local rareOrBetterColors = {
+    ["ff0070dd"] = true, ["ffa335ee"] = true, ["ffff8000"] = true,
+    ["ffe6cc80"] = true, ["ff00ccff"] = true,
+}
 function addon.crownResult(record, row)
     local _, kind, _, outcome = addon.rollFields(row)
     if row.at then kind, outcome = row.kind, row.outcome end
-    if kind == "Need" and (outcome == "win" or outcome == "loss")
-        and not addon.ignored(nil, addon.itemID(row.item or addon.rowItem(record, row)), true) then
+    if kind ~= "Need" or (outcome ~= "win" and outcome ~= "loss") then return end
+    local link = row.item or addon.rowItem(record, row)
+    local id = addon.itemID(link)
+    if not id or addon.ignored(nil, id, true) then return end
+    local indexed = record.byItem and record.byItem[id]
+    local quality = tonumber(link:match("^|cnIQ(%d+):")) or (indexed and indexed.quality)
+    local color = not quality and link:match("^|c(%x%x%x%x%x%x%x%x)|Hitem:")
+    if (quality and quality >= 3) or (color and rareOrBetterColors[color:lower()]) then
         return outcome == "win" and 1 or 2
     end
-    local link = kind == "Manual" and row.rollOff
-    if link and link.crown and not addon.ignored(nil, addon.itemID(link.item), true) then return link.crown end
 end
 
 function addon.crownStats(record, now, scope)
-    local all = record and record.crownArchive or {}
+    local all = record and record.rareNeedArchive or {}
     local results = {all = {all[1] or 0, all[2] or 0}, week = {0, 0}, today = {0, 0}}
     local today, week = cutoff("today", now), cutoff("week", now)
     local rows = record and record.history or {}

@@ -117,7 +117,7 @@ assert(addon.contestStats(db, r, "today", now + 86400).count == 0)
 local ties = {records = {}}
 for i, outcome in ipairs({"win", "loss", "loss"}) do
     addon.record(ties, "guild", {at = now, kind = "Need", value = 88, winning = 88, tied = true,
-        handle = 500+i, outcome = outcome, competitors = 2, runner = i == 1 and 88 or 0,
+        handle = 500+i, outcome = outcome, item = "|cnIQ3:|Hitem:13368|h[Rare]|h|r", competitors = 2, runner = i == 1 and 88 or 0,
         players = {{i == 2 and "Z" or "A", 0, 88, i == 1 and 3 or 2}}})
 end
 local crownTie = addon.crownStats(ties.records.guild, now)
@@ -135,6 +135,7 @@ local before = check(13, now, "all")
 assert(addon.encode(db, "guild", now) == packet)
 local best = addon.stats(db, "guild", "all", now, true).Loot.bestHot
 local late = now+31*86400
+ties.records.guild.crownArchive = {99, 99} -- Legacy totals cannot be filtered by quality.
 addon.open(ties, late)
 crownTie = addon.crownStats(ties.records.guild, late)
 assert(crownTie.all[1] == 1 and crownTie.all[2] == 2 and crownTie.week[1] == 0)

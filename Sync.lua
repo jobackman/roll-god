@@ -313,10 +313,10 @@ function addon.receive(channelPrefix, text, channel, sender)
         local peers = RollGodDB.peers[active.key]
         return addon.acceptStories(peers and peers[name], text, now)
     end
-    if type(text) == "string" and text:match("^[ACEW]:") then
+    if type(text) == "string" and (text:match("^[AEW]:") or text:match("^C2:")) then
         local peers = RollGodDB.peers[active.key]
         local peer = peers and peers[name]
-        if text:sub(1, 1) == "C" then return addon.acceptCrown(peer, text, now) end
+        if text:sub(1, 3) == "C2:" then return addon.acceptCrown(peer, text, now) end
         if text:sub(1, 1) == "E" then return addon.acceptEpicLosses(peer, text, now) end
         if text:sub(1, 1) == "W" then return addon.acceptQualityWins(peer, text, now) end
         return addon.acceptQuality(peer, text, now)
@@ -386,7 +386,7 @@ function addon.top(scope, title)
     if not active or active.key ~= guildKey() then print("Roll God: waiting for a guild roster."); return end
     local rows = addon.standings(RollGodDB, active.key, active.player, active.roster, scope, math.floor(GetServerTime()))
     print("|cffffd100Roll God|r — " .. title .. " (last known standings)")
-    if not rows[1].qualified then print("Crown vacant — no undefeated player with a confirmed win.") end
+    if not rows[1].qualified then print("Crown vacant — no confirmed contested Need wins on Rare or better loot.") end
     for _, row in ipairs(rows) do
         local crown = row.rank == 1 and "|cffffd100Roll God|r " or ""
         print(crown .. row.name .. ": " .. addon.crownStatus(row))

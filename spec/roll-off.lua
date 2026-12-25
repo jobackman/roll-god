@@ -72,7 +72,7 @@ b:award({item = item, id = 7, winner = "Me"})
 assert(third.rollOff.winner == "Me" and resolved == 2)
 assert(lastRecap.won and lastRecap.value == 42 and lastRecap.winning == 42 and #lastRecap.values == 0)
 local totals = addon.crownStats(db.records.solo, third.at)
-assert(totals.all[1] == 1 and totals.all[2] == 1) -- two dice, one loss
+assert(totals.all[1] == 0 and totals.all[2] == 0) -- Verified manual rolls are not Need.
 
 -- Unmatched observations expire on the next frame, not at handout.
 a:start({item = item, duration = 2})
@@ -116,6 +116,6 @@ addon.appendRoll(rebuilt, recovered)
 assert(rebuilt.history[1].rollOff.source == "Alpha")
 addon.pruneHistory(record, third.at + 31*86400)
 local archived = addon.crownStats(record, third.at + 31*86400)
-assert(#record.history == 0 and archived.all[1] == 1 and archived.all[2] == 1)
+assert(#record.history == 0 and archived.all[1] == 0 and archived.all[2] == 0)
 assert(archived.week[1] == 0 and archived.today[2] == 0)
 print("Roll-off source isolation, association, expiry and delayed awards passed")

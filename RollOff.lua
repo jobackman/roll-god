@@ -124,7 +124,7 @@ local function matches(contest, award)
 end
 
 -- Share comparable dice only. An award with multiple accepted 1–100 rolls
--- for one player is still useful to the crown, but not a clean Epic Loot pool.
+-- for one player can still be matched to an award, but is not a clean Epic Loot pool.
 local function recap(contest, winner)
     local mine = contest.dice[contest.links[1].index]
     local values, players, observed, winning = {}, {}, {}, nil

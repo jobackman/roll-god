@@ -1,6 +1,6 @@
 # Master loot and soft reserve roll-offs
 
-**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Confirmed results count once per matched roll-off toward the crown; guild sync shares only aggregate wins/losses. Other adapters, grouping across separate roll-off requests, and SR-specific statistics are still proposed.
+**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Matched roll-offs remain visible in private history and eligible Epic Loot reports, but don’t count toward the Need-only crown or Roll Peasant. Other adapters, grouping across separate roll-off requests, and SR-specific statistics are still proposed.
 
 ## Goal
 
@@ -45,7 +45,7 @@ For example, if Johan rolls 87 and Bob rolls 91 for the same item, record a loss
 - Extract a reusable all-player roll parser from `Capture.lua` while preserving existing personal capture. Route events in `Core.lua` to an independent roll-off module with optional addon adapters.
 - Associate contest details with the original roll rather than recording it twice. Keep participant details local. Separate dice rolled, unique contestants and contests entered.
 - Allow multiple authorized rolls per person, including identical values. Track rerolls as rounds of one contest. Respect passes, deleted rolls, cancellations and priority changes. Don't assume a range always means a particular priority.
-- Preserve custom bounds for context, but exclude non-1–100 rolls from ordinary luck statistics and the crown. Do not label a verified roll-off as SR without independent evidence.
+- Preserve custom bounds for context, but exclude non-1–100 rolls from ordinary luck statistics. Do not label a verified roll-off as SR without independent evidence.
 - Later, expose item details, rivals and outcomes in My Luck, Competition and Adventures. Count only confirmed contested wins and losses in contested win rates. Show solo wins and unknowns separately.
 
 ## Questions to settle with fixtures

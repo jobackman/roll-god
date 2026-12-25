@@ -45,7 +45,7 @@ local function build(mode)
     for i, name in ipairs(names) do
         if name ~= player and (not small or i <= 3) then
             roster[name] = true
-            local peer = {day = day, received = now - i*120, quality = {}, crown = {}, qualityWins = {}}
+            local peer = {day = day, received = now - i*120, quality = {}, rareNeed = {}, qualityWins = {}}
             db.peers[key][name] = peer
             for j, period in ipairs({"today", "week", "all"}) do
                 local count = small and i*4 or (i == 15 and 19 or (17-i)*j+7)
@@ -60,10 +60,10 @@ local function build(mode)
                 peer.quality[period] = {greens, greens*avg, blues, blues*greed,
                     epics, (needs-greens)*avg + (count-needs-blues)*greed}
                 peer.qualityWins[period] = {math.floor(greens*.55), math.floor(blues*.35)}
-                local undefeated = not small and (i == 1 or (mode == "tie" and i == 2))
-                local losses = not undefeated and math.min(needs, i == 5 and 2 or 1) or 0
-                local wins = math.min(needs-losses, undefeated and j+2 or i % 4)
-                peer.crown[period] = {wins, losses}
+                local contender = i == 1 or (mode == "tie" and i == 2)
+                local losses = math.min(needs, i == 6 and 4 or (i == 5 and 2 or 1))
+                local wins = small and 0 or math.min(needs-losses, contender and (mode == "tie" and 10*j or j+7) or i % 4)
+                peer.rareNeed[period] = {wins, losses}
                 peer[period] = {Need = {count = needs, sum = needs*avg},
                     Greed = {count = count-needs, sum = (count-needs)*greed}}
                 if period == "week" then
@@ -107,7 +107,7 @@ local function build(mode)
         for k = 1, n do
             local v = (k*37 + i*11 + k*k*3) % 100 + 1
             if k == 1 then v = 1 elseif k == 2 then v = 100 elseif k <= 5 then v = 80+k end
-            local won = v > 68
+            local won = not small and v > 68
             local link = items[(k-1)%#items+1]
             if not won and (k == 1 or k == 7) then link = "|cnIQ4:|Hitem:873|h[Staff of Jordan]|h|r" end
             local state = (k%3 == 0 or k == 1 or k == 7 or k == 11) and 0 or 3

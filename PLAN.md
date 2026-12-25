@@ -23,7 +23,7 @@ Start with a load smoke test and deterministic Lua fixtures for two simulated gu
 
 ## 1. Decide the crown
 
-Base the crown on contested Need and verified loot roll-off outcomes, not on how high the dice rolled. Qualify with at least one confirmed win and no confirmed loss. The most wins takes the crown; exact ties share it. Leave it vacant if nobody qualifies. Keep raw Need and Greed averages as separate luck stats.
+Base the crown on confirmed contested Need wins on Rare or better items, not on the die value. Losses don’t affect crown rank; the most wins takes it and equal win totals share it. Leave it vacant if nobody has an eligible win. Roll Peasant mirrors it for losses (minimum three). Keep raw Need and Greed averages as separate luck stats.
 
 ## 2. Design direction: a guild night recap
 
@@ -78,7 +78,7 @@ Show counts alongside opportunities, share ties and hide awards with no qualifyi
 
 Keep client-specific code in `Capture.lua` and `Sync.lua`, pure aggregation and scoring in `Stats.lua`, initialization/storage in `Core.lua`, and presentation in `UI.lua`. Start with plain Lua and the client's built-in UI. Test pure logic outside the game using the matching Lua version.
 
-**Regression cases:** own vs other players’ results, localized messages, two identical legitimate rolls, repeated loot notifications, 1 and 100 boundaries, wrong manual ranges, no data, qualification at one win, disqualification after a loss, tied crown records, malformed/old packets, simultaneous logins, sharing disabled, guild switch and missed updates.
+**Regression cases:** own vs other players’ results, localized messages, two identical legitimate rolls, repeated loot notifications, 1 and 100 boundaries, wrong manual ranges, no data, qualification at one win, remaining ranked after a loss, tied crown win totals, malformed/old packets, simultaneous logins, sharing disabled, guild switch and missed updates.
 
 ## Later: observed guildies
 

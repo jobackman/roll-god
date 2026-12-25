@@ -47,7 +47,7 @@ local function client(index)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^C:") or self.sent[last]:match("^T[123]:") do last = last - 1 end
+        while self.sent[last]:match("^C2:") or self.sent[last]:match("^T[123]:") do last = last - 1 end
         return self.sent[last]
     end
     function c:roll(kind, value)
@@ -262,11 +262,16 @@ local earned = guildAwards(stories, {}, "week")
 assert(awardByID(earned, 2).winners[1].name == "Busy") -- Confirmed wins beat volume and averages.
 assert(awardByID(earned, 3).winners[1].detail == "2 contested Rare wins")
 assert(awardByID(earned, "twoHats").winners[1].name == "Collector")
-assert(awardByID(earned, "toughLuck").winners[1].name == "Collector")
+assert(awardByID(earned, "lootCursed").winners[1].name == "Collector")
+local tieCurse = guildAwards({stories[2], {
+    name = "Winless", Need = {count = 3, sum = 150}, Greed = {}, crown = {0, 3}, losses = 3,
+}}, {}, "week")
+local curseWinners = awardByID(tieCurse, "lootCursed").winners
+assert(#curseWinners == 2 and curseWinners[1].name == "Collector" and curseWinners[2].name == "Winless")
 local missed = guildAwards({stories[3], stories[4]}, {}, "week")
-for _, id in ipairs({"twoHats", "toughLuck"}) do assert(not awardByID(missed, id)) end
+for _, id in ipairs({"twoHats", "lootCursed"}) do assert(not awardByID(missed, id)) end
 featured = receiver.addon.featuredAwards(earned)
-assert(featured[1].id == "twoHats" and featured[2].id == 2)
+assert(featured[1].id == "lootCursed" and featured[2].id == 2)
 local winnerClient, watching = client(1), client(2)
 local function drop(handle, quality, kind, value, outcome, at, id)
     winnerClient.addon.record(winnerClient.db, winnerClient.guild, {kind = kind, value = value, at = at or now,
@@ -309,22 +314,24 @@ for _, c in ipairs({winnerClient, watching}) do
 end
 
 local alpha, beta = client(1), client(2)
-local function need(client, handle, outcome)
+local function need(client, handle, outcome, link)
     client.addon.record(client.db, client.guild, {kind = "Need", value = 80, at = now,
+        item = link or "|cFF0070DD|Hitem:13368|h[Rare]|h|r",
         handle = handle, outcome = outcome, winning = outcome and 90 or nil})
     client.addon.changed(client.guild)
 end
 need(alpha, 1)
 need(alpha, 2)
 local base = alpha:flush()
-local unresolved = alpha:lastPacket("C")
+local unresolved = alpha:lastPacket("C2")
 assert(not deliver(beta, unresolved, alpha.name)) -- companion cannot stand alone
 assert(deliver(beta, base, alpha.name))
 assert(not beta:rows("today")[1].rank)
 assert(deliver(beta, unresolved, alpha.name))
 need(alpha, 1, "win")
 assert(alpha:flush():match("^S:"))
-local won = alpha:lastPacket("C")
+local won = alpha:lastPacket("C2")
+assert(not deliver(beta, (won:gsub("^C2:", "C:")), alpha.name))
 assert(not deliver(beta, won .. ":0", alpha.name))
 assert(not deliver(beta, won:gsub(":1:0$", ":2:0"), alpha.name))
 assert(deliver(beta, won, alpha.name))
@@ -334,11 +341,34 @@ assert(winner.name == alpha.name and winner.rank == 1 and winner.wins == 1)
 need(beta, 1, "win")
 local ties = beta:rows("today")
 assert(ties[1].rank == 1 and ties[2].rank == 1 and ties[1].tied and ties[2].tied)
+assert(deliver(alpha, beta:flush(), beta.name))
+assert(deliver(alpha, beta:lastPacket("C2"), beta.name))
 need(alpha, 2, "loss")
 alpha:flush()
-assert(deliver(beta, alpha:lastPacket("C"), alpha.name))
+assert(deliver(beta, alpha:lastPacket("C2"), alpha.name))
 local afterLoss = beta:rows("week")
-assert(afterLoss[1].name == beta.name and afterLoss[2].losses == 1 and not afterLoss[2].rank)
+assert(afterLoss[1].name == alpha.name and afterLoss[1].losses == 1)
+assert(afterLoss[1].rank == 1 and afterLoss[2].rank == 1)
+need(alpha, 3, "win", "|cnIQ2:|Hitem:2776|h[Uncommon]|h|r")
+need(alpha, 4, "win", "|Hitem:42|h[Unknown quality]|h")
+need(alpha, 5, "solo")
+need(alpha, 6, "win", "|cnIQ5:|Hitem:19019|h[Legendary]|h|r")
+need(alpha, 7, "loss", epicLink)
+need(alpha, 8, "loss")
+alpha:roll("Manual", 99)
+alpha:flush()
+assert(deliver(beta, alpha:lastPacket("S"), alpha.name))
+local rare = alpha:lastPacket("C2")
+assert(rare:match((":2:3"):rep(3) .. "$"))
+assert(not deliver(beta, (rare:gsub((":2:3"):rep(3) .. "$", (":6:3"):rep(3))), alpha.name))
+assert(deliver(beta, rare, alpha.name))
+for _, c in ipairs({alpha, beta}) do
+    local standings = c:rows("week")
+    assert(standings[1].name == alpha.name and standings[1].wins == 2 and standings[1].losses == 3)
+    assert(standings[1].rank == 1 and standings[2].rank == 2)
+    local spotlight = c.addon.featuredAwards(c.addon.guildAwards(standings, {}, "week"))
+    assert(spotlight[1].id == "lootCursed" and spotlight[1].winners[1].name == alpha.name)
+end
 print("Two-client guild sync, crown outcomes, standings and guild awards checks passed")
 
 local left, right = client(1), client(2)

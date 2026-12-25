@@ -270,7 +270,7 @@ local function buildOverview(f, openAwards, openLuck)
     o:SetPoint("TOPLEFT", 0, -12)
     o:SetPoint("BOTTOMRIGHT")
     o.crown = addon.awardCard(o, "The Roll God", 132768, 14, 81, 664, 142, true)
-    o.crown.description:SetText("Most wins without a loss")
+    o.crown.description:SetText("Most contested Need wins on Rare+ loot")
     o.spotlight = label(o, "GameFontNormalLarge", 19, 236, 410)
     o.featured = {}
     for i, x in ipairs({14, 348}) do
@@ -361,8 +361,10 @@ local function overview(o, rows, stats, db, key, now)
     end
     local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
     o.crown.name:SetText(#leaders > 1 and (leaders[1] .. " + " .. (#leaders-1) .. " tied") or leaders[1] or fallback)
-    local detail = leader and addon.crownStatus(leader) or "One confirmed win to qualify"
-    if #leaders > 1 then detail = detail .. ("  •  Shared by %d"):format(#leaders) end
+    local detail = leader and addon.crownStatus(leader) or "One eligible Need win to qualify"
+    if #leaders > 1 then
+        detail = ("%d %s each  •  Shared by %d"):format(leader.wins, leader.wins == 1 and "win" or "wins", #leaders)
+    end
     if not leader and player then detail = "You: " .. addon.crownStatus(player) end
     o.crown.detail:SetText(detail)
     o.crown.tip = addon.crownRule .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")

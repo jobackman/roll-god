@@ -15,7 +15,7 @@ test("Forever guild events populate the leaderboard without changing personal ro
         assertEquals(20, RollGodDB.peers[key][sender].revision)
         SlashCmdList.ROLLGOD("top week")
         assert(table.concat(lines, "\n"):find(sender .. ": No crown report", 1, true))
-        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "C:" .. day .. ":20" .. (":2:0"):rep(3), "GUILD", sender)
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "C2:" .. day .. ":20" .. (":2:0"):rep(3), "GUILD", sender)
         SlashCmdList.ROLLGOD("top week")
         assert(table.concat(lines, "\n"):find("Roll God|r " .. sender .. ": 2 wins", 1, true))
         SlashCmdList.ROLLGOD("sync off")

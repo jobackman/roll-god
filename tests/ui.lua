@@ -195,12 +195,12 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
             if greedAvg then stats.Greed = {count = 4, sum = 4*greedAvg} end
             local record = {wins or 0, losses or 0}
             peers[name] = {day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats,
-                crown = {week = record, today = record, all = record}}
+                rareNeed = {week = record, today = record, all = record}}
         end
         seed("Zara", 20, 80, 2, 0)
-        seed("Ada", 20, 80, 2, 0, 60.5)
+        seed("Ada", 20, 80, 2, 1, 60.5)
         seed("Borin", 35, 40, 1, 0, 84)
-        seed("Cora", 19, 99, 3, 1)
+        seed("Cora", 19, 99, 0, 1)
         roster()
         f.tabs[2]:OnMouseUp("LeftButton", true)
         assertEquals("Ada", v.entries[1].player)
@@ -221,8 +221,8 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         v.headers.average:Click()
         assertEquals("Cora", v.entries[4].player)
         v.entries[4]:Click()
-        assertEquals("Not undefeated", v.status:GetText())
-        assertEquals("3 wins  •  1 loss", v.note:GetText())
+        assertEquals("Unranked for the crown", v.status:GetText())
+        assertEquals("0 wins  •  1 loss", v.note:GetText())
         v.headers.Need:Click()
         assertEquals("Ada", v.entries[1].player)
         v.headers.Need:Click()
@@ -349,7 +349,7 @@ test("overview distinguishes vacant, earned and shared crowns", function()
             local sender = GetGuildRosterInfo(index)
             frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", packet, "GUILD", sender)
             if wins then
-                local outcome = ("C:%d:%d"):format(day, count) .. ((":%d:%d"):format(wins, losses)):rep(3)
+                local outcome = ("C2:%d:%d"):format(day, count) .. ((":%d:%d"):format(wins, losses)):rep(3)
                 frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", outcome, "GUILD", sender)
             end
             openOverview()
@@ -366,7 +366,10 @@ test("overview distinguishes vacant, earned and shared crowns", function()
         assert(crown.detail:GetText():find("Shared by 2", 1, true))
         assert(crown.tip:find(GetGuildRosterInfo(4), 1, true))
         report(2, 19, 1, 1)
-        assertEquals(GetGuildRosterInfo(4), crown.name:GetText())
+        assert(crown.detail:GetText():find("Shared by 2", 1, true))
+        report(2, 19, 2, 3)
+        assertEquals(GetGuildRosterInfo(2), crown.name:GetText())
+        assertEquals("Roll Peasant", f.overview.featured[1].title:GetText())
 
         RollGodDB = {records = {}, peers = {}}
         event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(5103, 1, "[Sword]", YOU))
