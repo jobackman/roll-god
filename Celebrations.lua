@@ -17,6 +17,7 @@ local styles = {
     win = {"NEVER IN DOUBT", 1, .85, .45, "won a tie at 100"},
     loss = {"100 WASN’T ENOUGH", 1, .59, .54, "lost a tie at 100"},
     showdown = {nil, 1, .85, .45},
+    syncTest = {"GUILD SYNC TEST", .55, .82, 1, "test received"},
 }
 local tieIntro = {"100 VS 100", .91, .86, .77}
 local mySounds, guildSounds = "celebrationSounds", "guildCelebrationSounds"
@@ -331,7 +332,7 @@ show = function(data)
     f.pressF:SetShown(guildOne)
     f.subtitle:SetAlpha(1)
     f.rule:SetAlpha(1)
-    f.badge:SetText(not data.preview and "ROLL GOD" or
+    f.badge:SetText(kind == "syncTest" and "ROLL GOD  /  DEVELOPMENT" or not data.preview and "ROLL GOD" or
         ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
     if tied then
         local intro = count and ((count == 2 and "Both" or count) .. " rolled 100 on Need for ") or
@@ -381,7 +382,9 @@ function addon.announceCelebration(data)
     if not data.preview and not displayEnabled(data) then return end
     local kind = data.kind
     local summary
-    if kind == "one" or kind == "guildOne" then
+    if kind == "syncTest" then
+        summary = "sent a live Need test for "
+    elseif kind == "one" or kind == "guildOne" then
         summary = "rolled 1 on Need for "
     elseif kind == "hundred" then
         summary = "rolled 100 on Need for "
@@ -394,7 +397,7 @@ function addon.announceCelebration(data)
     replayID = replayID + 1
     replays[replayID] = data
     replays[replayID - replayLimit] = nil
-    local tag = data.preview and "Roll God Preview" or "Roll God"
+    local tag = kind == "syncTest" and "Roll God Sync Test" or data.preview and "Roll God Preview" or "Roll God"
     DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[%s]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
         :format(tag, data.roller, summary, data.item, replayPrefix, replayID))
     addon.showCelebration(data)

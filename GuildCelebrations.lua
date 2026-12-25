@@ -1,5 +1,5 @@
 local _, addon = ...
-local codes = {one = "1", hundred = "H", win = "T"}
+local codes = {one = "1", hundred = "H", win = "T", syncTest = "D"}
 local kinds = { ["1"] = "guildOne", H = "hundred", T = "showdown" }
 local serial = 0
 local lifetime, burst = 12, 5
@@ -13,9 +13,15 @@ function addon.celebrationPacket(kind, itemID, quality, count, now)
 end
 
 function addon.receiveCelebration(recent, sender, text, now)
-    if RollGodDB.guildCelebrations == false or #text > 64 or sender:find("[|%c]") then return end
-    local at, id, code, item, quality, count = text:match("^V1:(%d+):(%d+):([1HT]):(%d+):([3-8]):(%d+)$")
+    if #text > 64 or sender:find("[|%c]") then return end
+    local at, id, code, item, quality, count = text:match("^V1:(%d+):(%d+):([1HTD]):(%d+):([3-8]):(%d+)$")
     if not at then return end
+    local test = code == "D"
+    if test then
+        if not addon.onGuildSyncTest then return end
+    elseif RollGodDB.guildCelebrations == false then
+        return
+    end
     at, id, item, quality, count = tonumber(at), tonumber(id), tonumber(item), tonumber(quality), tonumber(count)
     if at < now - lifetime or at > now + 3 or id < 1 or id > 2147483647 or item < 1 or item > 2147483647
         or (count ~= 0 and (code ~= "T" or count < 2 or count > 40)) then return end
@@ -36,6 +42,11 @@ function addon.receiveCelebration(recent, sender, text, now)
     local _, cached = C_Item.GetItemInfo(item)
     local link = not issecretvalue(cached) and type(cached) == "string" and cached:match("(|Hitem:[^|]+|h%b[]|h)")
     if not link then link = ("|Hitem:%d|h[Item %d]|h"):format(item, item) end
-    addon.announceCelebration({guild = true, kind = kinds[code], roller = sender,
-        item = color.hex .. link .. "|r", tieCount = count ~= 0 and count or nil})
+    link = color.hex .. link .. "|r"
+    if test then
+        addon.onGuildSyncTest(sender, link)
+    else
+        addon.announceCelebration({guild = true, kind = kinds[code], roller = sender,
+            item = link, tieCount = count ~= 0 and count or nil})
+    end
 end

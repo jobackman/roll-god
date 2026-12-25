@@ -30,7 +30,7 @@ local function client(index)
         },
     }, { __index = _G })
     local addon = { identity = function() return c.guild end }
-    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "StoryAwards.lua", "Competition.lua", "Sync.lua" }) do
+    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
     c.addon = addon
@@ -501,3 +501,10 @@ for _, c in ipairs({underdog, gallery}) do
     assert(awardByID(awards, "storyRematch").winners[1].detail == "Won the rematch with a 24")
 end
 print("Low wins, item chases and rematches share examples without private details")
+
+-- A packaged client has no development receive hook. The valid test packet
+-- must not even resolve an item or try to render a celebration on that build.
+local packaged = client(2)
+packaged.addon.announceCelebration = function() error("packaged build displayed a sync test") end
+assert(not deliver(packaged, ("V1:%d:1:D:13368:3:0"):format(now), names[1]))
+assert(not next(packaged.db.peers))

@@ -111,11 +111,47 @@ local function queueEpicReport(state, report)
     pumpEpic(state, 2)
 end
 
-function addon.shareCelebration(key, kind, id, quality, count)
-    if not registered or not active or key ~= active.key or key ~= guildKey()
-        or RollGodDB.sharing == false then return end
+local function celebrationReady(key)
+    return registered and active and key == active.key and key == guildKey() and RollGodDB.sharing ~= false
+end
+
+local function sendCelebration(kind, id, quality, count)
     local packet = addon.celebrationPacket(kind, id, quality, count, math.floor(GetServerTime()))
-    if packet then C_ChatInfo.SendAddonMessage(prefix, packet, "GUILD") end
+    if packet then return C_ChatInfo.SendAddonMessage(prefix, packet, "GUILD") end
+end
+
+function addon.shareCelebration(key, kind, id, quality, count)
+    if celebrationReady(key) then sendCelebration(kind, id, quality, count) end
+end
+
+function addon.guildSyncTestToken(key)
+    local test = RollGodDB.guildSyncTest
+    if not test then return end
+    local current = guildKey()
+    if type(test) ~= "table" or type(test.key) ~= "string" or type(test.expires) ~= "number"
+        or RollGodDB.sharing == false or GetServerTime() >= test.expires or (current and current ~= test.key) then
+        RollGodDB.guildSyncTest = nil
+        return
+    end
+    if not key or key == current then return test end
+end
+
+function addon.toggleGuildSyncTest()
+    if addon.guildSyncTestToken() then
+        RollGodDB.guildSyncTest = nil
+        return "Test canceled."
+    end
+    if not celebrationReady(active and active.key) then return "Enable guild sharing and wait for the guild roster." end
+    RollGodDB.guildSyncTest = {key = active.key, expires = GetServerTime() + 86400}
+end
+
+function addon.shareGuildSyncTest(key, token, id, quality)
+    if not token or not quality or quality < 3 or quality > 8 or id < 1 or id > 2147483647
+        or not celebrationReady(key) or addon.guildSyncTestToken(key) ~= token then return end
+    if sendCelebration("syncTest", id, quality) == Enum.SendAddonMessageResult.Success then
+        RollGodDB.guildSyncTest = nil
+        addon.invalidateWindow()
+    end
 end
 
 function addon.shareEpicResult(key, roll, row)
@@ -193,6 +229,7 @@ end
 
 function addon.refreshGuild()
     local key = guildKey()
+    if RollGodDB.guildSyncTest then addon.guildSyncTestToken(key) end
     if not key then active = nil; return end
     local player = canonical(GetUnitName("player", true))
     local roster, complete = {}, true
@@ -305,6 +342,7 @@ end
 function addon.syncCommand(arg)
     if arg == "off" then
         RollGodDB.sharing = false
+        RollGodDB.guildSyncTest = nil
     elseif arg == "on" then
         RollGodDB.sharing = true
         addon.refreshGuild()

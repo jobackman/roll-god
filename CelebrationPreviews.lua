@@ -2,6 +2,11 @@ local _, addon = ...
 local itemID = 13368
 local item = "|cff0070dd|Hitem:13368|h[Bonescraper]|h|r"
 
+-- Only a development checkout renders an incoming opt-in guild sync test.
+function addon.onGuildSyncTest(sender, link)
+    addon.announceCelebration({kind = "syncTest", roller = sender, item = link, guild = true, preview = true})
+end
+
 -- Fixtures only; no capture, storage or guild delivery.
 function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
     if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end

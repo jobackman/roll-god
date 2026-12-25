@@ -209,7 +209,15 @@ local function buildSettings(list, label, button, divider, refresh)
     f.guildSounds = check(622, "Guild celebration sounds", function(value)
         RollGodDB.guildCelebrationSounds = value == "on"
     end)
-    local height = 662
+    divider(content, 662, 598)
+    title(680, "Guild sync test")
+    note(708, "Send only the item ID and quality of your next Rare+ Need roll to your guild.")
+    f.syncTestStatus = note(735, "")
+    f.syncTest = button(content, "Help test guild sync", 427, 729, 190, function()
+        f.syncTestFeedback = addon.toggleGuildSyncTest()
+        refresh()
+    end)
+    local height = 771
     if addon.buildCelebrationPreviews then
         height = addon.buildCelebrationPreviews(f, content, label, button, divider, height)
     end
@@ -225,6 +233,11 @@ local function buildSettings(list, label, button, divider, refresh)
         self.status:SetText(self.epicFeedback or addon.syncCommand(""))
         self.guildCelebrations:SetChecked(RollGodDB.guildCelebrations ~= false)
         self.guildSounds:SetChecked(RollGodDB.guildCelebrationSounds ~= false)
+        local armed = addon.guildSyncTestToken()
+        self.syncTest:SetEnabled(RollGodDB.sharing ~= false)
+        self.syncTest:SetText(armed and "Cancel test" or "Help test guild sync")
+        self.syncTestStatus:SetText(armed and "Armed for one roll, for up to 24 hours."
+            or self.syncTestFeedback or "Optional, one-time test. No die value is sent.")
     end
     return f
 end

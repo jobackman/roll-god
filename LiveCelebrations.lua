@@ -6,7 +6,7 @@ local function quality(r, id)
     local marker = tonumber(r.item:match("|cnIQ(%d+):"))
     if marker then return marker end
     local _, _, cached = C_Item.GetItemInfo(id)
-    return cached
+    if not issecretvalue(cached) and type(cached) == "number" then return cached end
 end
 
 local function tieDetails(roll)
@@ -55,8 +55,11 @@ local function resolve(entry, deadline)
 end
 
 function addon.onCelebrationRoll(key, roll, recorded)
-    if roll.kind ~= "Need" or (roll.value ~= 1 and roll.value ~= 100) then return end
-    if RollGodDB.celebrations == false and RollGodDB.sharing == false then return end
+    if roll.kind ~= "Need" then return end
+    local live = (roll.value == 1 or roll.value == 100)
+        and (RollGodDB.celebrations ~= false or RollGodDB.sharing ~= false)
+    local test = recorded == "new" and addon.guildSyncTestToken(key)
+    if not live and not test then return end
     local id = addon.itemID(roll.item)
     if not id or id <= 0 then return end
     if recorded == "updated" then
@@ -73,7 +76,18 @@ function addon.onCelebrationRoll(key, roll, recorded)
         end
     elseif recorded == "new" then
         local entry = {key = key, roll = roll, id = id, started = GetTime(), quality = quality(roll, id)}
-        if resolve(entry) then return end
+        if test then
+            if entry.quality then
+                addon.shareGuildSyncTest(key, test, id, entry.quality)
+            else
+                C_Timer.After(wait, function()
+                    if GetTime() - entry.started <= wait + 1 and addon.guildSyncTestToken(key) == test then
+                        addon.shareGuildSyncTest(key, test, id, quality(entry.roll, id))
+                    end
+                end)
+            end
+        end
+        if not live or resolve(entry) then return end
         entry.waiting = true
         if roll.handle then pending[roll.handle] = entry end
         C_Timer.After(wait, function() resolve(entry, true) end)

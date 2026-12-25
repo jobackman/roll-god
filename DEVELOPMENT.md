@@ -113,6 +113,18 @@ chat line with the real **[Replay]** link, without recording a roll or sending a
 guild message.
 `tests/guild-celebrations.lua` exercises the wire path and the recipient's chat
 and replay. Actual delivery and timing still need a two-client Forever check.
+
+For a more common live check, ask one guildmate on a build that includes this
+pilot to open `/rollgod settings` → **Guild sync test** → **Help test guild sync**.
+With guild sharing on for both clients, their next newly recorded Rare-or-better
+Need roll sends one `V1` test packet (type `D`) over the normal guild addon
+channel. The die value, outcome, and opponents are not sent. A development
+checkout shows a **GUILD SYNC TEST** banner and **[Replay]** line; packaged
+recipients ignore `D` and the sender never sees their own test echo. This checks
+live capture, transport, rendering, and replay, not the natural 1/100 or tie
+classification. Arming survives reloads for up to 24 hours and ends on the first
+successful send, cancellation, or disabling guild sharing. The opt-in is tied
+to the guild it was armed in. Remove the pilot once verified.
 The two natural-1 banners share the human male `/cry`; **Tie win** and
 **Showdown** share the victory cue; **Tie loss** uses the quest-abandon cue.
 Both switches default to on. The cues play at the reveal, use WoW’s **Sound Effects**
