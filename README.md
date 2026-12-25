@@ -20,7 +20,7 @@ Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**
 
 The **Roll God** is the player with the most confirmed contested **Need** wins on **Rare (blue) or better** loot in the selected period. Losses don’t affect ranking. Equal win totals share the crown, and it stays vacant if nobody has an eligible win. Greed, solo Need, manual roll-offs (including Gargul), and unresolved results don’t count.
 
-**Roll Peasant** is the flip side: most confirmed losses on those same rolls, with at least three losses to earn the spotlight. Equal loss totals share it, and wins don’t cancel losses.
+**Roll Peasant** is the flip side: most confirmed losses on those same rolls, with at least three losses to earn the spotlight. Equal loss totals share it, and wins don’t cancel losses. When a new result puts you in the sole lead for either weekly title, you and online guildmates with sharing enabled can see its celebration and a chat replay.
 
 **All Time** counts eligible results still in your history and preserves them going forward as history expires. Older archived totals can’t be filtered by rarity, so they don’t carry over. Guildmates on older versions can still share luck stats, but need to update to report results for either award.
 

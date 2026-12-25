@@ -8,7 +8,13 @@ local function displayEnabled(data)
 end
 local duration, fade = 3.8, .75
 local tieDuration, reveal, oneReveal = 4.9, 1.15, .34
-local feather = "Interface\\AddOns\\RollGod\\media\\CelebrationFeather"
+local media = "Interface\\AddOns\\RollGod\\media\\"
+local feather = media .. "CelebrationFeather"
+local weeklyReveal = .76
+local weekly = {
+    rollGod = {texture = "WeeklyCrown", intro = "is crowned", action = "is crowned Roll God", result = "win", plural = "wins"},
+    rollPeasant = {texture = "WeeklyCurse", intro = "is now the", action = "becomes Roll Peasant", result = "loss", plural = "losses"},
+}
 local needDice = "Interface\\Buttons\\UI-GroupLoot-Dice-Up"
 local styles = {
     one = {"YOU DIED", .94, .22, .21, "rolled 1"},
@@ -18,17 +24,22 @@ local styles = {
     loss = {"100 WASN’T ENOUGH", 1, .59, .54, "lost a tie at 100"},
     showdown = {nil, 1, .85, .45},
     syncTest = {"GUILD SYNC TEST", .55, .82, 1, "test received"},
+    rollGod = {"ROLL GOD", .94, .72, .36},
+    rollPeasant = {"ROLL PEASANT", .81, .60, .98},
 }
 local tieIntro = {"100 VS 100", .91, .86, .77}
 local mySounds, guildSounds = "celebrationSounds", "guildCelebrationSounds"
+local humanMainDeath = 542372 -- HumanMaleMainDeathA.ogg
 local humanCry = 540736 -- HumanMaleCry01.ogg
 local victoryCue = "UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE"
 local cues = {
-    one = {at = oneReveal, setting = mySounds, file = humanCry},
-    guildOne = {at = oneReveal, setting = guildSounds, file = humanCry},
+    one = {at = oneReveal, setting = mySounds, file = humanMainDeath},
+    guildOne = {at = oneReveal, setting = guildSounds, file = humanMainDeath},
     win = {at = reveal, setting = mySounds, kit = victoryCue},
     loss = {at = reveal, setting = mySounds, kit = "IG_QUEST_LOG_ABANDON_QUEST"},
     showdown = {at = reveal, setting = guildSounds, kit = victoryCue},
+    rollGod = {at = weeklyReveal, kit = victoryCue},
+    rollPeasant = {at = weeklyReveal, file = humanCry},
 }
 
 local function soundEnabled(setting)
@@ -39,7 +50,7 @@ local function playCue(f, t)
     local cue = cues[f.kind]
     if f.playedSound or not cue or t < cue.at then return end
     f.playedSound = true
-    if not soundEnabled(cue.setting) then return end
+    if not soundEnabled(cue.setting or (f.guild and guildSounds or mySounds)) then return end
     local played, handle
     if cue.file then
         played, handle = PlaySoundFile(cue.file, "SFX")
@@ -180,6 +191,24 @@ local function build()
     f.badge = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.badge:SetPoint("TOP", 0, -8)
     f.badge:SetTextColor(.75, .68, .59)
+    f.emblem = CreateFrame("Frame", nil, f)
+    f.emblem:SetSize(80, 80)
+    f.emblem.icon = f.emblem:CreateTexture(nil, "ARTWORK")
+    f.emblem.icon:SetAllPoints()
+    f.seal = f:CreateTexture(nil, "ARTWORK", nil, -1)
+    f.seal:SetTexture(media .. "WeeklySeal")
+    f.seal:SetBlendMode("ADD")
+    f.veils = {}
+    for i = 1, 3 do
+        local veil = f:CreateTexture(nil, "ARTWORK", nil, -2)
+        veil:SetTexture(feather)
+        veil:SetBlendMode("ADD")
+        f.veils[i] = veil
+    end
+    f.titleIntro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.titleIntro:SetPoint("CENTER", 0, -33)
+    f.titleRole = caption(f, 22)
+    f.titleRole:SetPoint("CENTER", 0, -54)
     f.left, f.right = die(f, "TOPLEFT"), die(f, "TOPRIGHT")
     f.leftName, f.rightName = caption(f, 15), caption(f, 15)
     for _, name in ipairs({f.leftName, f.rightName}) do
@@ -253,6 +282,47 @@ local function revealTie(f)
     loser.mark:Show()
 end
 
+local function drawWeekly(f, t)
+    local cursed = f.kind == "rollPeasant"
+    local age = t - weeklyReveal
+    local travel = math.min(1, t / weeklyReveal)
+    local settle = ease(age / .55)
+    local impact = 1 - ease(math.abs(age) / .30)
+    local x, y, scale
+    if cursed then
+        x = math.sin(t * 11) * 5 * impact
+        y = 36 - 17 * (1 - travel) - 5 * settle
+        scale = .69 + .29 * ease(travel) - .10 * settle
+    else
+        local bounce = age > 0 and math.max(0, math.sin(age * 11)) * (1 - settle) * 8 or 0
+        x, y, scale = 0, 34 + 63 * (1 - travel^2) + bounce, 1 + .13 * impact
+    end
+    position(f.emblem, x, y, scale, ease(t / .23))
+    local intro = ease((age + .08) / .38)
+    position(f.headline, 0, -9 - 3 * impact, 1 + (cursed and -.04 or .08) * impact, intro)
+    f.halo:SetAlpha((cursed and .14 or .18) * intro + .27 * impact)
+    f.rule:SetAlpha(.8 * intro)
+    f.rule:SetWidth(70 + 250 * intro + 28 * impact)
+    f.titleIntro:SetAlpha(ease((age - .06) / .34))
+    f.titleRole:SetAlpha(ease((age - .19) / .41))
+    f.subtitle:SetAlpha(ease((age - .33) / .45))
+
+    local sealIn = ease((age + .22) / .55)
+    local sealSize = 84 + 24 * sealIn + 9 * impact
+    f.seal:SetPoint("CENTER", 0, cursed and 33 or 36)
+    f.seal:SetSize(sealSize, sealSize)
+    f.seal:SetRotation((cursed and -.4 or .22) * (1 - sealIn))
+    f.seal:SetAlpha(sealIn * (cursed and .36 or .45) + .27 * impact)
+    for i, veil in ipairs(f.veils) do
+        local drift = ease((age + .12 * i) / (cursed and 1.15 or .65))
+        local side = i - 2
+        veil:SetPoint("CENTER", f, "CENTER", side * (18 + 46 * drift), 30 - (cursed and 23 or -4) * drift)
+        veil:SetSize(64 + drift * (cursed and 42 or 90), 20 + 20 * drift)
+        local fade = cursed and (.22 + .18 * (1 - drift)) or (.07 + .22 * impact)
+        veil:SetAlpha(sealIn * fade)
+    end
+end
+
 local function draw(f, t)
     local k = f.kind
     local memorial = k == "one" or k == "guildOne"
@@ -261,6 +331,7 @@ local function draw(f, t)
     f:SetAlpha(math.min(1, t / (memorial and .40 or .16),
         (f.duration - t) / f.fadeLength))
     if memorial then return drawOne(f, t) end
+    if weekly[k] then return drawWeekly(f, t) end
     local beat = f.revealed and reveal or .29
     local hit = math.max(0, 1 - math.abs(t - beat) / .16)
     local trail = math.max(0, 1 - (t - beat) / .65)
@@ -302,9 +373,13 @@ local function animate(f, elapsed)
     end
 end
 
+local function weeklyDetail(data, award)
+    return ("%d %s this week"):format(data.count, data.count == 1 and award.result or award.plural)
+end
+
 show = function(data)
     local kind, item = data.kind, data.item
-    local style = styles[kind]
+    local style, award = styles[kind], weekly[kind]
     if not style then return end
     banner = banner or build()
     local f = banner
@@ -315,7 +390,8 @@ show = function(data)
     f.roller, f.item = data.roller, item
     local link = f.itemButton
     link.itemID, link.itemLink, link.preview = addon.itemID(item), item, data.preview
-    link.itemRef, link.itemName = item:match("|H(item:[^|]+)|h(%b[])|h")
+    link.itemRef, link.itemName = nil, nil
+    if item then link.itemRef, link.itemName = item:match("|H(item:[^|]+)|h(%b[])|h") end
     f.tied, f.duration, f.revealed = tied, tied and tieDuration or duration, false
     f.playedSound = false
     f.left.mark:Hide()
@@ -324,20 +400,52 @@ show = function(data)
     local guildOne = kind == "guildOne"
     local count = data.tieCount or (data.preview and 2 or nil)
     local title = guildOne and data.roller or tied and count and count > 2 and (count .. "-WAY TIE AT 100") or nil
-    setHeadline(f, tied and tieIntro or style, title)
+    setHeadline(f, tied and tieIntro or style, award and data.roller or title)
+    if award then
+        if kind == "rollPeasant" then f.title:SetTextColor(.95, .88, 1)
+        else f.title:SetTextColor(1, .94, .76) end
+    end
     local memorial = kind == "one" or guildOne
     f.settledAt = memorial and oneReveal + 1.45 or (tied and reveal or .29) + .65
     f.fadeLength = memorial and .95 or fade
+    if award then f.settledAt, f.duration, f.fadeLength = weeklyReveal + 1.42, 4.5, .85 end
     f.oneNumber:SetShown(kind == "one")
     f.pressF:SetShown(guildOne)
     f.subtitle:SetAlpha(1)
     f.rule:SetAlpha(1)
-    f.badge:SetText(kind == "syncTest" and "ROLL GOD  /  DEVELOPMENT" or not data.preview and "ROLL GOD" or
-        ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
+    f:SetHeight(award and 180 or 156)
+    f.emblem:SetShown(award ~= nil)
+    if award then f.emblem.icon:SetTexture(media .. award.texture) end
+    f.seal:SetShown(award ~= nil)
+    f.titleIntro:SetShown(award ~= nil)
+    f.titleRole:SetShown(award ~= nil)
+    if award then
+        f.seal:SetVertexColor(style[2], style[3], style[4])
+        f.titleIntro:SetText(award.intro)
+        f.titleIntro:SetTextColor(.82, .78, .74)
+        f.titleRole:SetText(style[1])
+        f.titleRole:SetTextColor(style[2], style[3], style[4])
+    end
+    for i, veil in ipairs(f.veils) do
+        veil:SetShown(award ~= nil)
+        if award then
+            veil:SetVertexColor(style[2], style[3], style[4])
+            veil:SetRotation((i - 2) * (kind == "rollPeasant" and .47 or .20))
+        end
+    end
+    f.rule:SetPoint("CENTER", 0, award and -69 or -30)
+    f.subtitle:SetPoint("CENTER", 0, award and -81 or -49)
+    f.badge:ClearAllPoints()
+    if award then f.badge:SetPoint("BOTTOM", 0, -7) else f.badge:SetPoint("TOP", 0, -8) end
+    f.badge:SetShown(not award or data.preview)
+    f.badge:SetText(award and "WEEKLY TITLE  /  PREVIEW" or kind == "syncTest" and "ROLL GOD  /  DEVELOPMENT" or
+        not data.preview and "ROLL GOD" or ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
     if tied then
         local intro = count and ((count == 2 and "Both" or count) .. " rolled 100 on Need for ") or
             "Tied at 100 on Need for "
         f.subtitle:SetText(intro .. item)
+    elseif award then
+        f.subtitle:SetText(weeklyDetail(data, award))
     elseif guildOne then
         f.subtitle:SetText(("Needed on %s  •  rolled 1"):format(item))
     else
@@ -372,7 +480,7 @@ function addon.showCelebration(data)
     if data.preview then return show(data) end
     if not displayEnabled(data) then return end
     if #queue == 3 then table.remove(queue, 1) end
-    data.expires = GetTime() + 5
+    data.expires = GetTime() + (weekly[data.kind] and 15 or 5)
     queue[#queue+1] = data
     showNext()
 end
@@ -381,8 +489,10 @@ end
 function addon.announceCelebration(data)
     if not data.preview and not displayEnabled(data) then return end
     local kind = data.kind
-    local summary
-    if kind == "syncTest" then
+    local summary, award = nil, weekly[kind]
+    if award then
+        summary = award.action .. " with " .. weeklyDetail(data, award) .. "!"
+    elseif kind == "syncTest" then
         summary = "sent a live Need test for "
     elseif kind == "one" or kind == "guildOne" then
         summary = "rolled 1 on Need for "
@@ -399,7 +509,7 @@ function addon.announceCelebration(data)
     replays[replayID - replayLimit] = nil
     local tag = kind == "syncTest" and "Roll God Sync Test" or data.preview and "Roll God Preview" or "Roll God"
     DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[%s]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
-        :format(tag, data.roller, summary, data.item, replayPrefix, replayID))
+        :format(tag, data.roller, summary, data.item or "", replayPrefix, replayID))
     addon.showCelebration(data)
 end
 

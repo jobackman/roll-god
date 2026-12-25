@@ -101,18 +101,35 @@ CurseForge logo (`screenshots/RollGod.png`).
 
 ### Celebration previews (development checkout only)
 
-Packaged releases include personal celebrations but not the six fixture buttons.
-Each qualifying roll also leaves a local chat recap with a **[Replay]** link.
+Packaged releases include the live celebrations but not the eight fixture buttons.
+Each celebration also leaves a local chat recap with a **[Replay]** link.
 The link replays the banner without another chat line or guild message.
 With guild sharing enabled on both clients, online guildmates running the new
 version receive a live banner and their own local recap. In `/rollgod settings`
 → **Roll celebrations**, you can hide personal and guildmate banners and recaps,
 or mute their sounds independently. In a checkout, scroll further to
-**Celebration previews** to try all six styles. Each adds a **[Roll God Preview]**
-chat line with the real **[Replay]** link, without recording a roll or sending a
-guild message.
+**Celebration previews** to try all eight styles, including the gold Roll God
+crowning and purple Roll Peasant curse. At the reveal, Roll God uses Adventure
+Success, Roll Peasant uses Human Male Cry, and the natural 1 banners use
+Human Male Main Death A. Previews use the personal sound setting. Each adds a
+**[Roll God Preview]** chat line with the real **[Replay]** link, without
+recording a roll or sending a guild message.
 `tests/guild-celebrations.lua` exercises the wire path and the recipient's chat
 and replay. Actual delivery and timing still need a two-client Forever check.
+
+Weekly title celebrations use the `V2:sent:revision:roles:wins:losses` claim
+(`roles` is 1 for Roll God, 2 for Roll Peasant, or 3 for both). The new holder
+publishes after the matching `C2` update, only when their own eligible weekly
+score rises into a sole lead. An ongoing lead, shared rank, or login catch-up
+is not an announcement. Hybrid guilds still exchange standings; older clients
+ignore `V2`. Recipients use the guild sender identity, require a fresh timestamp
+and matching day, revision, and weekly counts, and check sole first place in
+local standings before showing each title. Repeated claims at the same score
+are suppressed for that sender and title in the current week. The two-client
+sync spec covers acquisition, handoff, replay, reload and UTC week rollover.
+These are live, best-effort events, not a synchronized record of every guild
+leader change. Title textures can be rebuilt with `python scripts/title-art.py`
+(Pillow).
 
 For a more common live check, ask one guildmate on a build that includes this
 pilot to open `/rollgod settings` → **Guild sync test** → **Help test guild sync**.

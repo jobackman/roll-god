@@ -1,9 +1,10 @@
 -- Two independent addon instances with controlled timers and packet delivery.
 local now = 21004 * 86400 + 100 -- Monday UTC
 local names = { "Lucy On", "Lucy Off" }
-local function client(index)
+local function client(index, db)
     -- Epic Loot has its own three-client transport spec.
-    local c = { name = names[index], guild = "Realm:Guild", db = {shareEpicLoot = false}, queue = {}, sent = {}, roster = names }
+    local c = { name = names[index], guild = "Realm:Guild", db = db or {shareEpicLoot = false},
+        queue = {}, sent = {}, roster = names, celebrations = {} }
     local env = setmetatable({
         RollGodDB = c.db,
         issecretvalue = function(value) return c.protected ~= nil and value == c.protected end,
@@ -29,7 +30,8 @@ local function client(index)
             end,
         },
     }, { __index = _G })
-    local addon = { identity = function() return c.guild end }
+    local addon = { identity = function() return c.guild end,
+        announceCelebration = function(data) c.celebrations[#c.celebrations+1] = data end }
     for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
@@ -47,7 +49,9 @@ local function client(index)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^C2:") or self.sent[last]:match("^T[123]:") do last = last - 1 end
+        while self.sent[last]:match("^C2:") or self.sent[last]:match("^T[123]:") or self.sent[last]:match("^V2:") do
+            last = last - 1
+        end
         return self.sent[last]
     end
     function c:roll(kind, value)
@@ -370,6 +374,75 @@ for _, c in ipairs({alpha, beta}) do
     assert(spotlight[1].id == "lootCursed" and spotlight[1].winners[1].name == alpha.name)
 end
 print("Two-client guild sync, crown outcomes, standings and guild awards checks passed")
+
+local ruler, challenger = client(1), client(2)
+local function receiveTitles(receiver, sender)
+    local snapshot = sender:lastPacket("S") or sender:lastPacket("H")
+    deliver(receiver, (snapshot:gsub("^H:", "S:")), sender.name)
+    deliver(receiver, sender:lastPacket("C2"), sender.name)
+end
+ruler:flush()
+challenger:flush()
+receiveTitles(ruler, challenger)
+receiveTitles(challenger, ruler)
+assert(not ruler:lastPacket("V2") and not challenger:lastPacket("V2"))
+need(ruler, 1, "win")
+ruler:flush()
+local throne = assert(ruler:lastPacket("V2"))
+assert(throne:match(":1:1:0$") and ruler.celebrations[1].kind == "rollGod" and not ruler.celebrations[1].guild)
+assert(not deliver(challenger, throne, ruler.name)) -- The same revision's C2 report must arrive first.
+receiveTitles(challenger, ruler)
+assert(not deliver(challenger, throne:gsub(":1:0$", ":2:0"), ruler.name))
+assert(not deliver(challenger, throne:gsub("^V2:%d+", "V2:" .. (now - 20)), ruler.name))
+assert(not deliver(challenger, throne, "Stranger"))
+challenger.db.guildCelebrations = false
+assert(not deliver(challenger, throne, ruler.name))
+challenger.db.guildCelebrations = true
+assert(deliver(challenger, throne, ruler.name))
+assert(not deliver(challenger, throne, ruler.name))
+assert(challenger.celebrations[1].kind == "rollGod" and challenger.celebrations[1].guild)
+assert(not challenger:lastPacket("V2")) -- Receivers don't relay the claim.
+
+need(challenger, 1, "win")
+need(challenger, 2, "loss")
+need(challenger, 3, "loss")
+challenger:flush()
+receiveTitles(ruler, challenger)
+assert(not challenger:lastPacket("V2")) -- Tie for the crown; too few losses for Peasant.
+need(challenger, 4, "win")
+need(challenger, 5, "loss")
+challenger:flush()
+local both = assert(challenger:lastPacket("V2"))
+assert(both:match(":3:2:3$"))
+receiveTitles(ruler, challenger)
+assert(deliver(ruler, both, challenger.name))
+assert(not deliver(ruler, both, challenger.name))
+assert(#ruler.celebrations == 3 and ruler.celebrations[2].kind == "rollGod" and ruler.celebrations[3].kind == "rollPeasant")
+assert(ruler.celebrations[2].roller == challenger.name and ruler.celebrations[3].count == 3)
+need(challenger, 6, "win")
+need(challenger, 7, "loss")
+challenger:flush()
+assert(challenger:lastPacket("V2") == both) -- Increasing a lead isn't taking over.
+receiveTitles(ruler, challenger)
+assert(not deliver(ruler, both, challenger.name))
+for handle = 2, 4 do need(ruler, handle, "win") end
+ruler:flush()
+local reclaim = assert(ruler:lastPacket("V2"))
+assert(reclaim ~= throne and reclaim:match(":1:4:0$"))
+receiveTitles(challenger, ruler)
+assert(deliver(challenger, reclaim, ruler.name))
+local reloaded = client(1, ruler.db)
+reloaded:flush()
+assert(not reloaded:lastPacket("V2"))
+now = (math.floor(now/86400) + 7) * 86400
+assert(not deliver(challenger, reclaim, ruler.name))
+need(reloaded, 5, "win")
+reloaded:flush()
+local newWeek = assert(reloaded:lastPacket("V2"))
+assert(newWeek:match(":1:1:0$"))
+receiveTitles(challenger, reloaded)
+assert(deliver(challenger, newWeek, reloaded.name))
+print("Weekly title handoffs, claim validation, reload and rollover passed")
 
 local left, right = client(1), client(2)
 local zone = { name = "Stratholme", kind = "party", signature = "D329.1" }

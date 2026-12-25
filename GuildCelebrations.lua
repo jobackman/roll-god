@@ -50,3 +50,83 @@ function addon.receiveCelebration(recent, sender, text, now)
             item = link, tieCount = count ~= 0 and count or nil})
     end
 end
+
+local titleKinds = {"rollGod", "rollPeasant"}
+local titleBits = {1, 2}
+
+local function titleWeek(state, now)
+    local start = addon.historySince("week", now)
+    if state.titleWeek ~= start then
+        state.titleWeek, state.publishedTitles, state.seenTitles = start, {0, 0}, {}
+    end
+    return start
+end
+
+function addon.seedWeeklyCelebrations(state, now)
+    titleWeek(state, now)
+    -- Login, guild changes and re-enabling sharing are not new outcomes.
+    state.publishedTitles = addon.crownStats(RollGodDB.records[state.key], now, "week")
+end
+
+local function weeklyRivals(state, except, now)
+    local best = except == state.player and {0, 0} or addon.crownStats(RollGodDB.records[state.key], now, "week")
+    local day = state.titleWeek / 86400
+    for name, peer in pairs(RollGodDB.peers[state.key] or {}) do
+        if name ~= except and name ~= state.player and state.roster[name] and peer.day >= day
+            and peer.rareNeed and peer.rareNeed.week then
+            local counts = peer.rareNeed.week
+            best[1], best[2] = math.max(best[1], counts[1]), math.max(best[2], counts[2])
+        end
+    end
+    return best
+end
+
+local function announceTitle(kind, player, count, guild)
+    addon.announceCelebration({kind = kind, roller = player, count = count, guild = guild})
+end
+
+-- Only the character whose own result just took the sole lead can publish.
+-- Other clients may see different standings until their guild cache catches up.
+function addon.weeklyCelebrationClaim(state, now, revision, counts)
+    titleWeek(state, now)
+    local previous = state.publishedTitles
+    state.publishedTitles = counts
+    local minima = {1, addon.rollPeasantMinimum}
+    local rivals, mask = nil, 0
+    for i, kind in ipairs(titleKinds) do
+        if counts[i] >= minima[i] and counts[i] > previous[i] then
+            rivals = rivals or weeklyRivals(state, state.player, now)
+            if counts[i] > rivals[i] and (previous[i] < minima[i] or previous[i] <= rivals[i]) then
+                announceTitle(kind, state.player, counts[i], false)
+                mask = mask + titleBits[i]
+            end
+        end
+    end
+    if mask > 0 then return ("V2:%d:%d:%d:%d:%d"):format(now, revision, mask, counts[1], counts[2]) end
+end
+
+function addon.receiveWeeklyCelebration(state, sender, text, now)
+    if RollGodDB.guildCelebrations == false or #text > 64 or sender:find("[|%c]") then return end
+    local at, revision, mask, wins, losses = text:match("^V2:(%d+):(%d+):([123]):(%d+):(%d+)$")
+    if not at then return end
+    at, revision, mask = tonumber(at), tonumber(revision), tonumber(mask)
+    if at < now - lifetime or at > now + 3 or at < titleWeek(state, now) then return end
+    local peer = (RollGodDB.peers[state.key] or {})[sender]
+    local counts = peer and peer.rareNeed and peer.rareNeed.week
+    if not counts or peer.revision ~= revision or peer.day ~= math.floor(now / 86400)
+        or counts[1] ~= tonumber(wins) or counts[2] ~= tonumber(losses) then return end
+
+    local rivals = weeklyRivals(state, sender, now)
+    local minima = {1, addon.rollPeasantMinimum}
+    local seen = state.seenTitles[sender] or {}
+    local shown
+    for i, kind in ipairs(titleKinds) do
+        if (mask == 3 or mask == titleBits[i]) and counts[i] >= minima[i]
+            and counts[i] > rivals[i] and counts[i] > (seen[i] or 0) then
+            seen[i], shown = counts[i], true
+            announceTitle(kind, sender, counts[i], true)
+        end
+    end
+    if shown then state.seenTitles[sender] = seen end
+    return shown
+end

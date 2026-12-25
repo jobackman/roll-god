@@ -167,7 +167,7 @@ function addon.encodeCrown(db, key, now, revision)
     for _, scope in ipairs(scopes) do
         fields[#fields+1], fields[#fields+2] = crown[scope][1], crown[scope][2]
     end
-    return table.concat(fields, ":")
+    return table.concat(fields, ":"), crown.week
 end
 
 local function companionCounts(peer, text, now, tag)
@@ -243,6 +243,8 @@ function addon.crownStatus(row)
         row.losses, row.losses == 1 and "loss" or "losses")
 end
 
+addon.rollPeasantMinimum = 3
+
 -- Guild awards use either recorded dice or confirmed outcomes, depending on the rule.
 -- All rules are evaluated independently; a period can earn any subset.
 function addon.guildAwards(rows, localQuality, scope)
@@ -294,7 +296,7 @@ function addon.guildAwards(rows, localQuality, scope)
                 score, detail = blue, blue .. " contested Rare wins"
             elseif id == "twoHats" and n == g and n >= 3 then
                 score, detail = n, ("%d Need  •  %d Greed"):format(n, g)
-            elseif id == "lootCursed" and row.crown and row.losses >= 3 then
+            elseif id == "lootCursed" and row.crown and row.losses >= addon.rollPeasantMinimum then
                 score, detail = row.losses, row.losses .. " confirmed losses"
             elseif id == "goblin" and n >= 2 then
                 score, detail = n, n .. " Need rolls"

@@ -130,6 +130,40 @@ test("settings previews add local replays without recording or sharing", functio
         assertEquals("hundred", f.kind)
         assertEquals(count, #messages)
         f:Hide()
+
+        RollGodDB.records = records
+        window:Show()
+        RollGodDB.records = trap
+        for _, title in ipairs({{"rollGod", "ROLL GOD", "crowned Roll God", "7 wins", "WeeklyCrown", "Johan", "is crowned"},
+            {"rollPeasant", "ROLL PEASANT", "becomes Roll Peasant", "12 losses", "WeeklyCurse", "Mira Stormhand", "is now the"}}) do
+            settings.previews[title[1]]:Click()
+            assert(f:IsShown() and f.preview and f.emblem:IsShown())
+            assertEquals(title[6], f.title:GetText())
+            assertEquals(title[7], f.titleIntro:GetText())
+            assertEquals(title[2], f.titleRole:GetText())
+            assert(f.titleIntro:IsShown() and f.titleRole:IsShown() and f.seal:IsShown())
+            assert(f.emblem.icon:GetTexture():find(title[5], 1, true))
+            assert(not f.itemButton:IsShown() and not f.itemButton.itemRef and not f.left:IsShown())
+            assertEquals(0, f.headline:GetAlpha())
+            local tick = f:GetScript("OnUpdate")
+            tick(f, .95)
+            assert(f.headline:GetAlpha() > 0 and f.seal:GetAlpha() > 0 and f.veils[1]:GetAlpha() > 0)
+            tick(f, 1.4)
+            assertEquals(1, f.headline:GetAlpha())
+            assertEquals(1, f.titleRole:GetAlpha())
+            assertEquals(title[4] .. " this week", f.subtitle:GetText())
+            assert(not f.itemButton:IsShown())
+            count = count + 1
+            assertEquals(count, #messages)
+            assert(messages[count]:find(title[3], 1, true) and not messages[count]:find("|Hitem:"))
+            local replayText, token = messages[count]:match("(|H(addon:RollGod:celebration:%d+)|h%[Replay%]|h)")
+            f:Hide()
+            SetItemRef(token, replayText, "LeftButton", DEFAULT_CHAT_FRAME)
+            assert(f:IsShown() and f.preview and f.kind == title[1])
+            assertEquals(count, #messages)
+        end
+        settings.previews.hundred:Click()
+        assert(not f.emblem:IsShown() and not f.seal:IsShown() and not f.titleIntro:IsShown() and not f.titleRole:IsShown())
     end)
     RollGodDB.records, RollGodDB.celebrations, RollGodDB.guildCelebrations = records, personal, guild
     C_ChatInfo.SendAddonMessage, DEFAULT_CHAT_FRAME.AddMessage = send, addMessage
@@ -254,15 +288,18 @@ test("personal and guild cues default on, play once at reveal and mute independe
             assertEquals("SFX", channel)
             assert(type(id) == "number", "only use game audio")
             cues[#cues+1] = id
+            return true
         end
         PlaySoundFile, PlaySound = record, record
-        local function preview(kind)
+        local function preview(kind, forGuild)
             settings.previews[kind]:Click()
             local f = RollGodCelebrationBanner
+            if forGuild then f.guild = true end
             return function(t) f:GetScript("OnUpdate")(f, t) end
         end
         local victory = SOUNDKIT.UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE
-        for i, example in ipairs({{"one", .30, 540736}, {"guildOne", .30, 540736},
+        local death = 542372
+        for i, example in ipairs({{"one", .30, death}, {"guildOne", .30, death},
             {"win", 1, victory}, {"loss", 1, SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST},
             {"showdown", 1, victory}}) do
             local tick = preview(example[1])
@@ -298,7 +335,29 @@ test("personal and guild cues default on, play once at reveal and mute independe
         preview("one")(1.3)
         assertEquals(8, #cues)
         assertEquals(victory, cues[7])
-        assertEquals(540736, cues[8])
+        assertEquals(death, cues[8])
+
+        for i, example in ipairs({{"rollGod", victory}, {"rollPeasant", 540736}}) do
+            preview(example[1], true)(1.3) -- Guild cues are still muted.
+            local tick = preview(example[1])
+            tick(.75)
+            assertEquals(7+i, #cues)
+            tick(.02)
+            tick(.50)
+            assertEquals(8+i, #cues)
+            assertEquals(example[2], cues[8+i])
+        end
+
+        settings.guildSounds:Click()
+        settings.personalSounds:Click()
+        preview("rollGod")(1.3)
+        preview("rollPeasant")(1.3)
+        assertEquals(10, #cues)
+        preview("rollGod", true)(1.3)
+        assertEquals(victory, cues[11])
+        preview("rollPeasant", true)(1.3)
+        assertEquals(12, #cues)
+        assertEquals(540736, cues[12])
     end)
     PlaySoundFile, PlaySound = playFile, playSound
     RollGodDB.celebrationSounds, RollGodDB.guildCelebrationSounds = mine, guild

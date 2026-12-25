@@ -190,6 +190,7 @@ local function schedule(state, delay)
         local now = math.floor(GetServerTime())
         local text, revision = addon.encode(RollGodDB, state.key, now, state.hello)
         state.nextSend = GetTime() + 10
+        local weekly
         local result = C_ChatInfo.SendAddonMessage(prefix, text, "GUILD")
         if result == Enum.SendAddonMessageResult.Success then
             local packet = addon.runPacket(state.key, now, state.hello)
@@ -213,11 +214,17 @@ local function schedule(state, delay)
             if epicLosses then result = C_ChatInfo.SendAddonMessage(prefix, epicLosses, "GUILD") end
         end
         if result == Enum.SendAddonMessageResult.Success then
-            result = C_ChatInfo.SendAddonMessage(prefix, addon.encodeCrown(RollGodDB, state.key, now, revision), "GUILD")
+            local crown, counts = addon.encodeCrown(RollGodDB, state.key, now, revision)
+            result = C_ChatInfo.SendAddonMessage(prefix, crown, "GUILD")
+            if result == Enum.SendAddonMessageResult.Success then weekly = counts end
         end
         if result == Enum.SendAddonMessageResult.Success then
             local stories = addon.encodeStories(RollGodDB.records[state.key], now, revision)
             result = C_ChatInfo.SendAddonMessage(prefix, stories, "GUILD")
+        end
+        if weekly then
+            local claim = addon.weeklyCelebrationClaim(state, now, revision, weekly)
+            if claim then C_ChatInfo.SendAddonMessage(prefix, claim, "GUILD") end
         end
         if result == Enum.SendAddonMessageResult.Success then
             state.failed = false
@@ -251,6 +258,7 @@ function addon.refreshGuild()
     end
     active = { key = key, player = player, roster = roster, hello = true, nextSend = 0,
         epicQueue = {}, epicAnswered = {}, celebrations = {} }
+    addon.seedWeeklyCelebrations(active, math.floor(GetServerTime()))
     if registered then schedule(active, 1 + math.random() * 3) end
     requestEpic(active)
     backfillOnce(active)
@@ -277,6 +285,9 @@ function addon.receive(channelPrefix, text, channel, sender)
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
     local now = math.floor(GetServerTime())
+    if type(text) == "string" and text:match("^V2:") then
+        return addon.receiveWeeklyCelebration(active, name, text, now)
+    end
     if type(text) == "string" and text:match("^V1:") then
         addon.receiveCelebration(active.celebrations, name, text, now)
         return
@@ -345,9 +356,14 @@ function addon.syncCommand(arg)
         RollGodDB.sharing = false
         RollGodDB.guildSyncTest = nil
     elseif arg == "on" then
+        local wasOff = RollGodDB.sharing == false
         RollGodDB.sharing = true
         addon.refreshGuild()
-        if active and registered then active.hello = true; schedule(active, 1) end
+        if active and registered then
+            if wasOff then addon.seedWeeklyCelebrations(active, math.floor(GetServerTime())) end
+            active.hello = true
+            schedule(active, 1)
+        end
         requestEpic(active)
         backfillOnce(active)
     elseif arg:match("^forget .+") then
