@@ -506,5 +506,5 @@ print("Low wins, item chases and rematches share examples without private detail
 -- must not even resolve an item or try to render a celebration on that build.
 local packaged = client(2)
 packaged.addon.announceCelebration = function() error("packaged build displayed a sync test") end
-assert(not deliver(packaged, ("V1:%d:1:D:13368:3:0"):format(now), names[1]))
+assert(not deliver(packaged, ("V1:%d:1:D:13368:0:0"):format(now), names[1]))
 assert(not next(packaged.db.peers))

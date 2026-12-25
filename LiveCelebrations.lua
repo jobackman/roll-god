@@ -75,19 +75,10 @@ function addon.onCelebrationRoll(key, roll, recorded)
             resolve(entry)
         end
     elseif recorded == "new" then
+        if test then addon.shareGuildSyncTest(key, test, id) end
+        if not live then return end
         local entry = {key = key, roll = roll, id = id, started = GetTime(), quality = quality(roll, id)}
-        if test then
-            if entry.quality then
-                addon.shareGuildSyncTest(key, test, id, entry.quality)
-            else
-                C_Timer.After(wait, function()
-                    if GetTime() - entry.started <= wait + 1 and addon.guildSyncTestToken(key) == test then
-                        addon.shareGuildSyncTest(key, test, id, quality(entry.roll, id))
-                    end
-                end)
-            end
-        end
-        if not live or resolve(entry) then return end
+        if resolve(entry) then return end
         entry.waiting = true
         if roll.handle then pending[roll.handle] = entry end
         C_Timer.After(wait, function() resolve(entry, true) end)

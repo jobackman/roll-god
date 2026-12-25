@@ -14,7 +14,7 @@ end
 
 function addon.receiveCelebration(recent, sender, text, now)
     if #text > 64 or sender:find("[|%c]") then return end
-    local at, id, code, item, quality, count = text:match("^V1:(%d+):(%d+):([1HTD]):(%d+):([3-8]):(%d+)$")
+    local at, id, code, item, quality, count = text:match("^V1:(%d+):(%d+):([1HTD]):(%d+):([0-8]):(%d+)$")
     if not at then return end
     local test = code == "D"
     if test then
@@ -25,8 +25,8 @@ function addon.receiveCelebration(recent, sender, text, now)
     at, id, item, quality, count = tonumber(at), tonumber(id), tonumber(item), tonumber(quality), tonumber(count)
     if at < now - lifetime or at > now + 3 or id < 1 or id > 2147483647 or item < 1 or item > 2147483647
         or (count ~= 0 and (code ~= "T" or count < 2 or count > 40)) then return end
-    local color = ITEM_QUALITY_COLORS[quality]
-    if not color then return end
+    local color = not test and quality >= 3 and ITEM_QUALITY_COLORS[quality]
+    if not test and not color then return end
 
     local seen = recent[sender] or {}
     recent[sender] = seen
@@ -42,7 +42,7 @@ function addon.receiveCelebration(recent, sender, text, now)
     local _, cached = C_Item.GetItemInfo(item)
     local link = not issecretvalue(cached) and type(cached) == "string" and cached:match("(|Hitem:[^|]+|h%b[]|h)")
     if not link then link = ("|Hitem:%d|h[Item %d]|h"):format(item, item) end
-    link = color.hex .. link .. "|r"
+    link = (color and color.hex or "|cffffffff") .. link .. "|r"
     if test then
         addon.onGuildSyncTest(sender, link)
     else

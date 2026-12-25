@@ -1,7 +1,7 @@
-test("opt-in guild sync test sends one ordinary Rare Need and previews on the dev receiver", function()
+test("opt-in guild sync test sends Need rolls regardless of rarity and previews on the dev receiver", function()
     local db, count, roster = RollGodDB, GetNumGuildMembers, GetGuildRosterInfo
     local send, addMessage = C_ChatInfo.SendAddonMessage, DEFAULT_CHAT_FRAME.AddMessage
-    local serverTime = GetServerTime
+    local serverTime, getItem = GetServerTime, C_Item.GetItemInfo
     local player, guildmate = GetUnitName("player", true), "Mira"
     local packets, messages = {}, {}
     local now, failSend = math.floor(serverTime()), false
@@ -24,7 +24,8 @@ test("opt-in guild sync test sends one ordinary Rare Need and previews on the de
     local ok, err = pcall(function()
         event(frame, "GUILD_ROSTER_UPDATE")
         local function roll(id, quality, template)
-            local item = ("|cnIQ%d:|Hitem:13368|h[Bonescraper]|h|r"):format(quality)
+            local color = quality and ("|cnIQ%d:"):format(quality) or ""
+            local item = color .. "|Hitem:13368|h[Bonescraper]|h|r"
             event(frame, "CHAT_MSG_LOOT", (template or LOOT_ROLL_ROLLED_NEED):format(id, 57, item, player))
         end
         local function deliver(packet, sender)
@@ -38,8 +39,7 @@ test("opt-in guild sync test sends one ordinary Rare Need and previews on the de
         roll(9201, 3) -- not opted in
         settings.syncTest:Click()
         assertEquals("Cancel test", settings.syncTest:GetText())
-        roll(9202, 2)
-        roll(9203, 3, LOOT_ROLL_ROLLED_GREED)
+        roll(9202, 3, LOOT_ROLL_ROLLED_GREED)
         assertEquals(0, #packets)
         local savedTest = RollGodDB.guildSyncTest
         assertEquals(now + 86400, savedTest.expires)
@@ -55,12 +55,12 @@ test("opt-in guild sync test sends one ordinary Rare Need and previews on the de
         assert(RollGodDB.guildSyncTest)
         failSend = false
         roll(9204, 3) -- duplicate is not an automatic retry
-        roll(9205, 4)
+        roll(9205, 2) -- Uncommon
         roll(9206, 3) -- disarmed by the successful send
         assertEquals(2, #packets)
         assert(not RollGodDB.guildSyncTest)
         local packet = packets[2]
-        assert(packet:match(("^V1:%d:%%d+:D:13368:4:0$"):format(now)))
+        assert(packet:match(("^V1:%d:%%d+:D:13368:0:0$"):format(now)))
         deliver(packet, player) -- no sender echo or regular celebration
         assertEquals(0, #messages)
         window:Hide()
@@ -88,15 +88,20 @@ test("opt-in guild sync test sends one ordinary Rare Need and previews on the de
         settings.syncTest:Click() -- cancel
         roll(9207, 3)
         settings.syncTest:Click()
-        now = now + 86400
-        roll(9208, 3) -- 24-hour arming window expired
+        C_Item.GetItemInfo = function(id, ...) if id ~= 13368 then return getItem(id, ...) end end
+        roll(9208) -- Unknown quality sends immediately, too.
+        assertEquals(3, #packets)
         assert(not RollGodDB.guildSyncTest)
-        assertEquals(2, #packets)
+        settings.syncTest:Click()
+        now = now + 86400
+        roll(9209, 3) -- 24-hour arming window expired
+        assert(not RollGodDB.guildSyncTest)
+        assertEquals(3, #packets)
         assertEquals(1, #messages)
     end)
     if RollGodCelebrationBanner then RollGodCelebrationBanner:Hide() end
     if RollGodFrame then RollGodFrame:Hide() end
-    GetServerTime = serverTime
+    GetServerTime, C_Item.GetItemInfo = serverTime, getItem
     C_ChatInfo.SendAddonMessage, DEFAULT_CHAT_FRAME.AddMessage = send, addMessage
     RollGodDB, GetNumGuildMembers, GetGuildRosterInfo = db, count, roster
     event(frame, "GUILD_ROSTER_UPDATE")

@@ -145,10 +145,11 @@ function addon.toggleGuildSyncTest()
     RollGodDB.guildSyncTest = {key = active.key, expires = GetServerTime() + 86400}
 end
 
-function addon.shareGuildSyncTest(key, token, id, quality)
-    if not token or not quality or quality < 3 or quality > 8 or id < 1 or id > 2147483647
+function addon.shareGuildSyncTest(key, token, id)
+    if not token or id < 1 or id > 2147483647
         or not celebrationReady(key) or addon.guildSyncTestToken(key) ~= token then return end
-    if sendCelebration("syncTest", id, quality) == Enum.SendAddonMessageResult.Success then
+    -- Keep the V1 shape; quality 0 is an unused field for this diagnostic.
+    if sendCelebration("syncTest", id, 0) == Enum.SendAddonMessageResult.Success then
         RollGodDB.guildSyncTest = nil
         addon.invalidateWindow()
     end
