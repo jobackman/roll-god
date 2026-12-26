@@ -128,8 +128,9 @@ local standings before showing each title. Repeated claims at the same score
 are suppressed for that sender and title in the current week. The two-client
 sync spec covers acquisition, handoff, replay, reload and UTC week rollover.
 These are live, best-effort events, not a synchronized record of every guild
-leader change. Title textures can be rebuilt with `python scripts/title-art.py`
-(Pillow).
+leader change. Rebuild the title textures with `python scripts/title-art.py`
+(Pillow). The transparent crown and die source images are in `scripts/title-art/`;
+the script also draws the shared seal.
 
 For a more common live check, ask one guildmate on a build that includes this
 pilot to open `/rollgod settings` → **Guild sync test** → **Help test guild sync**.
