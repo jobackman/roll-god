@@ -10,9 +10,11 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assert(f:IsShown())
         tab(1)
         assertEquals("The Lucky Few", f.heading:GetText())
+        assert(f.overview.crown.icon:GetTexture():find("WeeklyCrown", 1, true))
         local spotlight = f.overview.featured
         assertEquals("Guild Spotlight", f.overview.spotlight:GetText())
         assertEquals("Roll Peasant", spotlight[1].title:GetText())
+        assert(spotlight[1].icon:GetTexture():find("WeeklyCurse", 1, true))
         assertEquals("Same Die, Different Fate", spotlight[2].title:GetText())
         assert(spotlight[2].description:GetText():find("^Example: Tied at %d+ and lost$"))
         assertEquals("Earned by 2 players", spotlight[2].detail:GetText())
