@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "Contests.lua", "Competition.lua"}) do
+for _, file in ipairs({"Storage.lua", "Stats.lua", "Contests.lua", "AwardRules.lua", "Competition.lua"}) do
     assert(loadfile(file))("RollGod", addon)
 end
 issecretvalue = function(v) return v == "protected" end

@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "Competition.lua"}) do assert(loadfile(file))("RollGod", addon) end
+for _, file in ipairs({"Storage.lua", "Stats.lua", "AwardRules.lua", "Competition.lua"}) do assert(loadfile(file))("RollGod", addon) end
 local day, now = 86400, 21004 * 86400 + 4000
 local item = "|cff1eff00|Hitem:123:0:0:0:0:0:42|h[Ring of the Bear]|h|r"
 local function roll(age, link, zone)

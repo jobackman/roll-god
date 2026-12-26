@@ -18,6 +18,7 @@ Integrations/Gargul.lua
 Stats.lua
 Runs.lua
 RunSync.lua
+AwardRules.lua
 StoryAwards.lua
 Competition.lua
 EpicLoot.lua

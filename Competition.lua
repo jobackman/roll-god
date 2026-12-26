@@ -2,11 +2,8 @@ local _, addon = ...
 local scopes = { "all", "week", "today" }
 local kinds = { "Need", "Greed", "Manual" }
 
--- Native group loot button art, shared by roll trails, standings, and awards.
-addon.lootRollIcons = {
-    Need = [[Interface\Buttons\UI-GroupLoot-Dice-Up]],
-    Greed = [[Interface\Buttons\UI-GroupLoot-Coin-Up]],
-}
+local awardRules = addon.awardRules
+addon.lootRollIcons = awardRules.lootRollIcons
 
 local function week(day)
     return day - (day + 3) % 7
@@ -234,7 +231,8 @@ function addon.acceptCrown(peer, text, now)
     return true
 end
 
-addon.crownRule = "Most confirmed contested Need wins on Rare or better loot. At least one win to qualify; equal win totals share the crown. Losses, Greed, solo Need and manual roll-offs do not affect rank."
+local crown = awardRules.byID.rollGod
+addon.crownRule = awardRules.tip(crown)
 
 function addon.crownStatus(row)
     if not row.crown then return "No crown report" end
@@ -243,43 +241,14 @@ function addon.crownStatus(row)
         row.losses, row.losses == 1 and "loss" or "losses")
 end
 
-addon.rollPeasantMinimum = 3
+addon.guildTitles = awardRules.titles
 
-local titleArt = "Interface\\AddOns\\RollGod\\media\\"
-addon.guildTitles = {
-    {id = "rollGod", title = "Roll God", icon = titleArt .. "WeeklyCrown",
-        description = "Most contested Need wins on Rare+ loot", tip = addon.crownRule},
-    {id = "lootCursed", title = "Roll Peasant", icon = titleArt .. "WeeklyCurse",
-        description = "Most contested Need losses on Rare+ loot",
-        tip = "Lose at least three confirmed contested Need rolls on Rare or better loot. Most losses wins; equal loss totals share it. Wins don't cancel losses. The dice owe you an apology."},
-}
-
--- Guild awards use either recorded dice or confirmed outcomes, depending on the rule.
--- All rules are evaluated independently; a period can earn any subset.
+-- Gather local and synced inputs; the catalog owns qualification and scoring.
 function addon.guildAwards(rows, localQuality, scope)
-    local today = scope == "today"
-    local floors = {Need = today and 3 or 5, Greed = today and 3 or 5}
-    local qualityWinFloor = 2
-    local rules = {
-        addon.guildTitles[1], addon.guildTitles[2],
-        {id = "Need", title = "Need Champion", icon = addon.lootRollIcons.Need, description = "Highest Need average"},
-        {id = "Greed", title = "Greed Champion", icon = addon.lootRollIcons.Greed, description = "Highest Greed average"},
-        {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02", description = "Most Uncommon items won", tip = ("Win at least %d Uncommon items on Need or Greed. Contested and uncontested wins both count. Most items wins."):format(qualityWinFloor)},
-        {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", description = "Most contested Rare wins", tip = ("Win at least %d contested Need or Greed rolls for Rare loot. Uncontested wins don't count. Most wins takes the ribbon."):format(qualityWinFloor)},
-        {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\Spell_Shadow_CurseOfAchimonde", description = "Most confirmed Epic Need losses", tip = "Lose at least two contested Need rolls for Epic loot. Most losses wins, regardless of the dice. Greed, unconfirmed rolls, and verified roll-offs do not count."},
-        {id = "goblin", title = "Loot Goblin", icon = "Interface\\Buttons\\Button-Backpack-Up", description = "Most Need rolls", tip = "Most Need rolls, with at least two recorded."},
-        {id = "greedOnly", title = "Greed Only", icon = 133785, description = "Most Greed rolls without rolling Need", tip = "Most Greed rolls among players with no recorded Need rolls. At least three Greed rolls."},
-        {id = "vendor", title = "Vendor Luck", icon = 133786, description = "Biggest Greed lead over Need", tip = "Largest positive gap between Greed and Need averages. At least two of each."},
-        {id = "perfect", title = "Perfect Dice", icon = 135907, description = "Every loot roll was a 100", tip = "At least two recorded loot rolls, all 100s. Most qualifying rolls wins."},
-        {id = "ones", title = "Dice on Strike", icon = 136129, description = "Every loot roll was a 1", tip = "At least two recorded loot rolls, all 1s. Most qualifying rolls wins."},
-        {id = "balance", title = "Perfectly Average", icon = 237285, description = "Exactly 50.5 across 10+ loot rolls", tip = "An exact combined Need and Greed average of 50.5 over at least ten loot rolls. Not rounded. Most qualifying rolls wins."},
-        {id = "twoHats", title = "Two Hats", icon = 133115, description = "Equal Need and Greed counts", tip = "Roll Need and Greed equally often, at least three times each. Most rolls wins. Your dice like to keep their options open."},
-    }
+    local rules = awardRules.regular
     local entries, reporting = {}, 0
     for _, row in ipairs(rows) do
         local quality = row.isPlayer and localQuality or nil
-        local n, g = row.Need.count or 0, row.Greed.count or 0
-        local total, sum = n+g, (row.Need.sum or 0)+(row.Greed.sum or 0)
         local green, blue = qualityWins(quality or {})
         if not row.isPlayer and row.qualityWins then green, blue = unpack(row.qualityWins) end
         for i, id in ipairs(qualities) do
@@ -289,43 +258,7 @@ function addon.guildAwards(rows, localQuality, scope)
         end
         for _, award in ipairs(rules) do
             local id = award.id
-            local score, detail
-            if floors[id] then
-                local s = row[id]
-                if (s.count or 0) >= floors[id] then
-                    score = s.sum/s.count
-                    detail = ("%.1f avg  •  %d rolls"):format(score, s.count)
-                end
-            elseif id == 4 and row.epicLosses and row.epicLosses[1] >= 2 then
-                local count, sum = row.epicLosses[1], row.epicLosses[2]
-                score, detail = count, ("%d losses  •  %.1f avg on losses"):format(count, sum/count)
-            elseif id == 2 and green >= qualityWinFloor then
-                score, detail = green, green .. " Uncommon items won"
-            elseif id == 3 and blue >= qualityWinFloor then
-                score, detail = blue, blue .. " contested Rare wins"
-            elseif id == "twoHats" and n == g and n >= 3 then
-                score, detail = n, ("%d Need  •  %d Greed"):format(n, g)
-            elseif id == "rollGod" and row.crown and (row.wins or 0) > 0 then
-                score = row.wins
-                detail = score .. (score == 1 and " confirmed win" or " confirmed wins")
-            elseif id == "lootCursed" and row.crown and row.losses >= addon.rollPeasantMinimum then
-                score, detail = row.losses, row.losses .. " confirmed losses"
-            elseif id == "goblin" and n >= 2 then
-                score, detail = n, n .. " Need rolls"
-            elseif id == "greedOnly" and n == 0 and g >= 3 then
-                score, detail = g, g .. " Greed rolls  •  No Need"
-            elseif id == "vendor" and n >= 2 and g >= 2 then
-                local gap = (row.Greed.sum*n - row.Need.sum*g)/(g*n)
-                if gap > 0 then
-                    score, detail = gap, ("Greed avg +%.1f  •  %dG / %dN"):format(gap, g, n)
-                end
-            elseif id == "perfect" and total >= 2 and sum == total*100 then
-                score, detail = total, total .. " natural 100s"
-            elseif id == "ones" and total >= 2 and sum == total then
-                score, detail = total, total .. " natural 1s"
-            elseif id == "balance" and total >= 10 and 2*sum == 101*total then
-                score, detail = total, ("50.5 avg  •  %d rolls"):format(total)
-            end
+            local score, detail = awardRules.score(award, scope, row, green, blue)
             if score then
                 local best = entries[id]
                 if not best or score > best.score then
@@ -344,12 +277,10 @@ function addon.guildAwards(rows, localQuality, scope)
         local best = entries[id]
         if best then
             table.sort(best.winners, function(a, b) return a.name < b.name end)
-            local result = {winners = best.winners}
-            for k, v in pairs(award) do result[k] = v end
-            if floors[id] then
-                result.tip = ("Highest average with at least %d %s rolls."):format(floors[id], award.category or id)
-            end
-            earned[#earned+1] = result
+            earned[#earned+1] = {
+                id = id, title = award.title, icon = award.icon, category = award.category,
+                description = award.description, tip = awardRules.tip(award, scope), winners = best.winners,
+            }
         end
     end
     return earned, reporting
@@ -399,6 +330,7 @@ end
 
 function addon.standings(db, key, player, roster, scope, now)
     local rows, day = {}, math.floor(now / 86400)
+    local crownMinimum = awardRules.minimum(crown, scope)
     local function add(name, stats, received, quality, crown, epicLosses, winsByQuality)
         local need, greed = stats.Need or {}, stats.Greed or {}
         local count = (need.count or 0) + (greed.count or 0)
@@ -406,7 +338,7 @@ function addon.standings(db, key, player, roster, scope, now)
         local wins, losses = crown and crown[1] or 0, crown and crown[2] or 0
         rows[#rows + 1] = {name = name, quality = quality, isPlayer = name == player, received = received,
             Need = need, Greed = greed, count = count, average = count > 0 and sum / count or 0,
-            crown = crown, wins = wins, losses = losses, qualified = wins > 0,
+            crown = crown, wins = wins, losses = losses, qualified = wins >= crownMinimum,
             epicLosses = epicLosses, qualityWins = winsByQuality}
     end
     local record = db.records[key]

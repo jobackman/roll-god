@@ -49,7 +49,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("Most Uncommon items won", earned(2).description)
         assertEquals("Most contested Rare wins", earned(3).description)
         assertEquals("Most confirmed Epic Need losses", earned(4).description)
-        assert(earned(4).tip:find("at least two contested Need rolls", 1, true))
+        assert(earned(4).tip:find("at least 2 confirmed contested Need rolls", 1, true))
         assert(earned(4).winners[1].detail:find("avg on losses", 1, true))
         assert(earned("goblin") and earned("greedOnly") and awards.scrollBar:IsShown())
         assertEquals(earned("rollGod").winners[1].name, god.name:GetText())

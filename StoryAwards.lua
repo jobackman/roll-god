@@ -1,8 +1,11 @@
 local _, addon = ...
 local day = 86400
 
--- New wire versions append fields without changing earlier meanings.
-local robbed, tiedLoss, lowWin, chase, rematch = 1, 2, 4, 8, 16
+local awardRules = addon.awardRules
+local rules = awardRules.byID
+local robbed, tiedLoss = rules.storyRobbed.flag, rules.storyTied.flag
+local lowWin, chase, rematch = rules.storyLowWin.flag, rules.storyChase.flag, rules.storyRematch.flag
+local highLossFloor, lowWinCeiling, chaseFloor = rules.storyRobbed.target, rules.storyLowWin.target, rules.storyChase.target
 local maxOpponents = 99
 local function has(bits, flag)
     return math.floor(bits / flag) % 2 == 1
@@ -42,13 +45,13 @@ function addon.storyScores(record, now)
                         wins = math.max(wins, streak)
                         local opponents = (row[10] or 1) - 1
                         if opponents <= maxOpponents then crowd = math.max(crowd, opponents) end
-                        if value <= 25 and (lowestWin == 0 or value < lowestWin) then lowestWin = value end
+                        if value <= lowWinCeiling and (lowestWin == 0 or value < lowestWin) then lowestWin = value end
                         if beatRival(row[13], rival) then bestRematch = math.max(bestRematch, value) end
                         rival = nil
-                        if id and (chases[id] or 0) >= 2 then bestChase = math.max(bestChase, chases[id]) end
+                        if id and (chases[id] or 0) >= chaseFloor then bestChase = math.max(bestChase, chases[id]) end
                     else
                         losses = math.max(losses, streak)
-                        if value >= 95 then highLoss = math.max(highLoss, value) end
+                        if value >= highLossFloor then highLoss = math.max(highLoss, value) end
                         if row[9] == value then highTie = math.max(highTie, value) end
                         local winner = row[13] and row[13][1] -- Capture stores the winner first.
                         rival = winner and winner[4] == 2 and winner[1] ~= "" and winner[1] or nil
@@ -94,10 +97,10 @@ function addon.acceptStories(peer, text, now)
     if version == "3" then
         local a, b, c, d, e = tail:match("^:(%d+):(%d+):(%d+):(%d+):(%d+)$")
         highLoss, highTie, lowestWin, bestChase, bestRematch = tonumber(a), tonumber(b), tonumber(c), tonumber(d), tonumber(e)
-        if not lowestWin or lowestWin > 25 or (bestChase > 0 and bestChase + 1 > need) or bestRematch > 100
+        if not lowestWin or lowestWin > lowWinCeiling or (bestChase > 0 and bestChase + 1 > need) or bestRematch > 100
             or (lowestWin > 0) ~= has(bits, lowWin) or (bestChase > 0) ~= has(bits, chase)
             or (bestRematch > 0) ~= has(bits, rematch) or (bits >= 4 and wins == 0)
-            or (bestChase > 0 and (bestChase < 2 or losses == 0))
+            or (bestChase > 0 and (bestChase < chaseFloor or losses == 0))
             or (bestRematch > 0 and losses == 0) then return end
     elseif version == "2" then
         local a, b = tail:match("^:(%d+):(%d+)$")
@@ -106,9 +109,9 @@ function addon.acceptStories(peer, text, now)
     elseif tail ~= "" then return end
     if highLoss then
         if highLoss > 100 or highTie > 100
-            or (has(bits, robbed) and highLoss < 95) or (not has(bits, robbed) and highLoss ~= 0)
+            or (has(bits, robbed) and highLoss < highLossFloor) or (not has(bits, robbed) and highLoss ~= 0)
             or (highTie > 0) ~= has(bits, tiedLoss)
-            or (highTie >= 95 and highTie > highLoss) then return end
+            or (highTie >= highLossFloor and highTie > highLoss) then return end
     end
     peer.storySent = sent
     local scores = {bits, crowd, wins, losses, highLoss, highTie, lowestWin, bestChase, bestRematch}
@@ -123,39 +126,12 @@ function addon.acceptStories(peer, text, now)
     return true
 end
 
-local rules = {
-    {id = "storyCrowd", title = "Against the Crowd", icon = 132965, field = 2, minimum = 3,
-        tip = "Win a contested Need roll against at least three other rollers. Most opponents on one win takes the title.",
-        detail = "%d opponents on one win"},
-    {id = "storyHot", title = "On a Heater", icon = 135907, field = 3, minimum = 2,
-        tip = "Longest run of confirmed contested Need wins. An unresolved Need roll breaks the streak; solo Need and other roll types don't count.",
-        detail = "%d consecutive wins"},
-    {id = "storyCold", title = "The Dice Owe You", icon = "Interface\\Icons\\Spell_Frost_Frostbolt02", field = 4, minimum = 2,
-        tip = "Longest run of confirmed contested Need losses. An unresolved Need roll breaks the streak; solo Need and other roll types don't count.",
-        detail = "%d consecutive losses"},
-    {id = "storyRobbed", title = "Robbed", icon = "Interface\\Icons\\INV_Misc_Bag_11", flag = robbed,
-        tip = "Earned by everyone who loses a confirmed contested Need roll with a 95 or higher.",
-        detail = "Lost with a 95 or higher", exampleField = 5, example = "Lost with a %d"},
-    {id = "storyTied", title = "Same Die, Different Fate", icon = 237285, flag = tiedLoss,
-        tip = "Earned by everyone who matches the winning die but loses a confirmed contested Need roll.",
-        detail = "Matched the winning die and lost", exampleField = 6, example = "Tied at %d and lost"},
-    {id = "storyLowWin", title = "That'll Do", icon = 133786, flag = lowWin,
-        tip = "Win a confirmed contested Need roll with a 25 or lower.",
-        detail = "Won with a 25 or lower", exampleField = 7, example = "Won with a %d"},
-    {id = "storyChase", title = "It's About Time", icon = 132281, flag = chase,
-        tip = "Win a contested Need roll for an item after at least two confirmed Need losses on it this week. An unresolved Need roll for that item or any earlier win resets the chase.",
-        detail = "Finally won a chased item", exampleField = 8, example = "Won it after %d losses"},
-    {id = "storyRematch", title = "Revenge Roll", icon = 132223, flag = rematch,
-        tip = "Lose a contested Need roll, then win your next contested Need roll against the player who beat you. An unresolved Need roll breaks the chain.",
-        detail = "Beat the winner from the last contest", exampleField = 9, example = "Won the rematch with a %d"},
-}
-
 function addon.appendStoryAwards(awards, rows, localScores)
     local reporting = 0
     for _, row in ipairs(rows) do
         if row.isPlayer or row.stories then reporting = reporting + 1 end
     end
-    for _, rule in ipairs(rules) do
+    for _, rule in ipairs(awardRules.stories) do
         local best, winners = 0, {}
         for _, row in ipairs(rows) do
             local s = row.isPlayer and localScores or row.stories
@@ -165,7 +141,7 @@ function addon.appendStoryAwards(awards, rows, localScores)
                     if has(s[1], rule.flag) then
                         local die = s[rule.exampleField]
                         example = die and die > 0 and rule.example:format(die) or nil
-                        score, detail = 1, example or rule.detail
+                        score, detail = 1, example or rule.detail:format(rule.target)
                     end
                 elseif s[rule.field] >= rule.minimum then
                     score = s[rule.field]
@@ -186,7 +162,7 @@ function addon.appendStoryAwards(awards, rows, localScores)
                 end
             end
             awards[#awards + 1] = {id = rule.id, title = rule.title, icon = rule.icon,
-                tip = rule.tip, achievement = rule.flag ~= nil, description = description, winners = winners}
+                tip = awardRules.tip(rule, "week"), achievement = rule.flag ~= nil, description = description, winners = winners}
         end
     end
     return reporting

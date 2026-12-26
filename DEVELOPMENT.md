@@ -242,6 +242,15 @@ save, use `/rollgod sync forget Full Name` on each receiving client to clear
 their stale revision, then have the member request sync again. Data is
 self-reported, not cheat-proof.
 
+### Guild award rules
+
+`AwardRules.lua` is the standalone Lua catalog for guild titles, regular awards,
+and weekly roll stories. Run `lua5.1 scripts/award-requirements.lua` from the
+repository root to print a Markdown table of the same requirements the addon
+uses in its tooltips. Update thresholds in the catalog rather than in tooltip
+strings. `Competition.lua` ranks the resulting scores; `Stats.lua` and
+`StoryAwards.lua` turn recorded outcomes into the inputs those rules consume.
+
 ### Weekly roll stories
 
 `StoryAwards.lua` computes five achievement flags and three ranked scores from the current UTC week's retained contested Need history. It uses guild-default exclusions and walks rows in original roll order; unknown Need results break a streak, while solo Need and other roll types are skipped. A delayed result can join streaks without advancing the numeric revision.

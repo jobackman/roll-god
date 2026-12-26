@@ -52,6 +52,8 @@ function addon.receiveCelebration(recent, sender, text, now)
 end
 
 local titleKinds = {"rollGod", "rollPeasant"}
+local titles = addon.awardRules.byID
+local titleMinima = {titles.rollGod.minimum, titles.lootCursed.minimum}
 local titleBits = {1, 2}
 
 local function titleWeek(state, now)
@@ -91,12 +93,11 @@ function addon.weeklyCelebrationClaim(state, now, revision, counts)
     titleWeek(state, now)
     local previous = state.publishedTitles
     state.publishedTitles = counts
-    local minima = {1, addon.rollPeasantMinimum}
     local rivals, mask = nil, 0
     for i, kind in ipairs(titleKinds) do
-        if counts[i] >= minima[i] and counts[i] > previous[i] then
+        if counts[i] >= titleMinima[i] and counts[i] > previous[i] then
             rivals = rivals or weeklyRivals(state, state.player, now)
-            if counts[i] > rivals[i] and (previous[i] < minima[i] or previous[i] <= rivals[i]) then
+            if counts[i] > rivals[i] and (previous[i] < titleMinima[i] or previous[i] <= rivals[i]) then
                 announceTitle(kind, state.player, counts[i], false)
                 mask = mask + titleBits[i]
             end
@@ -117,11 +118,10 @@ function addon.receiveWeeklyCelebration(state, sender, text, now)
         or counts[1] ~= tonumber(wins) or counts[2] ~= tonumber(losses) then return end
 
     local rivals = weeklyRivals(state, sender, now)
-    local minima = {1, addon.rollPeasantMinimum}
     local seen = state.seenTitles[sender] or {}
     local shown
     for i, kind in ipairs(titleKinds) do
-        if (mask == 3 or mask == titleBits[i]) and counts[i] >= minima[i]
+        if (mask == 3 or mask == titleBits[i]) and counts[i] >= titleMinima[i]
             and counts[i] > rivals[i] and counts[i] > (seen[i] or 0) then
             seen[i], shown = counts[i], true
             announceTitle(kind, sender, counts[i], true)
