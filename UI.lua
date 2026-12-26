@@ -210,6 +210,7 @@ local function divider(parent, y, width)
     t:SetSize(width, 5)
     t:SetPoint("TOP", 0, -y)
     t:SetVertexColor(.94, .72, .5, .82)
+    return t
 end
 
 function addon.awardCard(parent, title, icon, x, y, width, height, hero)

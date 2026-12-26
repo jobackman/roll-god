@@ -245,6 +245,15 @@ end
 
 addon.rollPeasantMinimum = 3
 
+local titleArt = "Interface\\AddOns\\RollGod\\media\\"
+addon.guildTitles = {
+    {id = "rollGod", title = "Roll God", icon = titleArt .. "WeeklyCrown",
+        description = "Most contested Need wins on Rare+ loot", tip = addon.crownRule},
+    {id = "lootCursed", title = "Roll Peasant", icon = titleArt .. "WeeklyCurse",
+        description = "Most contested Need losses on Rare+ loot",
+        tip = "Lose at least three confirmed contested Need rolls on Rare or better loot. Most losses wins; equal loss totals share it. Wins don't cancel losses. The dice owe you an apology."},
+}
+
 -- Guild awards use either recorded dice or confirmed outcomes, depending on the rule.
 -- All rules are evaluated independently; a period can earn any subset.
 function addon.guildAwards(rows, localQuality, scope)
@@ -252,11 +261,12 @@ function addon.guildAwards(rows, localQuality, scope)
     local floors = {Need = today and 3 or 5, Greed = today and 3 or 5}
     local qualityWinFloor = 2
     local rules = {
+        addon.guildTitles[1], addon.guildTitles[2],
         {id = "Need", title = "Need Champion", icon = addon.lootRollIcons.Need, description = "Highest Need average"},
         {id = "Greed", title = "Greed Champion", icon = addon.lootRollIcons.Greed, description = "Highest Greed average"},
         {id = 2, title = "King of Greens", category = "Uncommon", icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_02", description = "Most Uncommon items won", tip = ("Win at least %d Uncommon items on Need or Greed. Contested and uncontested wins both count. Most items wins."):format(qualityWinFloor)},
         {id = 3, title = "Blue Ribbon", category = "Rare", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_02", description = "Most contested Rare wins", tip = ("Win at least %d contested Need or Greed rolls for Rare loot. Uncontested wins don't count. Most wins takes the ribbon."):format(qualityWinFloor)},
-        {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", description = "Most confirmed Epic Need losses", tip = "Lose at least two contested Need rolls for Epic loot. Most losses wins, regardless of the dice. Greed, unconfirmed rolls, and verified roll-offs do not count."},
+        {id = 4, title = "Epic Curse", category = "Epic", icon = "Interface\\Icons\\Spell_Shadow_CurseOfAchimonde", description = "Most confirmed Epic Need losses", tip = "Lose at least two contested Need rolls for Epic loot. Most losses wins, regardless of the dice. Greed, unconfirmed rolls, and verified roll-offs do not count."},
         {id = "goblin", title = "Loot Goblin", icon = "Interface\\Buttons\\Button-Backpack-Up", description = "Most Need rolls", tip = "Most Need rolls, with at least two recorded."},
         {id = "greedOnly", title = "Greed Only", icon = 133785, description = "Most Greed rolls without rolling Need", tip = "Most Greed rolls among players with no recorded Need rolls. At least three Greed rolls."},
         {id = "vendor", title = "Vendor Luck", icon = 133786, description = "Biggest Greed lead over Need", tip = "Largest positive gap between Greed and Need averages. At least two of each."},
@@ -264,7 +274,6 @@ function addon.guildAwards(rows, localQuality, scope)
         {id = "ones", title = "Dice on Strike", icon = 136129, description = "Every loot roll was a 1", tip = "At least two recorded loot rolls, all 1s. Most qualifying rolls wins."},
         {id = "balance", title = "Perfectly Average", icon = 237285, description = "Exactly 50.5 across 10+ loot rolls", tip = "An exact combined Need and Greed average of 50.5 over at least ten loot rolls. Not rounded. Most qualifying rolls wins."},
         {id = "twoHats", title = "Two Hats", icon = 133115, description = "Equal Need and Greed counts", tip = "Roll Need and Greed equally often, at least three times each. Most rolls wins. Your dice like to keep their options open."},
-        {id = "lootCursed", title = "Roll Peasant", icon = 136129, description = "Most contested Need losses on Rare+ loot", tip = "Lose at least three confirmed contested Need rolls on Rare or better loot. Most losses wins; equal loss totals share it. Wins don't cancel losses. The dice owe you an apology."},
     }
     local entries, reporting = {}, 0
     for _, row in ipairs(rows) do
@@ -296,6 +305,9 @@ function addon.guildAwards(rows, localQuality, scope)
                 score, detail = blue, blue .. " contested Rare wins"
             elseif id == "twoHats" and n == g and n >= 3 then
                 score, detail = n, ("%d Need  •  %d Greed"):format(n, g)
+            elseif id == "rollGod" and row.crown and (row.wins or 0) > 0 then
+                score = row.wins
+                detail = score .. (score == 1 and " confirmed win" or " confirmed wins")
             elseif id == "lootCursed" and row.crown and row.losses >= addon.rollPeasantMinimum then
                 score, detail = row.losses, row.losses .. " confirmed losses"
             elseif id == "goblin" and n >= 2 then
@@ -332,11 +344,12 @@ function addon.guildAwards(rows, localQuality, scope)
         local best = entries[id]
         if best then
             table.sort(best.winners, function(a, b) return a.name < b.name end)
-            award.winners = best.winners
+            local result = {winners = best.winners}
+            for k, v in pairs(award) do result[k] = v end
             if floors[id] then
-                award.tip = ("Highest average with at least %d %s rolls."):format(floors[id], award.category or id)
+                result.tip = ("Highest average with at least %d %s rolls."):format(floors[id], award.category or id)
             end
-            earned[#earned+1] = award
+            earned[#earned+1] = result
         end
     end
     return earned, reporting

@@ -125,39 +125,78 @@ local function details(view, panel, label, divider)
     end
 end
 
-local function buildAwards(parent, panel, label)
+local function buildAwards(parent, panel, label, divider)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
-    local scroll, child, bar = addon.scrollRegion(f, 13, 92, 648, 334, 56)
-    f.scroll, f.scrollBar, f.cards = scroll, bar, {}
-    local empty = panel(f, 14, 93, 664, 332)
-    label(empty, "GameFontNormalLarge", 20, 130, 624, "CENTER"):SetText("No awards earned yet")
-    label(empty, "GameFontHighlight", 20, 165, 624, "CENTER"):SetText("Try a longer period or check back after more guild rolls.")
-    local status = panel(f, 14, 433, 664, 66)
-    label(status, "GameFontNormal", 15, 13, 420):SetText("Earned awards  •  Reporting players only")
-    f.coverage = label(status, "GameFontHighlightSmall", 15, 37, 365)
-    local count = label(status, "GameFontHighlightSmall", 450, 24, 198, "RIGHT")
+    local height, cardHeight, rowGap = 410, 96, 6
+    local scroll, child, bar = addon.scrollRegion(f, 13, 90, 648, height, 56)
+    f.scroll, f.scrollBar, f.titles, f.cards = scroll, bar, {}, {}
+    local heading = label(child, "GameFontNormal", 1, 0, 646)
+    heading:SetText("Guild Titles")
+    local titlesByID = {}
+    for i, title in ipairs(addon.guildTitles) do
+        f.titles[i] = addon.awardCard(child, title.title, title.icon, 1, 21, 320, cardHeight)
+        titlesByID[title.id] = true
+    end
+    local line = divider(child, 125, 648)
+    local empty = panel(child, 1, 1, 644, height - 2)
+    local message = label(empty, "GameFontNormalLarge", 20, 0, 604, "CENTER")
+    message:ClearAllPoints()
+    message:SetPoint("CENTER", 0, 17)
+    local help = label(empty, "GameFontHighlight", 20, 0, 604, "CENTER")
+    help:ClearAllPoints()
+    help:SetPoint("CENTER", 0, -18)
     function f:render(rows, db, key, scope, now)
-        local awards, reporting, stories = addon.periodAwards(rows, db, key, scope, now)
+        local awards = addon.periodAwards(rows, db, key, scope, now)
         self.earned = awards
-        empty:SetShown(#awards == 0)
-        scroll:SetShown(#awards > 0)
-        count:SetText(#awards == 1 and "1 award" or #awards .. " awards")
-        for i = #self.cards+1, #awards do
-            self.cards[i] = addon.awardCard(child, "", 237285, i%2 == 1 and 1 or 325,
-                1 + math.floor((i-1)/2)*112, 320, 108)
+        local titles, other = {}, {}
+        for _, award in ipairs(awards) do
+            if titlesByID[award.id] then titles[award.id] = award
+            else other[#other+1] = award end
         end
-        scroll:setContentHeight(math.ceil(#awards/2)*112-2)
-        local coverage = ("Quality data: %d of %d players"):format(reporting, #rows)
-        if stories then coverage = coverage .. ("  •  Roll stories: %d of %d"):format(stories, #rows) end
-        self.coverage:SetText(coverage)
-        for i, card in ipairs(self.cards) do
-            local award = awards[i]
+        local x = 1
+        for i, title in ipairs(addon.guildTitles) do
+            local card, award = self.titles[i], titles[title.id]
             card:SetShown(award ~= nil)
             if award then
+                card:SetPoint("TOPLEFT", x, -21)
                 addon.showGuildAward(card, award)
+                x = x + 324
             end
         end
+        local hasTitles = next(titles) ~= nil
+        local otherTop = hasTitles and 137 or 1
+        heading:SetShown(hasTitles)
+        line:SetShown(hasTitles)
+        empty:SetShown(#other == 0)
+        if #other == 0 then
+            empty:SetPoint("TOPLEFT", 1, -otherTop)
+            empty:SetHeight(height - otherTop - 1)
+            message:SetText(#rows == 0 and (key == "solo" and "Join a guild to compete" or "Waiting for the guild roster")
+                or (hasTitles and "No other awards earned yet" or "No awards earned yet"))
+            help:SetText(#rows == 0 and "You can still explore your personal rolls in My Luck."
+                or "Try a longer period or check back after more guild rolls.")
+        end
+        for i = 1, math.max(#other, #self.cards) do
+            local award, card = other[i], self.cards[i]
+            if award then
+                local x = i%2 == 1 and 1 or 325
+                local y = otherTop + math.floor((i-1)/2)*(cardHeight+rowGap)
+                if not card then
+                    card = addon.awardCard(child, "", 237285, x, y, 320, cardHeight)
+                    self.cards[i] = card
+                else
+                    card:SetPoint("TOPLEFT", x, -y)
+                end
+                addon.showGuildAward(card, award)
+                card:Show()
+            else
+                card:Hide()
+                -- Hidden cards can still extend the scroll child's bounds.
+                card:ClearAllPoints()
+            end
+        end
+        scroll:setContentHeight(otherTop + math.ceil(#other/2)*(cardHeight+rowGap) - rowGap)
     end
     return f
 end
@@ -309,7 +348,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     view.standingsTab = tab("Standings", 115, 98)
     view.awardsTab = tab("Awards", 215, 83)
     view.epicTab = tab("Epic Loot", 300, 91)
-    view.awards = buildAwards(view, panel, label)
+    view.awards = buildAwards(view, panel, label, divider)
     view.epic = buildEpicLoot(view, panel, label, divider, refresh)
     local list = panel(view, 14, 93, 420, 406)
     local title = label(list, "GameFontNormalLarge", 16, 15, 257)
@@ -384,10 +423,10 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         end
         self.total = #rows
         local epic = self.section == "Epic Loot"
-        empty:SetShown(#rows == 0 and not epic)
+        empty:SetShown(#rows == 0 and self.section == "Standings")
         self.epic:SetShown(epic)
         list:SetShown(#rows > 0 and self.section == "Standings")
-        self.awards:SetShown(#rows > 0 and self.section == "Awards")
+        self.awards:SetShown(self.section == "Awards")
         if epic then
             showDetails(nil)
             return self.epic:render(db, key, now)
