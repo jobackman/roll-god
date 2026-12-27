@@ -106,6 +106,55 @@ for i = 1, 2 do
 end
 a:award({item = item, winner = "Me", dice = {same}})
 assert(not copies[1].rollOff.winner and not copies[2].rollOff.winner)
+-- Organizer timestamps can lead or lag by one second. The whole ordered
+-- pool, including nonstandard brackets, still has to agree.
+local function shifted(d, seconds)
+    local copy = {}
+    for k, v in pairs(d) do copy[k] = v end
+    copy.time = d.time + seconds
+    return copy
+end
+for _, offset in ipairs({-1, 1}) do
+    advance(10)
+    a:start({item = item})
+    local own = die(nil, true)
+    a:accept(own)
+    local roll = manual()
+    advance(2)
+    local other = die(nil, false, 99)
+    a:accept(other)
+    a:stop()
+    local x, y = shifted(own, offset), shifted(other, offset)
+    local untimed = shifted(other, offset)
+    untimed.time = nil
+    for _, invalid in ipairs({{y, x}, {x}, {x, untimed},
+        {x, shifted(other, -offset)}, {shifted(own, 2), shifted(other, 2)}}) do
+        a:award({item = item, winner = "Me", dice = invalid})
+        assert(not roll.rollOff.winner)
+    end
+    a:award({item = item, winner = "Me", dice = {x, y}})
+    assert(roll.rollOff.winner == "Me" and lastRecap.won and #lastRecap.values == 0)
+end
+
+-- Don't prefer an exact hit over a plausible nearby contest, even if
+-- that nearby contest is already resolved (this could be a replay).
+advance(10)
+a:start({item = item})
+local earlier = die(nil, true)
+a:accept(earlier)
+local awarded = manual()
+a:stop()
+a:award({item = item, winner = "Me", dice = {earlier}})
+assert(awarded.rollOff.winner == "Me")
+advance(1)
+a:start({item = item})
+local later = die(nil, true)
+a:accept(later)
+local unresolved = manual()
+a:stop()
+a:award({item = item, winner = "Me", dice = {later}})
+assert(not unresolved.rollOff.winner)
+
 local record = db.records.solo
 assert(#record.history == count and record.revision == count)
 assert(record.totals.Manual.count == count and not record.totals.Loot)

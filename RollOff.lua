@@ -115,10 +115,17 @@ local function matches(contest, award)
     if award.id ~= nil then return true end
     local dice = award.dice
     if not dice or #dice == 0 or #dice ~= #contest.dice then return false end
+    -- The organizer and observer timestamp the same rolls independently.
+    -- Allow one shared clock offset, not a separate tolerance for each die.
+    local offset
     for i, d in ipairs(dice) do
         local old = contest.dice[i]
-        if not d.time or d.time ~= old.time or d.player ~= old.player or d.value ~= old.value
-            or d.low ~= old.low or d.high ~= old.high then return false end
+        if d.player ~= old.player or d.value ~= old.value
+            or d.low ~= old.low or d.high ~= old.high
+            or type(d.time) ~= "number" or type(old.time) ~= "number" then return false end
+        local delta = d.time - old.time
+        if not (delta >= -1 and delta <= 1) or (offset ~= nil and delta ~= offset) then return false end
+        offset = delta
     end
     return true
 end
