@@ -1,21 +1,32 @@
 local _, addon = ...
 local codes = {one = "1", hundred = "H", win = "T", syncTest = "D"}
-local kinds = { ["1"] = "guildOne", H = "hundred", T = "showdown" }
+local kinds = { ["1"] = "guildOne", H = "hundred", T = "showdown", S = "showdown" }
 local serial = 0
 local lifetime, burst = 12, 5
 
-function addon.celebrationPacket(kind, itemID, quality, count, now)
+function addon.celebrationPacket(kind, itemID, quality, count, now, value)
     local code = codes[kind] -- Only the confirmed winner publishes a tie.
     if not code or itemID < 1 or itemID > 2147483647 then return end
+    -- Preserve the legacy 100 showdown; older clients ignore the new code.
+    if code == "T" and value ~= 100 then
+        if not value or value < 1 or value > 99 or value % 1 ~= 0 then return end
+        code = "S"
+    end
     serial = serial + 1
-    return ("V1:%d:%d:%s:%d:%d:%d"):format(now, serial, code, itemID, quality,
-        code == "T" and count and count <= 40 and count or 0)
+    local packet = ("V1:%d:%d:%s:%d:%d:%d"):format(now, serial, code, itemID, quality,
+        kind == "win" and count and count <= 40 and count or 0)
+    return code == "S" and (packet .. ":" .. value) or packet
 end
 
 function addon.receiveCelebration(recent, sender, text, now)
     if #text > 64 or sender:find("[|%c]") then return end
     local at, id, code, item, quality, count = text:match("^V1:(%d+):(%d+):([1HTD]):(%d+):([0-8]):(%d+)$")
-    if not at then return end
+    local value = code == "T" and 100 or nil
+    if not at then
+        at, id, code, item, quality, count, value = text:match("^V1:(%d+):(%d+):(S):(%d+):([0-8]):(%d+):(%d%d?)$")
+        value = tonumber(value)
+        if not value or value < 1 then return end
+    end
     local test = code == "D"
     if test then
         if not addon.onGuildSyncTest then return end
@@ -24,7 +35,7 @@ function addon.receiveCelebration(recent, sender, text, now)
     end
     at, id, item, quality, count = tonumber(at), tonumber(id), tonumber(item), tonumber(quality), tonumber(count)
     if at < now - lifetime or at > now + 3 or id < 1 or id > 2147483647 or item < 1 or item > 2147483647
-        or (count ~= 0 and (code ~= "T" or count < 2 or count > 40)) then return end
+        or (count ~= 0 and ((code ~= "T" and code ~= "S") or count < 2 or count > 40)) then return end
     local color = not test and quality >= 3 and ITEM_QUALITY_COLORS[quality]
     if not test and not color then return end
 
@@ -47,7 +58,7 @@ function addon.receiveCelebration(recent, sender, text, now)
         addon.onGuildSyncTest(sender, link)
     else
         addon.announceCelebration({guild = true, kind = kinds[code], roller = sender,
-            item = link, tieCount = count ~= 0 and count or nil})
+            item = link, tieCount = count ~= 0 and count or nil, value = value})
     end
 end
 

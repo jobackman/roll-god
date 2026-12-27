@@ -21,7 +21,7 @@ function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
         local kind, text, width = unpack(preview)
         f.previews[kind] = button(content, text, x, y+68, width, function()
             addon.announceCelebration({kind = kind, roller = "Johan", opponent = "Mira Stormhand",
-                item = item, preview = true})
+                item = item, preview = true, value = (kind == "win" or kind == "loss" or kind == "showdown") and 99 or nil})
         end)
         x = x + width + 6
     end

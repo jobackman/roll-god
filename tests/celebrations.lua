@@ -35,7 +35,7 @@ test("settings previews add local replays without recording or sharing", functio
             assert(y < 0)
             local loserSide = example[3]
             local tied = loserSide ~= nil
-            assertEquals(tied and "100 VS 100" or example[2], f.title:GetText())
+            assertEquals(tied and "99 VS 99" or example[2], f.title:GetText())
             local subtitle = f.subtitle:GetText()
             assert(subtitle:find(fixtureLink, 1, true))
             assert(not f.itemButton:IsShown())
@@ -49,7 +49,7 @@ test("settings previews add local replays without recording or sharing", functio
                 assertEquals("Mira Stormhand", f.rightName:GetText())
                 for _, die in ipairs({f.left, f.right}) do
                     assert(die.icon:GetTexture())
-                    assertEquals("100", die.value:GetText())
+                    assertEquals("99", die.value:GetText())
                 end
                 assert(not f.left.glow:IsShown() and not f.right.glow:IsShown())
             elseif example[1] == "one" or example[1] == "guildOne" then
@@ -107,7 +107,7 @@ test("settings previews add local replays without recording or sharing", functio
             end
             assertEquals(1, f:GetAlpha())
             if tied then
-                assertEquals("100 VS 100", f.title:GetText())
+                assertEquals("99 VS 99", f.title:GetText())
                 assert(not f.left.mark:IsShown() and not f.right.mark:IsShown())
                 tick(f, .4)
                 assertEquals(example[2], f.title:GetText())
@@ -234,7 +234,7 @@ test("hover holds the fully revealed banner and exposes its item link; right-cli
         settings.previews.showdown:Click()
         local tick = f:GetScript("OnUpdate")
         tick(f, .8)
-        assertEquals("100 VS 100", f.title:GetText())
+        assertEquals("99 VS 99", f.title:GetText())
         assert(not f.itemButton:IsShown())
         tick(f, 1.1)
         tick(f, 10)

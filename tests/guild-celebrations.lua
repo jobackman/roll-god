@@ -19,8 +19,10 @@ test("guild celebrations broadcast once and play with a local chat replay for re
     local frame = RollGodEventFrame
     local event = frame:GetScript("OnEvent")
     local ok, err = pcall(function()
+        local deadlines = {}
         C_Timer.After = function(delay, fn)
-            if delay == 0 then deferred[#deferred+1] = fn else after(delay, fn) end
+            if delay == 1.25 or delay == 180 then deadlines[#deadlines+1] = fn
+            elseif delay == 0 then deferred[#deferred+1] = fn else after(delay, fn) end
         end
         event(frame, "GUILD_ROSTER_UPDATE")
         local function chat(id, value)
@@ -31,6 +33,7 @@ test("guild celebrations broadcast once and play with a local chat replay for re
         end
         chat(8201, 1)
         chat(8201, 1)
+        deadlines[1]()
         assertEquals(1, #packets)
         assert(packets[1]:match("^V1:%d+:%d+:1:13368:3:0$"))
         assertEquals(0, #messages) -- turning off personal display does not turn off sharing
@@ -62,19 +65,19 @@ test("guild celebrations broadcast once and play with a local chat replay for re
         assertEquals(1, #packets)
         f:Hide()
 
-        local function tie(id, won)
-            local me = {playerName = player, state = 0, isSelf = true, roll = 100, isWinner = won}
-            local other = {playerName = guildmate, state = 0, isSelf = false, roll = 100, isWinner = not won}
+        local function tie(id, won, value)
+            local me = {playerName = player, state = 0, isSelf = true, roll = value, isWinner = won}
+            local other = {playerName = guildmate, state = 0, isSelf = false, roll = value, isWinner = not won}
             C_LootHistory = {GetSortedInfoForDrop = function()
                 return {lootListKey = id, rollInfos = {me, other}, winner = won and me or other, itemHyperlink = item}
             end}
             event(frame, "LOOT_HISTORY_UPDATE_DROP", 1, id)
         end
-        tie(8202, false)
+        tie(8202, false, 99)
         assertEquals(1, #packets) -- only the confirmed winner publishes a showdown
         chat(8203, 100)
         assertEquals(1, #packets) -- wait for the outcome
-        tie(8203, true)
+        tie(8203, true, 100)
         assertEquals(2, #packets)
         assert(packets[2]:match("^V1:%d+:%d+:T:13368:3:2$"))
         local now = math.floor(GetServerTime())
@@ -88,27 +91,45 @@ test("guild celebrations broadcast once and play with a local chat replay for re
         assert(messages[2]:find("won a Need tie at 100", 1, true))
         f:Hide()
 
+        chat(8205, 99)
+        assertEquals(2, #packets)
+        tie(8205, true, 99)
+        assertEquals(3, #packets)
+        assert(packets[3]:match("^V1:%d+:%d+:S:13368:3:2:99$"))
+        deliver(("V1:%d:92:S:13368:3:2:0"):format(now))
+        deliver(("V1:%d:93:S:13368:3:2:100"):format(now))
+        deliver(("V1:%d:94:S:13368:3:1:99"):format(now))
+        assertEquals(2, #messages)
+        deliver(packets[3])
+        deliver(packets[3])
+        assertEquals("showdown", f.kind)
+        assertEquals("99 VS 99", f.title:GetText())
+        assertEquals("99", f.right.value:GetText())
+        assert(messages[3]:find("won a Need tie at 99", 1, true))
+        f:Hide()
+
         RollGodDB.guildCelebrations = false
         deliver(("V1:%d:99:H:13368:3:0"):format(now))
         SetItemRef(replayLink, replayText, "LeftButton", DEFAULT_CHAT_FRAME)
         assert(not f:IsShown())
-        assertEquals(2, #messages)
+        assertEquals(3, #messages)
         RollGodDB.guildCelebrations = true
         RollGodDB.sharing = false
         deliver(("V1:%d:100:H:13368:3:0"):format(now))
         chat(8204, 1)
-        assertEquals(2, #messages)
-        assertEquals(2, #packets)
+        assertEquals(3, #messages)
+        assertEquals(3, #packets)
 
         RollGodDB.sharing = true
         deliver(("V1:%d:100:H:13368:3:0"):format(now))
         assertEquals("hundred", f.kind)
-        assert(messages[3]:find("rolled 100 on Need for ", 1, true))
+        assert(messages[4]:find("rolled 100 on Need for ", 1, true))
+        assertEquals("100", f.left.value:GetText())
         for id = 101, 105 do deliver(("V1:%d:%d:H:13368:3:0"):format(now, id)) end
-        assertEquals(5, #messages) -- two tie/one events plus three hundreds from this sender
-        assertEquals(2, #packets) -- received events never relay
+        assertEquals(5, #messages) -- three tie/one events plus two hundreds from this sender
+        assertEquals(3, #packets) -- received events never relay
         local _, record = next(RollGodDB.records)
-        assertEquals(4, record.revision) -- received events and replays never record rolls
+        assertEquals(5, record.revision) -- received events and replays never record rolls
     end)
     RollGodDB.guildCelebrations = false
     if RollGodCelebrationBanner then RollGodCelebrationBanner:Hide() end

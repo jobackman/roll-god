@@ -1,6 +1,7 @@
 local _, addon = ...
 local pending = {}
-local wait = 1.25
+local wait, outcomeWait = 1.25, 180
+local extremes = {[1] = "one", [100] = "hundred"}
 
 local function quality(r, id)
     local marker = tonumber(r.item:match("|cnIQ(%d+):"))
@@ -9,8 +10,12 @@ local function quality(r, id)
     if not issecretvalue(cached) and type(cached) == "number" then return cached end
 end
 
+local function isTie(roll)
+    return roll.tied and roll.winning == roll.value and (roll.outcome == "win" or roll.outcome == "loss")
+end
+
 local function tieDetails(roll)
-    if not roll.tied or roll.winning ~= 100 or (roll.outcome ~= "win" and roll.outcome ~= "loss") then return end
+    if not isTie(roll) then return end
     local players = roll.players or {}
     local state, opponent, count = nil, nil, 0
     for _, player in ipairs(players) do
@@ -18,7 +23,7 @@ local function tieDetails(roll)
     end
     for _, player in ipairs(players) do
         local name, choice, value, flags = unpack(player)
-        if choice == state and value == 100 then
+        if choice == state and value == roll.value then
             count = count + 1
             if flags % 2 == 0 and not opponent and (roll.outcome == "win" or flags == 2)
                 and name ~= "" and not name:find("|", 1, true) then
@@ -35,29 +40,47 @@ local function resolve(entry, deadline)
     local q = entry.quality or quality(r, id)
     local expired = GetTime() - entry.started > wait + 1
     if not deadline and not expired then
-        local unresolved = not q or (q >= 3 and r.value == 100 and r.handle and not r.outcome)
+        local unresolved = not q or (q >= 3 and r.handle and not r.outcome)
         if unresolved then return false end
     end
     if r.handle and pending[r.handle] == entry then pending[r.handle] = nil end
     local color = q and q >= 3 and q <= 8 and ITEM_QUALITY_COLORS[q]
     if expired or not color then return true end
-    local kind, opponent, tieCount
-    if r.value == 100 then kind, opponent, tieCount = tieDetails(r) end
-    kind = kind or (r.value == 1 and "one" or "hundred")
-    addon.shareCelebration(entry.key, kind, id, q, tieCount)
+    local kind, opponent, tieCount = tieDetails(r)
+    kind = kind or extremes[r.value]
+    if not kind then return true end
+    addon.shareCelebration(entry.key, kind, id, q, tieCount, r.value)
     local hyperlink = r.item:match("(|Hitem:[^|]+|h%b[]|h)")
     if hyperlink then
         addon.announceCelebration({kind = kind,
-            roller = GetUnitName("player", true) or YOU, opponent = opponent, tieCount = tieCount,
+            roller = GetUnitName("player", true) or YOU, opponent = opponent, tieCount = tieCount, value = r.value,
             item = color.hex .. hyperlink .. "|r"})
     end
     return true
 end
 
+local function start(key, roll, id, knownQuality)
+    local awaiting = not extremes[roll.value] and not roll.outcome and roll.handle ~= nil
+    if not awaiting and not extremes[roll.value] and not isTie(roll) then return end
+    local q = quality(roll, id) or knownQuality
+    if q and (q < 3 or q > 8) then return end
+    local entry = {key = key, roll = roll, id = id, started = GetTime(), quality = q, awaiting = awaiting}
+    if not awaiting and resolve(entry) then return end
+    entry.waiting = true
+    if roll.handle then pending[roll.handle] = entry end
+    if awaiting then
+        -- Most rolls have no standalone banner. Give the group time to finish rolling.
+        C_Timer.After(outcomeWait, function()
+            if pending[roll.handle] == entry then pending[roll.handle] = nil end
+        end)
+    else
+        C_Timer.After(wait, function() resolve(entry, true) end)
+    end
+end
+
 function addon.onCelebrationRoll(key, roll, recorded)
     if roll.kind ~= "Need" then return end
-    local live = (roll.value == 1 or roll.value == 100)
-        and (RollGodDB.celebrations ~= false or RollGodDB.sharing ~= false)
+    local live = RollGodDB.celebrations ~= false or RollGodDB.sharing ~= false
     local test = recorded == "new" and addon.guildSyncTestToken(key)
     if not live and not test then return end
     local id = addon.itemID(roll.item)
@@ -66,6 +89,11 @@ function addon.onCelebrationRoll(key, roll, recorded)
         -- An old record can be enriched after the fallback or after a reload; never replay it.
         local entry = pending[roll.handle]
         if entry and entry.key == key and entry.id == id and entry.roll.value == roll.value then
+            if entry.awaiting then
+                pending[roll.handle] = nil
+                if GetTime() - entry.started < outcomeWait then start(key, roll, id, entry.quality) end
+                return
+            end
             if GetTime() - entry.started >= wait then
                 resolve(entry, true)
                 return
@@ -76,11 +104,6 @@ function addon.onCelebrationRoll(key, roll, recorded)
         end
     elseif recorded == "new" then
         if test then addon.shareGuildSyncTest(key, test, id) end
-        if not live then return end
-        local entry = {key = key, roll = roll, id = id, started = GetTime(), quality = quality(roll, id)}
-        if resolve(entry) then return end
-        entry.waiting = true
-        if roll.handle then pending[roll.handle] = entry end
-        C_Timer.After(wait, function() resolve(entry, true) end)
+        if live then start(key, roll, id) end
     end
 end

@@ -21,14 +21,14 @@ local styles = {
     one = {"YOU DIED", .94, .22, .21, "rolled 1"},
     guildOne = {nil, .83, .67, 1},
     hundred = {"NOT EVEN CLOSE", 1, .77, .31, "rolled 100"},
-    win = {"NO SWEAT", 1, .85, .45, "won a tie at 100"},
-    loss = {"NOT GOOD ENOUGH", 1, .59, .54, "lost a tie at 100"},
+    win = {"NO SWEAT", 1, .85, .45, "won a tie at %d"},
+    loss = {"NOT GOOD ENOUGH", 1, .59, .54, "lost a tie at %d"},
     showdown = {nil, 1, .85, .45},
     syncTest = {"GUILD SYNC TEST", .55, .82, 1, "test received"},
     rollGod = {"ROLL GOD", .94, .72, .36},
     rollPeasant = {"ROLL PEASANT", .81, .60, .98},
 }
-local tieIntro = {"100 VS 100", .91, .86, .77}
+local tieIntro = {nil, .91, .86, .77}
 local pressF = "PRESS F"
 local mySounds, guildSounds = "celebrationSounds", "guildCelebrationSounds"
 local humanMainDeath = 542372 -- HumanMaleMainDeathA.ogg
@@ -83,7 +83,6 @@ local function die(parent, markPoint)
     f.icon:SetPoint("CENTER", 0, 6)
     f.value = caption(f, 17)
     f.value:SetPoint("CENTER", 0, -13)
-    f.value:SetText("100")
     f.mark = caption(f, 20)
     f.mark:SetPoint("CENTER", f, markPoint, 0, -2)
     f.mark:SetText("F")
@@ -302,7 +301,7 @@ local function revealTie(f)
     f.revealed = true
     local style = styles[f.kind]
     setHeadline(f, style, f.kind == "showdown" and (f.roller:upper() .. " WINS") or nil)
-    if style[5] then f.subtitle:SetText(rollSummary(f, style[5])) end
+    if style[5] then f.subtitle:SetText(rollSummary(f, style[5]:format(f.rollValue))) end
     local winner, loser = f.left, f.right
     local winnerName, loserName = f.leftName, f.rightName
     if f.kind == "loss" then
@@ -433,7 +432,12 @@ show = function(data)
     f:SetScale(math.min(1, UIParent:GetWidth() / 540))
     local guildOne = kind == "guildOne"
     local count = data.tieCount or (data.preview and 2 or nil)
-    local title = guildOne and data.roller or tied and count and count > 2 and (count .. "-WAY TIE AT 100") or nil
+    local value = data.value or 100
+    f.rollValue = value
+    local title = guildOne and data.roller or nil
+    if tied then
+        title = count and count > 2 and ("%d-WAY TIE AT %d"):format(count, value) or ("%d VS %d"):format(value, value)
+    end
     setHeadline(f, tied and tieIntro or style, award and data.roller or title)
     if award then
         if kind == "rollPeasant" then f.title:SetTextColor(.95, .88, 1)
@@ -478,8 +482,8 @@ show = function(data)
     f.badge:SetText(award and "WEEKLY TITLE  /  PREVIEW" or kind == "syncTest" and "ROLL GOD  /  DEVELOPMENT" or
         not data.preview and "ROLL GOD" or ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
     if tied then
-        local intro = count and ((count == 2 and "Both" or count) .. " rolled 100 on Need for ") or
-            "Tied at 100 on Need for "
+        local intro = count and ("%s rolled %d on Need for "):format(count == 2 and "Both" or tostring(count), value) or
+            ("Tied at %d on Need for "):format(value)
         f.subtitle:SetText(intro .. item)
     elseif award then
         f.subtitle:SetText(weeklyDetail(data, award))
@@ -492,7 +496,9 @@ show = function(data)
     f.right:SetShown(tied)
     f.leftName:SetShown(tied)
     f.rightName:SetShown(tied)
+    f.left.value:SetText(tied and tostring(value) or "100")
     if tied then
+        f.right.value:SetText(tostring(value))
         f.leftName:SetText(data.roller)
         f.rightName:SetText(data.opponent or "Another roller")
         f.leftName:SetTextColor(.84, .83, .89)
@@ -541,7 +547,7 @@ function addon.announceCelebration(data)
         summary = "rolled 100 on Need for "
     elseif kind == "win" or kind == "loss" or kind == "showdown" then
         local tie = data.tieCount and data.tieCount > 2 and (data.tieCount .. "-way Need tie") or "Need tie"
-        summary = (kind == "loss" and "lost a " or "won a ") .. tie .. " at 100 for "
+        summary = ("%s a %s at %d for "):format(kind == "loss" and "lost" or "won", tie, data.value or 100)
     else
         return
     end
