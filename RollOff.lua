@@ -42,6 +42,13 @@ local function exclusive(source, now)
     return true
 end
 
+function addon.nativeRollOffActive(now)
+    for _, source in ipairs(sources) do
+        if active(source, now) then return true end
+    end
+    return false
+end
+
 function Source:start(request)
     local now = GetTime()
     if self.current then self:stop(self.current.id) end
@@ -50,6 +57,7 @@ function Source:start(request)
     if type(duration) ~= "number" or not (duration > 0) then duration = 30 end
     local contest = {source = self.name, id = request.id, item = request.item,
         deadline = now + duration, dice = {}, links = {}}
+    if addon.clearRaidRequest then addon.clearRaidRequest() end
     self.current = contest
     local recent = self.recent
     recent[#recent+1] = contest
@@ -85,6 +93,14 @@ end
 -- Only Core calls this, after recording the original local Manual result.
 function addon.associateManual(roll, record, onResolved)
     local now = GetTime()
+    if addon.raidRequestItem then
+        local item = addon.raidRequestItem(now)
+        if item and not addon.nativeRollOffActive(now) then
+            local link = {item=item, source="Raid chat", first=record.revision}
+            record.history[#record.history].rollOff, roll.rollOff = link, link
+            return
+        end
+    end
     for _, source in ipairs(sources) do
         local contest = active(source, now)
         if contest and exclusive(source, now) then

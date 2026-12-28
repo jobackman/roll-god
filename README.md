@@ -14,6 +14,8 @@ Extract the `RollGod` folder from the release ZIP into `_forever_/Interface/AddO
 
 **Experimental Gargul support:** If you have Gargul loaded, `/rollgod session` can show the item for your latest accepted 1–100 roll and the recipient when an award matches. Eligible epic awards can also appear in Guild → Epic Loot when sharing is enabled. The die still counts as Manual, not as Need or Greed.
 
+**Raid chat fallback:** Without a native roll-off, `/rollgod session` can label your manual 1–100 with an item from the raid leader or master looter. Recognized English requests include Gargul’s timed MS/OS announcement, `Roll for [Item]` and `[Item] SR roll now`. The `Raid chat` label is a private inference, not proof of eligibility or a win. Bare links alone don’t count.
+
 ## Who gets the crown?
 
 Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**. Today starts at midnight UTC; This Week starts on Monday UTC. The **Overview** opens on This Week, with the crown and up to two clickable guild awards. Spare slots show personal highlights: rolling both a natural 1 and a natural 100 earns **Dice Whiplash**, while **Cold Snap** highlights a streak below 25. Your loot average and best roll are the fallbacks.

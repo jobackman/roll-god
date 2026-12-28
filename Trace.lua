@@ -105,6 +105,10 @@ local function srMessage(event, message, sender, channel, author)
         end
         return row
     elseif event ~= "CHAT_MSG_LOOT" then
+        if event:match("^CHAT_MSG_RAID") and addon.raidRequest(message) == "bare"
+            and addon.trustedRaidSender(scalar(sender)) then
+            return {event = event, message = message, sender = sender}
+        end
         local text = message:lower()
         -- Ignore keywords inside the item name itself.
         local words, links = text:gsub("|hitem:[^|]*|h.-|h", " ")

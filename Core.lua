@@ -93,6 +93,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             addon.checkRun()
         end)
         addon.initRollOffs()
+        addon.initRaidChat()
         addon.initLaunchers()
         return addon.startSync()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then

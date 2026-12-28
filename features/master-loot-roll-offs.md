@@ -1,6 +1,6 @@
 # Master loot and soft reserve roll-offs
 
-**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Matched roll-offs remain visible in private history and eligible Epic Loot reports. Verified contested 1–100 wins on Rare or better loot count toward the Roll God crown, but roll-off losses do not count toward Roll Peasant. Other adapters, grouping across separate roll-off requests, and SR-specific statistics are still proposed.
+**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. The live trace below includes remote awards. Recognized raid requests can now label manual rolls privately when no native source is active, without assigning outcomes. Matched roll-offs remain visible in private history and eligible Epic Loot reports. Verified contested 1–100 wins on Rare or better loot count toward the Roll God crown, but roll-off losses do not count toward Roll Peasant. Other adapters, grouping across separate roll-off requests, and SR-specific statistics are still proposed.
 
 ## Goal
 
@@ -18,6 +18,14 @@ Use the development-only recorder in `Trace.lua` with [`/rollgod trace sr`](../D
 - Compare organizer and ordinary member views, including a member without the organizer's addon. Collect examples for Gargul, LootReserve, SoftRes.it workflows and manual master loot. Note the actual rules, accepted rolls and awards separately.
 
 **Exit criterion:** Replay sanitized fixtures in tests. For each tested setup, document what a member can observe about opening, eligibility, closing and awarding. Mark missing signals as unknown.
+
+## Offline replay: first live Gargul raid
+
+Run `lua5.1 scripts/replay-sr.lua /path/to/SavedVariables/RollGod.lua` on your own trusted local file (loaded as Lua). The last recording must be `trace sr`. No data is written. The detector sees only leader/master raid messages and parsed system rolls. The scorer compares starts by item ID within 2 seconds, ordered pools by player/value/bounds and award announcements separately by item ID and recipient within 3 seconds. These tolerances are for replay scoring, not live attribution.
+
+- English timed requests with 1–100 MS and 1–99 OS: 26/26 starts, 26 exact pools, 76/76 accepted rolls, no extras. This doesn't establish reserve eligibility.
+- 25/26 award announcements matched. The second request for item 18203 had no recorded award announcement. Never infer the recipient from the highest die.
+- Simulating only bare links at request times (first 1–100 within 10 seconds, two distinct rollers within 30 seconds): 15/26 starts, 14 exact pools, 54/76 rolls. The original recorder excluded real bare links, so this cannot measure false positives from unrelated links. The updated SR recorder retains trusted link-only messages for future evaluation.
 
 ## Integration candidates
 

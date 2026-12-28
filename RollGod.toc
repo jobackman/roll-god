@@ -15,6 +15,7 @@ Contests.lua
 Storage.lua
 RollOff.lua
 Integrations/Gargul.lua
+Integrations/RaidChat.lua
 Stats.lua
 Runs.lua
 RunSync.lua
