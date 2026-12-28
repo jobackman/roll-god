@@ -8,6 +8,20 @@ local function quality(r, id)
     if marker then return marker end
     local _, _, cached = C_Item.GetItemInfo(id)
     if not issecretvalue(cached) and type(cached) == "number" then return cached end
+    if r.rollOff then
+        -- Gargul may provide a standard quality-colored link with no IQ marker.
+        local hex = r.item:match("^(|c%x%x%x%x%x%x%x%x)|Hitem:")
+        if hex then
+            for q = 3, 8 do
+                local color = ITEM_QUALITY_COLORS[q]
+                if color and color.hex:lower() == hex:lower() then return q end
+            end
+        end
+    end
+end
+
+local function usableName(name)
+    return name ~= "" and not name:find("[|%c]")
 end
 
 local function isTie(roll)
@@ -26,7 +40,7 @@ local function tieDetails(roll)
         if choice == state and value == roll.value then
             count = count + 1
             if flags % 2 == 0 and not opponent and (roll.outcome == "win" or flags == 2)
-                and name ~= "" and not name:find("|", 1, true) then
+                and usableName(name) then
                 opponent = name
             end
         end
@@ -46,15 +60,20 @@ local function resolve(entry, deadline)
     if r.handle and pending[r.handle] == entry then pending[r.handle] = nil end
     local color = q and q >= 3 and q <= 8 and ITEM_QUALITY_COLORS[q]
     if expired or not color then return true end
-    local kind, opponent, tieCount = tieDetails(r)
-    kind = kind or extremes[r.value]
+    local kind, opponent, tieCount
+    if entry.result then
+        kind, opponent, tieCount = entry.result.kind, entry.result.opponent, entry.result.tieCount
+    else
+        kind, opponent, tieCount = tieDetails(r)
+        kind = kind or extremes[r.value]
+    end
     if not kind then return true end
-    addon.shareCelebration(entry.key, kind, id, q, tieCount, r.value)
+    addon.shareCelebration(entry.key, kind, id, q, tieCount, r.value, r.rollOff)
     local hyperlink = r.item:match("(|Hitem:[^|]+|h%b[]|h)")
     if hyperlink then
         addon.announceCelebration({kind = kind,
             roller = GetUnitName("player", true) or YOU, opponent = opponent, tieCount = tieCount, value = r.value,
-            item = color.hex .. hyperlink .. "|r"})
+            item = color.hex .. hyperlink .. "|r", rollOff = r.rollOff})
     end
     return true
 end
@@ -76,6 +95,31 @@ local function start(key, roll, id, knownQuality)
     else
         C_Timer.After(wait, function() resolve(entry, true) end)
     end
+end
+
+-- A roll-off is classified once, at the verified award, using the accepted 1–100 pool.
+function addon.onRollOffCelebration(key, item, recap)
+    if RollGodDB.celebrations == false and RollGodDB.sharing == false then return end
+    local id = addon.itemID(item)
+    if not id or id <= 0 then return end
+    local value = recap.value
+    local result = {kind = extremes[value]}
+    if value == recap.winning then
+        local count, opponent = 1, nil
+        for _, die in ipairs(recap.observed) do
+            if die[2] == value then
+                count = count + 1
+                if not opponent and (recap.won or die[3]) and usableName(die[1]) then opponent = die[1] end
+            end
+        end
+        if count >= 2 then
+            result.kind, result.opponent, result.tieCount = recap.won and "win" or "loss", opponent, count
+        end
+    end
+    if not result.kind then return end
+    local entry = {key = key, id = id, started = GetTime(), result = result,
+        roll = {item = item, value = value, rollOff = true}}
+    if not resolve(entry) then C_Timer.After(wait, function() resolve(entry, true) end) end
 end
 
 function addon.onCelebrationRoll(key, roll, recorded)

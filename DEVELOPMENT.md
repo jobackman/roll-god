@@ -65,7 +65,7 @@ Run either command from the repo root (requires Python 3.9+):
 
 The launcher stages a disposable copy alongside Roll God. It adjusts multiline Lua syntax, guards the missing `IsMasterLooter` API and normalizes numeric capture replacements for the Forever simulator's `gsub`. Neither the source addon nor your real SavedVariables are edited.
 
-`scripts/gargul.lua` supplies item data, a roster, a decoded start request and synthetic system chat to the two listeners. Gargul itself processes the rolls, rejects an outsider, stops the roll-off and records a local award. The test checks trace rows, local history association and continued capture with tracing off. It doesn't verify server delivery, SR eligibility rules or receipt of another player's award. Run this separately from `scripts/test.sh`; normal tests don't download addons.
+`scripts/gargul.lua` supplies item data, a roster, a decoded start request and synthetic system chat to the two listeners. Gargul itself processes the rolls, rejects an outsider, stops the roll-off and records a local award. The test checks trace rows, local history association, Epic Loot reports, and award-triggered roll-off celebrations with tracing off. It doesn't verify server delivery, SR eligibility rules or receipt of another player's award. Run this separately from `scripts/test.sh`; normal tests don't download addons.
 
 ### Soft reserve trace (development checkout only)
 

@@ -4,7 +4,7 @@
 
 ## What pops up?
 
-Make an exceptional roll a brief guild moment. Personal single-roll previews run just under four seconds. The guildmate natural 1 and tie reveals get closer to five seconds to let the extra beats land. The soft backdrop keeps the game visible. Only the player's own Blizzard **Need** roll on a **Rare (blue) or better** item qualifies. Greed, manual rolls and unknown quality don't qualify.
+Make an exceptional roll a brief guild moment. Personal single-roll previews run just under four seconds. The guildmate natural 1 and tie reveals get closer to five seconds to let the extra beats land. The soft backdrop keeps the game visible. The player's own Blizzard **Need** roll or verified 1–100 **Roll-off** on a **Rare (blue) or better** item can qualify. Greed, unassociated manual rolls, and unknown quality don't qualify.
 
 | Trigger | Banner | Motion |
 | --- | --- | --- |
@@ -25,7 +25,8 @@ Start with these designs, then consider variants after a guild night. Use origin
 - Prefer the Forever quality marker already used by [Stats.lua](../Stats.lua); if missing, try cached item info and allow a short lookup within the event's live window. Don't guess quality or show a delayed popup once the moment has passed.
 - Celebrate only a confirmed same-priority Need tie in which your roll matches the winner's. Never infer the winner from roll order or sort order.
 - For a 1 or 100 with a history handle, wait up to 1.25 seconds so a confirmed tie can replace the standalone banner. If the result is still missing, show only the standalone banner. Rolls from 2 to 99 have no standalone banner, so wait up to three minutes for the group to finish rolling.
-- There's no follow-up popup after the applicable deadline or after reload. A roll without a handle can get a standalone 1 or 100 banner; don't match it to another notification by item and value alone.
+- There's no follow-up popup after the applicable Need deadline or after reload. A Need roll without a handle can get a standalone 1 or 100 banner; don't match it to another notification by item and value alone.
+- Roll-offs use the verified award callback in [RollOff.lua](../RollOff.lua). Both standalone extremes and ties wait for the award and require an unambiguous accepted 1–100 pool. Only ties with the award winner count; a tie takes precedence over a natural 1 or 100 banner. These are labeled **Roll-off** because Gargul doesn't reliably distinguish Soft Reserve from other roll-offs.
 
 ## Local chat recaps
 
@@ -35,12 +36,12 @@ Each live celebration adds one line to the default chat window with the roller, 
 
 - [Sync.lua](../Sync.lua) sends one live `V1` addon packet after classification, separate from the debounced stats snapshot. Sending and receiving require the existing guild sharing switch and a confirmed roster. Recipients with a compatible addon and guildmate celebrations enabled see the banner and local chat recap. No guild chat posts, retries, relays, or offline delivery.
 - [GuildCelebrations.lua](../GuildCelebrations.lua) carries the send time, sender-local serial, banner type, item ID, quality and optional verified tie count. It uses the guild message sender's name, never sends opponent names or item links, and displays a clickable item ID fallback on an uncached client. It validates bounds and freshness, suppresses the sender's own echo and deduplicates and rate-limits each sender. Reports are self-reported, not proof of a result.
-- Only the confirmed winner sends a Showdown; tied losers see their own result locally. The legacy `T` code still carries 100 ties. The `S` code adds the actual roll for ties at 1–99 and is ignored by older clients. No cross-client merge is attempted based on item and roll alone.
+- Only the confirmed winner sends a Showdown; tied losers see their own result locally. The legacy `T` code still carries 100 ties. The `S` code adds the actual roll for Need ties at 1–99. Roll-offs use `O` for standalone extremes and `R` for ties, with the roll included in both. Older clients ignore unrecognized codes rather than showing the wrong type. No cross-client merge is attempted based on item and roll alone.
 
 ## First playable slice
 
 1. In a development checkout, open `/rollgod settings` and scroll to **Celebration previews** to try all six styles and the two sound toggles. The preview doesn't use live rolls or guild sync.
 2. Replay chat-first, history-first, repeated events, late outcomes, and simultaneous drops of the same item. Test Rare and Epic boundaries, unknown quality, Need vs. Greed, a solo 1, and both sides of two- or three-way ties, including at 99 and 100. Check that stats don't change and each accepted roll pops at most once.
-3. `tests/guild-celebrations.lua` exercises sending and receiving guild events, suppressing echoes and duplicates, rejecting stale or malformed events, and replaying the received banner locally. Verify actual guild delivery and outcome timing on two live Forever clients.
+3. `tests/guild-celebrations.lua` exercises sending and receiving guild events, suppressing echoes and duplicates, rejecting stale or malformed events, and replaying the received banner locally. `scripts/test-gargul.sh` checks award-triggered celebrations against Gargul. Verify actual guild delivery and outcome timing on two live Forever clients.
 
 **Open questions for the pilot:** Is Rare+ too noisy on loot-heavy raid nights? How long can we wait for a tie before the joke feels late? Can we reliably identify and deliver a single showdown when two guildmates tie, including when only one of them shares?

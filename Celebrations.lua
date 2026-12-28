@@ -294,7 +294,8 @@ local function drawGuildOne(f, t)
 end
 
 local function rollSummary(f, result)
-    return ("%s needed on %s  •  %s"):format(f.roller, f.item, result)
+    local action = f.rollOff and "rolled for" or "needed on"
+    return ("%s %s %s  •  %s"):format(f.roller, action, f.item, result)
 end
 
 local function revealTie(f)
@@ -420,7 +421,7 @@ show = function(data)
     local showdown = kind == "showdown"
     local tied = showdown or kind == "win" or kind == "loss"
     f.kind, f.elapsed, f.preview, f.guild = kind, 0, data.preview, data.guild
-    f.roller, f.item = data.roller, item
+    f.roller, f.item, f.rollOff = data.roller, item, data.rollOff
     local link = f.itemButton
     link.itemID, link.itemLink, link.preview = addon.itemID(item), item, data.preview
     link.itemRef, link.itemName = nil, nil
@@ -480,15 +481,17 @@ show = function(data)
     if award then f.badge:SetPoint("BOTTOM", 0, -7) else f.badge:SetPoint("TOP", 0, -8) end
     f.badge:SetShown(not award or data.preview)
     f.badge:SetText(award and "WEEKLY TITLE  /  PREVIEW" or kind == "syncTest" and "ROLL GOD  /  DEVELOPMENT" or
-        not data.preview and "ROLL GOD" or ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
+        data.rollOff and "ROLL GOD  /  ROLL-OFF" or not data.preview and "ROLL GOD" or
+        ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
     if tied then
-        local intro = count and ("%s rolled %d on Need for "):format(count == 2 and "Both" or tostring(count), value) or
-            ("Tied at %d on Need for "):format(value)
+        local method = data.rollOff and "in a roll-off" or "on Need"
+        local intro = count and ("%s rolled %d %s for "):format(count == 2 and "Both" or tostring(count), value, method) or
+            ("Tied at %d %s for "):format(value, method)
         f.subtitle:SetText(intro .. item)
     elseif award then
         f.subtitle:SetText(weeklyDetail(data, award))
     elseif guildOne then
-        f.subtitle:SetText(("Needed on %s  •  rolled 1"):format(item))
+        f.subtitle:SetText(("%s %s  •  rolled 1"):format(data.rollOff and "Roll-off for" or "Needed on", item))
     else
         f.subtitle:SetText(rollSummary(f, style[5]))
     end
@@ -537,16 +540,13 @@ function addon.announceCelebration(data)
         summary = award.action .. " with " .. weeklyDetail(data, award) .. "!"
     elseif kind == "syncTest" then
         summary = "sent a live Need test for "
-    elseif kind == "one" then
-        subject = styles.one[1] .. " — " .. subject
-        summary = "rolled 1 on Need for "
-    elseif kind == "guildOne" then
-        subject = pressF .. " for " .. subject .. " —"
-        summary = "rolled 1 on Need for "
-    elseif kind == "hundred" then
-        summary = "rolled 100 on Need for "
+    elseif kind == "one" or kind == "guildOne" or kind == "hundred" then
+        if kind == "one" then subject = styles.one[1] .. " — " .. subject end
+        if kind == "guildOne" then subject = pressF .. " for " .. subject .. " —" end
+        summary = ("rolled %d %s for "):format(kind == "hundred" and 100 or 1, data.rollOff and "in a roll-off" or "on Need")
     elseif kind == "win" or kind == "loss" or kind == "showdown" then
-        local tie = data.tieCount and data.tieCount > 2 and (data.tieCount .. "-way Need tie") or "Need tie"
+        local tie = data.rollOff and "roll-off tie" or "Need tie"
+        if data.tieCount and data.tieCount > 2 then tie = data.tieCount .. "-way " .. tie end
         summary = ("%s a %s at %d for "):format(kind == "loss" and "lost" or "won", tie, data.value or 100)
     else
         return

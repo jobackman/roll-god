@@ -3,12 +3,13 @@ test("guild celebrations broadcast once and play with a local chat replay for re
     local send, addMessage = C_ChatInfo.SendAddonMessage, DEFAULT_CHAT_FRAME.AddMessage
     local lootHistory, getItem, after = C_LootHistory, C_Item.GetItemInfo, C_Timer.After
     local deferred = {}
-    local player, guildmate = GetUnitName("player", true), "Mira"
+    local player, guildmate, rollOfficer = GetUnitName("player", true), "Mira", "Bob"
     local messages, packets = {}, {}
     local item = "|cnIQ3:|Hitem:13368|h[Bonescraper]|h|r"
     RollGodDB = {records = {}, peers = {}, celebrations = false, shareEpicLoot = false}
-    GetNumGuildMembers = function() return 2 end
-    GetGuildRosterInfo = function(i) return i == 1 and player or guildmate end
+    local members = {player, guildmate, rollOfficer}
+    GetNumGuildMembers = function() return #members end
+    GetGuildRosterInfo = function(i) return members[i] end
     DEFAULT_CHAT_FRAME.AddMessage = function(_, text) messages[#messages+1] = text end
     C_ChatInfo.SendAddonMessage = function(prefix, text, channel)
         assertEquals("RollGod2", prefix)
@@ -125,8 +126,32 @@ test("guild celebrations broadcast once and play with a local chat replay for re
         assertEquals("hundred", f.kind)
         assert(messages[4]:find("rolled 100 on Need for ", 1, true))
         assertEquals("100", f.left.value:GetText())
-        for id = 101, 105 do deliver(("V1:%d:%d:H:13368:3:0"):format(now, id)) end
+        f:Hide()
+        for id = 101, 105 do
+            deliver(("V1:%d:%d:H:13368:3:0"):format(now, id))
+            if f:IsShown() then f:Hide() end
+        end
         assertEquals(5, #messages) -- three tie/one events plus two hundreds from this sender
+        for id, suffix in ipairs({"O:13368:3:0:99", "O:13368:3:2:1", "R:13368:3:2:101", "R:13368:3:1:99"}) do
+            deliver(("V1:%d:%d:%s"):format(now, id, suffix), rollOfficer)
+        end
+        assertEquals(5, #messages)
+        local single = ("V1:%d:5:O:13368:3:0:1"):format(now)
+        deliver(single, rollOfficer)
+        deliver(single, rollOfficer)
+        assertEquals("guildOne", f.kind)
+        assertEquals("ROLL GOD  /  ROLL-OFF", f.badge:GetText())
+        assert(messages[6]:find("rolled 1 in a roll-off", 1, true))
+        f:Hide()
+        deliver(("V1:%d:6:O:13368:3:0:100"):format(now), rollOfficer)
+        assertEquals("hundred", f.kind)
+        assert(messages[7]:find("rolled 100 in a roll-off", 1, true))
+        f:Hide()
+        deliver(("V1:%d:7:R:13368:3:2:100"):format(now), rollOfficer)
+        assertEquals("100 VS 100", f.title:GetText())
+        assert(f.subtitle:GetText():find("in a roll-off", 1, true))
+        assert(messages[8]:find("won a roll-off tie at 100", 1, true))
+        assertEquals(8, #messages)
         assertEquals(3, #packets) -- received events never relay
         local _, record = next(RollGodDB.records)
         assertEquals(5, record.revision) -- received events and replays never record rolls

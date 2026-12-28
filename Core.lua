@@ -137,7 +137,10 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         if recorded == "new" then
             if roll.kind == "Manual" then
                 addon.associateManual(roll, RollGodDB.records[key], function(recap)
-                    if recap then addon.shareEpicRollOff(key, row, recap, now()) end
+                    if recap then
+                        addon.shareEpicRollOff(key, row, recap, now())
+                        addon.onRollOffCelebration(key, row.rollOff.item, recap)
+                    end
                     addon.invalidateWindow()
                     addon.changed(key)
                 end)

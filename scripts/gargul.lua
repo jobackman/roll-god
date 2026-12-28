@@ -1,9 +1,21 @@
 -- Loaded only by test-gargul.sh. Supply the missing server inputs, not GL.* events.
-test("Gargul roll-off and award reach the SR trace and Guild Epic Loot", function()
+test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", function()
     local gl = assert(Gargul, "Gargul did not load")
     local link = "|cffa335ee|Hitem:28830::::::::60:::::::::|h[Dragonspine Trophy]|h|r"
     local cmd = SlashCmdList.ROLLGOD
     local me = GetUnitName("player", true)
+    RollGodDB.celebrationSounds = false
+    local function hidden()
+        local f = RollGodCelebrationBanner
+        assert(not f or not f:IsShown(), "Unexpected celebration: " .. tostring(f and f.title:GetText()))
+    end
+    local function banner(title)
+        local f = RollGodCelebrationBanner
+        assert(f and f:IsShown(), "Missing celebration: " .. title)
+        assertEquals(title, f.title:GetText())
+        assertEquals("ROLL GOD  /  ROLL-OFF", f.badge:GetText())
+        return f
+    end
     IsInInstance = function() return true, "raid" end
     GetInstanceInfo = function() return "Gruul's Lair", "raid", 9, "40 Player", 40, 0, false, 565 end
     local key = GetRealmName() .. ":" .. GetGuildInfo("player")
@@ -16,8 +28,13 @@ test("Gargul roll-off and award reach the SR trace and Guild Epic Loot", functio
     local rows = RollGodTraceDB.events
     assertEquals(4, #rows[1].listeners)
 
-    -- No item server or raid roster. Simulate a member receiving a decoded
-    -- start message from another player. Disable the interactive roll popup.
+    -- No item server or raid roster. Simulate a cold item cache and a member
+    -- receiving a decoded start message. Disable the interactive roll popup.
+    local getItem = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(id, ...)
+        if id == tonumber(link:match("|Hitem:(%d+)")) then return end
+        return getItem(id, ...)
+    end
     gl.hydrateItemLink = function(_, _, callback) callback(link) end
     gl.onItemLoadDo = function(_, _, callback)
         callback({id = tonumber(link:match("|Hitem:(%d+)")), link = link, name = "Test item", icon = 134400})
@@ -77,6 +94,7 @@ test("Gargul roll-off and award reach the SR trace and Guild Epic Loot", functio
     assert(loss.rollOff and not loss.won and loss.value == 42 and loss.winning == 20)
     assertEquals(1, loss.opponents)
     assertEquals("20", loss.dice) -- Outsider's visible but unaccepted 99 never enters the pool.
+    hidden()
     cmd("trace off")
 
     -- Use a different drop: Gargul keeps the earlier dice on same-item rerolls.
@@ -86,8 +104,9 @@ test("Gargul roll-off and award reach the SR trace and Guild Epic Loot", functio
         Sender = {id = "master", fqn = "Master", isSelf = false},
         content = {item = link, time = 20, SupportedRolls = {{"SR", 1, 100}}},
     })
-    roll(me, 12)
+    roll(me, 100)
     gl.RollOff:stop()
+    hidden() -- even an accepted 100 waits for its award
     assertEquals(9, #rows)
     assertEquals(2, #record.history)
     assertEquals(link, record.history[2].rollOff.item)
@@ -99,6 +118,38 @@ test("Gargul roll-off and award reach the SR trace and Guild Epic Loot", functio
     assertEquals(me, later.winner)
     assertEquals(1, later.crown) -- confirmed win
     local win = assert(epic(28789))
-    assert(win.rollOff and win.won and win.value == 12 and win.winning == 12 and win.opponents == 0)
-    assertEquals(2, record.totals.Manual.count)
+    assert(win.rollOff and win.won and win.value == 100 and win.winning == 100 and win.opponents == 0)
+    banner("NOT EVEN CLOSE"):Hide()
+
+    local function awardDrop(item, mine, bob, winner)
+        link = item
+        gl.RollOff:start({
+            Sender = {id = "master", fqn = "Master", isSelf = false},
+            content = {item = link, time = 20, SupportedRolls = {{"SR", 1, 100}}},
+        })
+        roll("Bob", bob)
+        roll(me, mine)
+        gl.RollOff:stop()
+        hidden()
+        local award = {winner = winner, itemLink = link, announce = false,
+            Rolls = gl.RollOff.CurrentRollOff.Rolls, broadcast = false, automaticallyAwarded = true}
+        assertEquals(2, #award.Rolls)
+        local linked = assert(record.history[#record.history].rollOff, "Roll not associated: " .. item)
+        assert(gl.AwardedLoot:addWinner(award), "Gargul rejected fixture award: " .. item)
+        assert(linked.winner, "Award not matched: " .. item)
+        return award
+    end
+    local tie = awardDrop("|cffa335ee|Hitem:28800::::::::60:::::::::|h[Hammer of the Naaru]|h|r", 99, 99, "Bob")
+    local f = banner("99 VS 99")
+    assertEquals("Bob", f.rightName:GetText())
+    f:GetScript("OnUpdate")(f, 1.2)
+    banner("NOT GOOD ENOUGH"):Hide()
+    gl.Events:fire("GL.ITEM_AWARDED", {itemLink = tie.itemLink, awardedTo = "Bob", Rolls = tie.Rolls})
+    hidden() -- duplicate award does not replay the banner
+    awardDrop("|cffa335ee|Hitem:28802::::::::60:::::::::|h[Bloodmaw Magus-Blade]|h|r", 1, 73, "Bob")
+    banner("YOU DIED"):Hide()
+    roll(me, 100) -- raw, unassociated /roll
+    hidden()
+    assertEquals(5, record.totals.Manual.count)
+    C_Item.GetItemInfo = getItem
 end)

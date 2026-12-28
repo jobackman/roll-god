@@ -115,13 +115,13 @@ local function celebrationReady(key)
     return registered and active and key == active.key and key == guildKey() and RollGodDB.sharing ~= false
 end
 
-local function sendCelebration(kind, id, quality, count, value)
-    local packet = addon.celebrationPacket(kind, id, quality, count, math.floor(GetServerTime()), value)
+local function sendCelebration(kind, id, quality, count, value, rollOff)
+    local packet = addon.celebrationPacket(kind, id, quality, count, math.floor(GetServerTime()), value, rollOff)
     if packet then return C_ChatInfo.SendAddonMessage(prefix, packet, "GUILD") end
 end
 
-function addon.shareCelebration(key, kind, id, quality, count, value)
-    if celebrationReady(key) then sendCelebration(kind, id, quality, count, value) end
+function addon.shareCelebration(key, kind, id, quality, count, value, rollOff)
+    if celebrationReady(key) then sendCelebration(kind, id, quality, count, value, rollOff) end
 end
 
 function addon.guildSyncTestToken(key)

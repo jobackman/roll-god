@@ -20,6 +20,8 @@ local function client(index, db)
         IsInGuild = function() return true end,
         C_GuildInfo = { GuildRoster = function() end },
         C_Timer = { After = function(delay, fn) table.insert(c.queue, { delay, fn }) end },
+        C_Item = { GetItemInfo = function() end },
+        ITEM_QUALITY_COLORS = {[4] = {hex = "|cffa335ee"}},
         Enum = { SendAddonMessageResult = { Success = 0 } },
         C_ChatInfo = {
             IsAddonMessagePrefixRegistered = function() return true end,
@@ -32,7 +34,7 @@ local function client(index, db)
     }, { __index = _G })
     local addon = { identity = function() return c.guild end,
         announceCelebration = function(data) c.celebrations[#c.celebrations+1] = data end }
-    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "AwardRules.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua" }) do
+    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "AwardRules.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua", "LiveCelebrations.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
     c.addon = addon
@@ -611,3 +613,38 @@ local packaged = client(2)
 packaged.addon.announceCelebration = function() error("packaged build displayed a sync test") end
 assert(not deliver(packaged, ("V1:%d:1:D:13368:0:0"):format(now), names[1]))
 assert(not next(packaged.db.peers))
+
+-- Awarded roll-offs have a distinct wire event. Only a tied winner sends the
+-- showdown; standalone 1s and 100s do not depend on winning the award.
+local roller, spectator = client(1), client(2)
+local epic = "|cffa335ee|Hitem:13368|h[Epic Item]|h|r"
+local function rollOff(value, winning, won, dice, item)
+    roller.addon.onRollOffCelebration(roller.guild, item or epic,
+        {value = value, winning = winning, won = won, observed = dice})
+end
+local rival = "Private Rival"
+local function relay(suffix, kind, value)
+    local packet = assert(roller:lastPacket("V1"))
+    assert(packet:sub(-#suffix) == suffix and not packet:find(rival, 1, true))
+    deliver(spectator, packet, roller.name)
+    local received = spectator.celebrations[#spectator.celebrations]
+    assert(received.rollOff and received.kind == kind and received.value == value and not received.opponent)
+end
+local sent = #roller.sent
+rollOff(98, 99, false, {{rival, 99, true}, {"Third", 99, false}})
+rollOff(99, 99, false, {{rival, 99, true}})
+local loss = roller.celebrations[1]
+assert(loss.rollOff and loss.kind == "loss" and loss.opponent == rival and loss.tieCount == 2)
+rollOff(100, 100, true, {}, epic:gsub("|cffa335ee", "|cnIQ2:"))
+assert(#roller.sent == sent and #roller.celebrations == 1)
+rollOff(1, 99, false, {{rival, 99, true}})
+relay(":O:13368:4:0:1", "guildOne", 1)
+rollOff(100, 99, false, {{rival, 99, true}})
+relay(":O:13368:4:0:100", "hundred", 100)
+rollOff(99, 99, true, {{rival, 99, false}, {"Third", 99, false}})
+relay(":R:13368:4:3:99", "showdown", 99)
+rollOff(1, 1, true, {{rival, 1, false}})
+relay(":R:13368:4:2:1", "showdown", 1)
+rollOff(100, 100, false, {{rival, 100, true}})
+assert(roller.celebrations[6].kind == "loss" and #roller.sent == sent + 4 and #spectator.celebrations == 4)
+print("Roll-off celebration classification and winner-only guild showdowns passed")
