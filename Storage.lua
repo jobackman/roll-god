@@ -103,6 +103,8 @@ function addon.pruneHistory(record, now)
                 local archive = record.rareNeedArchive or {0, 0}
                 archive[result] = archive[result] + 1
                 record.rareNeedArchive = archive
+            elseif addon.crownRollOffWin(record, row) then
+                record.crownRollOffArchive = (record.crownRollOffArchive or 0) + 1
             end
             local value = addon.epicNeedLoss(record, row)
             if value then

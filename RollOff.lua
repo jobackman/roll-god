@@ -169,8 +169,11 @@ function Source:award(award)
         link.winner = award.winner
         if found.dice[link.index].player == award.winner then won = true end
     end
-    if found.links[1] then
-        found.links[1].crown = won and 1 or 2
-        if found.onResolved then found.onResolved(recap(found, award.winner)) end
+    local first = found.links[1]
+    if first then
+        first.crown = won and 1 or 2 -- Existing award marker used by Epic Loot.
+        local result = recap(found, award.winner)
+        if result and result.won and #result.values > 0 then first.contestedWin = true end
+        if found.onResolved then found.onResolved(result) end
     end
 end

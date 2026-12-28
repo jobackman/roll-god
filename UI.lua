@@ -363,7 +363,7 @@ local function overview(o, rows, stats, db, key, now)
     end
     local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
     o.crown.name:SetText(#leaders > 1 and (leaders[1] .. " + " .. (#leaders-1) .. " tied") or leaders[1] or fallback)
-    local detail = leader and addon.crownStatus(leader) or "One eligible Need win to qualify"
+    local detail = leader and addon.crownStatus(leader) or "One eligible win to qualify"
     if #leaders > 1 then
         detail = ("%d %s each  •  Shared by %d"):format(leader.wins, leader.wins == 1 and "win" or "wins", #leaders)
     end

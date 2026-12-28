@@ -148,8 +148,9 @@ doesn't remove summaries already cached by other players.
 
 ## Design for the data we actually have
 
-- **Crown:** Most confirmed contested Need wins on Rare or better loot. One
-  win qualifies; equal win totals share the crown, and losses don't affect rank.
+- **Crown:** Most confirmed contested Need or verified roll-off wins on Rare or
+  better loot. One win qualifies; equal win totals share the crown, and losses
+  don't affect rank.
 - **Roll Peasant:** Most confirmed losses on the same rolls (at least three).
   Equal loss totals share the spotlight.
 - **Small or empty guild:** show personal highlights and distinguish no guild,

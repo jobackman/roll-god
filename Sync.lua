@@ -250,8 +250,11 @@ local function schedule(state, delay)
             if epicLosses then result = C_ChatInfo.SendAddonMessage(prefix, epicLosses, "GUILD") end
         end
         if result == Enum.SendAddonMessageResult.Success then
-            local crown, counts = addon.encodeCrown(RollGodDB, state.key, now, revision)
+            local crown, counts, rollOffs = addon.encodeCrown(RollGodDB, state.key, now, revision)
             result = C_ChatInfo.SendAddonMessage(prefix, crown, "GUILD")
+            if rollOffs and result == Enum.SendAddonMessageResult.Success then
+                result = C_ChatInfo.SendAddonMessage(prefix, rollOffs, "GUILD")
+            end
             if result == Enum.SendAddonMessageResult.Success then weekly = counts end
         end
         if result == Enum.SendAddonMessageResult.Success then
@@ -360,10 +363,11 @@ function addon.receive(channelPrefix, text, channel, sender)
         local peers = RollGodDB.peers[active.key]
         return addon.acceptStories(peers and peers[name], text, now)
     end
-    if type(text) == "string" and (text:match("^[AEW]:") or text:match("^C2:")) then
+    if type(text) == "string" and (text:match("^[AEW]:") or text:match("^C[23]:")) then
         local peers = RollGodDB.peers[active.key]
         local peer = peers and peers[name]
         if text:sub(1, 3) == "C2:" then return addon.acceptCrown(peer, text, now) end
+        if text:sub(1, 3) == "C3:" then return addon.acceptCrownRollOffs(peer, text, now) end
         if text:sub(1, 1) == "E" then return addon.acceptEpicLosses(peer, text, now) end
         if text:sub(1, 1) == "W" then return addon.acceptQualityWins(peer, text, now) end
         return addon.acceptQuality(peer, text, now)
@@ -438,7 +442,7 @@ function addon.top(scope, title)
     if not active or active.key ~= guildKey() then print("Roll God: waiting for a guild roster."); return end
     local rows = addon.standings(RollGodDB, active.key, active.player, active.roster, scope, math.floor(GetServerTime()))
     print("|cffffd100Roll God|r — " .. title .. " (last known standings)")
-    if not rows[1].qualified then print("Crown vacant — no confirmed contested Need wins on Rare or better loot.") end
+    if not rows[1].qualified then print("Crown vacant — no confirmed contested Need or roll-off wins on Rare or better loot.") end
     for _, row in ipairs(rows) do
         local crown = row.rank == 1 and "|cffffd100Roll God|r " or ""
         print(crown .. row.name .. ": " .. addon.crownStatus(row))

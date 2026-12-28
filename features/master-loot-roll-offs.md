@@ -1,6 +1,6 @@
 # Master loot and soft reserve roll-offs
 
-**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Matched roll-offs remain visible in private history and eligible Epic Loot reports, but don’t count toward the Need-only crown or Roll Peasant. Other adapters, grouping across separate roll-off requests, and SR-specific statistics are still proposed.
+**Status:** The [adapter API](../DEVELOPMENT.md#roll-off-adapter-api) and Gargul integration now link accepted manual rolls to items and matching awards in private history. The [simulator test](../DEVELOPMENT.md#gargul-simulator-integration-optional) covers Gargul 8.1.7. Live delivery, especially remote awards, remains unverified. Matched roll-offs remain visible in private history and eligible Epic Loot reports. Verified contested 1–100 wins on Rare or better loot count toward the Roll God crown, but roll-off losses do not count toward Roll Peasant. Other adapters, grouping across separate roll-off requests, and SR-specific statistics are still proposed.
 
 ## Goal
 

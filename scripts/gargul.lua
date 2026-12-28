@@ -90,6 +90,7 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     assert(gl:playerNamesMatch(rows[9].winner, "Bob"))
     assertEquals("Bob", association.winner)
     assertEquals(2, association.crown) -- confirmed loss
+    assert(not association.contestedWin)
     local loss = assert(epic(28830))
     assert(loss.rollOff and not loss.won and loss.value == 42 and loss.winning == 20)
     assertEquals(1, loss.opponents)
@@ -111,12 +112,13 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     assertEquals(2, #record.history)
     assertEquals(link, record.history[2].rollOff.item)
     local later = record.history[2].rollOff
-    assert(not later.winner and not later.crown)
+    assert(not later.winner and not later.crown and not later.contestedWin)
     gl.AwardedLoot:addWinner({winner = me, itemLink = link, announce = false,
         Rolls = gl.RollOff.CurrentRollOff.Rolls,
         broadcast = false, automaticallyAwarded = true})
     assertEquals(me, later.winner)
-    assertEquals(1, later.crown) -- confirmed win
+    assertEquals(1, later.crown) -- confirmed solo win
+    assert(not later.contestedWin)
     local win = assert(epic(28789))
     assert(win.rollOff and win.won and win.value == 100 and win.winning == 100 and win.opponents == 0)
     banner("NOT EVEN CLOSE"):Hide()
@@ -148,9 +150,11 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     hidden() -- duplicate award does not replay the banner
     awardDrop("|cffa335ee|Hitem:28802::::::::60:::::::::|h[Bloodmaw Magus-Blade]|h|r", 1, 73, "Bob")
     banner("YOU DIED"):Hide()
+    awardDrop("|cffa335ee|Hitem:28795::::::::60:::::::::|h[Bladespire Warbands]|h|r", 82, 70, me)
+    assert(record.history[#record.history].rollOff.contestedWin)
     roll(me, 100) -- raw, unassociated /roll
     hidden()
-    assertEquals(5, record.totals.Manual.count)
+    assertEquals(6, record.totals.Manual.count)
     -- Exercise the real remote award receiver. No local roll, no local history
     -- row, no synthetic GL event and no requirement that the winner rolled.
     local function awards()
@@ -170,7 +174,7 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     gl.AwardedLoot:receiveAwardedItem(remote, {fqn = "Master", isSelf = false})
     local passive = assert(awards()[remote.checksum], "missing remote award")
     assert(passive.item == 28804 and passive.value == 0 and passive.award == "S")
-    assertEquals(5, record.totals.Manual.count)
+    assertEquals(6, record.totals.Manual.count)
     hidden()
     C_Item.GetItemInfo = getItem
 end)

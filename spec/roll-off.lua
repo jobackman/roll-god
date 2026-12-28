@@ -21,7 +21,7 @@ addon.registerRollOffSource("Beta", function(api) b = api; return true end)
 addon.registerRollOffSource("Unavailable", function() error("optional addon missing") end)
 addon.initRollOffs()
 local db, count, resolved, lastRecap = {records = {}}, 0, 0, nil
-local item = "|Hitem:123|h[Ring]|h"
+local item = "|cFF0070DD|Hitem:123|h[Ring]|h|r"
 local function manual()
     count = count + 1
     local roll = {at = 2000000000 + now, kind = "Manual", value = 42}
@@ -72,7 +72,9 @@ b:award({item = item, id = 7, winner = "Me"})
 assert(third.rollOff.winner == "Me" and resolved == 2)
 assert(lastRecap.won and lastRecap.value == 42 and lastRecap.winning == 42 and #lastRecap.values == 0)
 local totals = addon.crownStats(db.records.solo, third.at)
-assert(totals.all[1] == 0 and totals.all[2] == 0) -- Verified manual rolls are not Need.
+assert(totals.all[1] == 0 and totals.all[2] == 0) -- Solo win and ambiguous loss.
+third.rollOff.crown = 1 -- Old data records a win, but not whether it was contested.
+assert(addon.crownStats(db.records.solo, third.at, "all")[1] == 0)
 
 -- Unmatched observations expire on the next frame, not at handout.
 a:start({item = item, duration = 2})
@@ -155,7 +157,29 @@ a:stop()
 a:award({item = item, winner = "Me", dice = {later}})
 assert(not unresolved.rollOff.winner)
 
+local rare = item
+local function contest(id, winner, opponents, link)
+    item = link or rare
+    a:start({item = item, id = id})
+    a:accept(die(id, true))
+    local roll = manual()
+    for _, high in ipairs(opponents) do a:accept(die(id, false, high)) end
+    a:award({item = item, id = id, winner = winner})
+    return roll
+end
+local victory = contest(30, "Me", {100})
+assert(victory.rollOff.contestedWin)
+a:award({item = item, id = 30, winner = "Me"}) -- replay
+assert(not contest(31, "Bob", {100}).rollOff.contestedWin)
+assert(not contest(32, "Me", {99}).rollOff.contestedWin)
+assert(not contest(33, "Me", {100, 100}).rollOff.contestedWin) -- ambiguous pool
+contest(34, "Me", {100}, "|cnIQ2:|Hitem:456|h[Green]|h|r")
+contest(35, "Me", {100}, "|Hitem:789|h[Unknown quality]|h")
 local record = db.records.solo
+local current, rollOffs = addon.crownStats(record, victory.at)
+for _, scope in ipairs({"all", "week", "today"}) do
+    assert(current[scope][1] == 1 and current[scope][2] == 0 and rollOffs[scope] == 1)
+end
 assert(#record.history == count and record.revision == count)
 assert(record.totals.Manual.count == count and not record.totals.Loot)
 local recovered = addon.readRoll(record, record.history[2])
@@ -165,6 +189,6 @@ addon.appendRoll(rebuilt, recovered)
 assert(rebuilt.history[1].rollOff.source == "Alpha")
 addon.pruneHistory(record, third.at + 31*86400)
 local archived = addon.crownStats(record, third.at + 31*86400)
-assert(#record.history == 0 and archived.all[1] == 0 and archived.all[2] == 0)
-assert(archived.week[1] == 0 and archived.today[2] == 0)
+assert(#record.history == 0 and archived.all[1] == 1 and archived.all[2] == 0)
+assert(archived.week[1] == 0 and archived.today[1] == 0)
 print("Roll-off source isolation, association, expiry and delayed awards passed")

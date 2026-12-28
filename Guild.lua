@@ -475,7 +475,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         self.scroll:render(rows)
         if db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")
-        else hint:SetText("Crown: most contested Need wins on Rare+ loot") end
+        else hint:SetText("Crown: most contested Need or roll-off wins on Rare+ loot") end
     end
     return view
 end

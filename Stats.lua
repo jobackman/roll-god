@@ -18,24 +18,35 @@ local rareOrBetterColors = {
     ["ff0070dd"] = true, ["ffa335ee"] = true, ["ffff8000"] = true,
     ["ffe6cc80"] = true, ["ff00ccff"] = true,
 }
-function addon.crownResult(record, row)
-    local _, kind, _, outcome = addon.rollFields(row)
-    if row.at then kind, outcome = row.kind, row.outcome end
-    if kind ~= "Need" or (outcome ~= "win" and outcome ~= "loss") then return end
-    local link = row.item or addon.rowItem(record, row)
+local function crownItem(record, link)
     local id = addon.itemID(link)
     if not id or addon.ignored(nil, id, true) then return end
     local indexed = record.byItem and record.byItem[id]
     local quality = tonumber(link:match("^|cnIQ(%d+):")) or (indexed and indexed.quality)
     local color = not quality and link:match("^|c(%x%x%x%x%x%x%x%x)|Hitem:")
-    if (quality and quality >= 3) or (color and rareOrBetterColors[color:lower()]) then
+    return (quality and quality >= 3) or (color and rareOrBetterColors[color:lower()])
+end
+
+function addon.crownResult(record, row)
+    local _, kind, _, outcome = addon.rollFields(row)
+    if row.at then kind, outcome = row.kind, row.outcome end
+    if kind == "Need" and (outcome == "win" or outcome == "loss")
+        and crownItem(record, row.item or addon.rowItem(record, row)) then
         return outcome == "win" and 1 or 2
     end
+end
+
+function addon.crownRollOffWin(record, row)
+    local link = row.rollOff
+    if not link or link.contestedWin ~= true then return end
+    local _, kind = addon.rollFields(row)
+    return (row.kind or kind) == "Manual" and crownItem(record, link.item)
 end
 
 function addon.crownStats(record, now, scope)
     local all = record and record.rareNeedArchive or {}
     local results = {all = {all[1] or 0, all[2] or 0}, week = {0, 0}, today = {0, 0}}
+    local rollOffs = {all = record and record.crownRollOffArchive or 0, week = 0, today = 0}
     local today, week = cutoff("today", now), cutoff("week", now)
     local rows = record and record.history or {}
     local since = scope == "today" and today or scope == "week" and week or 0
@@ -47,9 +58,15 @@ function addon.crownStats(record, now, scope)
             results.all[result] = results.all[result] + 1
             if row[1] >= week then results.week[result] = results.week[result] + 1 end
             if row[1] >= today then results.today[result] = results.today[result] + 1 end
+        elseif addon.crownRollOffWin(record, row) then
+            rollOffs.all = rollOffs.all + 1
+            if row[1] >= week then rollOffs.week = rollOffs.week + 1 end
+            if row[1] >= today then rollOffs.today = rollOffs.today + 1 end
         end
     end
-    return scope and results[scope] or results
+    for period, counts in pairs(results) do counts[1] = counts[1] + rollOffs[period] end
+    if scope then return results[scope], rollOffs[scope] end
+    return results, rollOffs
 end
 
 function addon.epicNeedLoss(record, row)

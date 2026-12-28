@@ -222,7 +222,7 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         assertEquals("Cora", v.entries[4].player)
         v.entries[4]:Click()
         assertEquals("Unranked for the crown", v.status:GetText())
-        assertEquals("0 wins  •  1 loss", v.note:GetText())
+        assertEquals("0 wins  •  1 Need loss", v.note:GetText())
         v.headers.Need:Click()
         assertEquals("Ada", v.entries[1].player)
         v.headers.Need:Click()

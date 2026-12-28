@@ -51,7 +51,7 @@ local function client(index, db)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^C2:") or self.sent[last]:match("^T[123]:") or self.sent[last]:match("^V2:") do
+        while self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[123]:") or self.sent[last]:match("^V2:") do
             last = last - 1
         end
         return self.sent[last]
@@ -445,6 +445,35 @@ assert(newWeek:match(":1:1:0$"))
 receiveTitles(challenger, reloaded)
 assert(deliver(challenger, newWeek, reloaded.name))
 print("Weekly title handoffs, claim validation, reload and rollover passed")
+
+local roller, spectator = client(1), client(2)
+roller:roll("Manual", 95)
+roller:flush()
+receiveTitles(spectator, roller)
+assert(not roller:lastPacket("C3") and not spectator:rows("today")[1].qualified)
+-- Simulate the verified award arriving at the same numeric revision.
+local manual = roller.db.records[roller.guild].history[1]
+manual.rollOff = {item = epicLink, contestedWin = true}
+roller.addon.changed(roller.guild)
+roller:flush()
+local rollOffPacket = assert(roller:lastPacket("C3"))
+assert(roller:lastPacket("C2"):match((":0:0"):rep(3) .. "$"))
+assert(rollOffPacket:match(":1:1:1$"))
+assert(not deliver(spectator, rollOffPacket .. ":0", roller.name))
+assert(not deliver(spectator, rollOffPacket:gsub(":1:1:1$", ":2:1:1"), roller.name))
+assert(not deliver(spectator, rollOffPacket:gsub(":1:1:1$", ":1:1:0"), roller.name))
+local rollOffClaim = assert(roller:lastPacket("V2"))
+assert(not deliver(spectator, rollOffClaim, roller.name))
+assert(deliver(spectator, rollOffPacket, roller.name))
+assert(not deliver(spectator, rollOffPacket, roller.name))
+assert(deliver(spectator, rollOffClaim, roller.name))
+for _, c in ipairs({roller, spectator}) do
+    local standings = c:rows("week")
+    local leader = standings[1]
+    assert(leader.name == roller.name and leader.rank == 1 and leader.wins == 1 and leader.losses == 0)
+    assert((leader.Need.count or 0) == 0 and (leader.Greed.count or 0) == 0)
+    assert(c.celebrations[1].kind == "rollGod")
+end
 
 local left, right = client(1), client(2)
 local zone = { name = "Stratholme", kind = "party", signature = "D329.1" }

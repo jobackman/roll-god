@@ -158,16 +158,18 @@ end
 -- Independent companion to H/S: confirmed wins/losses only. It can change
 -- without a new numeric roll when an outcome arrives after the dice.
 function addon.encodeCrown(db, key, now, revision)
-    -- C2 is deliberately separate from C, which included lower rarities and roll-offs.
-    local fields = {"C2", math.floor(now / 86400), revision}
-    local crown = addon.crownStats(db.records[key], now)
+    -- C2 remains Need-only so older clients can still read it.
+    local day = math.floor(now / 86400)
+    local fields, extra = {"C2", day, revision}, {"C3", day, revision}
+    local crown, rollOffs = addon.crownStats(db.records[key], now)
     for _, scope in ipairs(scopes) do
-        fields[#fields+1], fields[#fields+2] = crown[scope][1], crown[scope][2]
+        fields[#fields+1], fields[#fields+2] = crown[scope][1] - rollOffs[scope], crown[scope][2]
+        extra[#extra+1] = rollOffs[scope]
     end
-    return table.concat(fields, ":"), crown.week
+    return table.concat(fields, ":"), crown.week, rollOffs.all > 0 and table.concat(extra, ":") or nil
 end
 
-local function companionCounts(peer, text, now, tag)
+local function companionCounts(peer, text, now, tag, count)
     if not peer or #text > 100 or not text:match("^" .. tag .. ":%d[%d:]*$")
         or text:find("::") or text:sub(-1) == ":" then return end
     local numbers = {}
@@ -175,7 +177,7 @@ local function companionCounts(peer, text, now, tag)
         if #digits > 10 then return end
         numbers[#numbers+1] = tonumber(digits)
     end
-    if #numbers ~= 8 or numbers[1] ~= math.floor(now / 86400)
+    if #numbers ~= 2 + (count or 6) or numbers[1] ~= math.floor(now / 86400)
         or numbers[1] ~= peer.day or numbers[2] ~= peer.revision then return end
     return numbers
 end
@@ -231,6 +233,30 @@ function addon.acceptCrown(peer, text, now)
     return true
 end
 
+-- C3 adds only verified roll-off wins; it never changes the Need loss count.
+function addon.acceptCrownRollOffs(peer, text, now)
+    local numbers = companionCounts(peer, text, now, "C3", 3)
+    if not numbers or not peer.rareNeed or numbers[3] == 0 then return end
+    local wins, old = {}, peer.crownRollOffs
+    local previous, previousRolls, changed
+    for i, scope in ipairs(scopes) do
+        local count, rolls = numbers[i+2], addon.peerStats(peer[scope]).Manual.count
+        if count > rolls or previous and (count > previous or previous-count > previousRolls-rolls) then return end
+        if old and count < old[scope] then return end
+        if not old or count > old[scope] then changed = true end
+        wins[scope], previous, previousRolls = count, count, rolls
+    end
+    if not changed then return end
+    peer.crownRollOffs = wins
+    return true
+end
+
+function addon.peerCrown(peer, scope)
+    local need = peer and peer.rareNeed and peer.rareNeed[scope]
+    if not need or not peer.crownRollOffs then return need end
+    return {need[1] + peer.crownRollOffs[scope], need[2]}
+end
+
 local crown = awardRules.byID.rollGod
 addon.crownRule = awardRules.tip(crown)
 
@@ -238,7 +264,7 @@ function addon.crownStatus(row)
     if not row.crown then return "No crown report" end
     if row.wins + row.losses == 0 then return "No confirmed eligible contests" end
     return ("%d %s  •  %d %s"):format(row.wins, row.wins == 1 and "win" or "wins",
-        row.losses, row.losses == 1 and "loss" or "losses")
+        row.losses, row.losses == 1 and "Need loss" or "Need losses")
 end
 
 addon.guildTitles = awardRules.titles
@@ -348,7 +374,7 @@ function addon.standings(db, key, player, roster, scope, now)
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
             add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
-                peer.rareNeed and peer.rareNeed[scope], peer.epicLosses and peer.epicLosses[scope],
+                addon.peerCrown(peer, scope), peer.epicLosses and peer.epicLosses[scope],
                 peer.qualityWins and peer.qualityWins[scope])
             if scope == "week" then rows[#rows].stories = peer.stories end
         end
