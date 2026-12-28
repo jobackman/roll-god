@@ -66,10 +66,41 @@ function addon.contest(drop)
         runner = winner.isSelf and runner or 0, players = participants(rolls, winner)}
 end
 
+-- A pass or a different tier doesn't hide a confirmed group award. Don't
+-- infer a winner from a leading die, especially when two players tie.
+local function witnessed(drop, id)
+    if issecretvalue(drop) or not drop or issecretvalue(drop.lootListKey) or drop.lootListKey ~= id
+        or id <= 0 or issecretvalue(drop.allPassed) or drop.allPassed
+        or issecretvalue(drop.itemHyperlink) or type(drop.itemHyperlink) ~= "string" then return end
+    local winner, rolls = drop.winner, drop.rollInfos
+    if issecretvalue(winner) or not winner or issecretvalue(rolls) or type(rolls) ~= "table"
+        or issecretvalue(winner.state) or not kind(winner.state) or not valid(winner.roll)
+        or issecretvalue(winner.playerName) then return end
+    local others, found, recipient = {}, false, winner.playerName
+    for _, r in ipairs(rolls) do
+        if issecretvalue(r) or issecretvalue(r.state) or issecretvalue(r.isWinner)
+            or issecretvalue(r.playerName) or issecretvalue(r.roll) then return end
+        if r.state == winner.state and valid(r.roll) then
+            if r.isWinner or (winner.playerName and r.playerName == winner.playerName) then
+                if found or r.roll ~= winner.roll then return end
+                found, recipient = true, recipient or r.playerName
+            else
+                others[#others+1] = {player = r.playerName, value = r.roll}
+            end
+        end
+    end
+    if found then
+        return {handle = id, item = drop.itemHyperlink, winner = recipient,
+            winning = winner.roll, greed = winner.state == 3, others = others}
+    end
+end
+
 function addon.dropResult(encounter, id)
     if issecretvalue(encounter) or issecretvalue(id) or type(encounter) ~= "number" or type(id) ~= "number"
         or not C_LootHistory or not C_LootHistory.GetSortedInfoForDrop then return end
     local drop = C_LootHistory.GetSortedInfoForDrop(encounter, id)
     local roll = addon.contest(drop)
-    if roll and roll.handle == id then return roll end
+    if roll and roll.handle ~= id then return end
+    if roll and roll.kind == "Need" then return roll end
+    return roll, witnessed(drop, id)
 end

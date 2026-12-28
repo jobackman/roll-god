@@ -37,10 +37,10 @@ local function client(name, db)
     }, {__index = _G})
     addon.identity = function() return c.guild or guild end
     addon.invalidateWindow = function() end
-    for _, file in ipairs({"Storage", "Stats", "Runs", "RunSync", "RollOff", "AwardRules", "StoryAwards", "Competition", "EpicLoot", "GuildCelebrations", "Sync"}) do
+    for _, file in ipairs({"Storage", "Stats", "Runs", "RunSync", "RollOff", "Contests", "AwardRules", "StoryAwards", "Competition", "EpicLoot", "GuildCelebrations", "Sync"}) do
         setfenv(assert(loadfile(file .. ".lua")), env)("RollGod", addon)
     end
-    c.addon = addon
+    c.addon, c.env = addon, env
     function c:receive(text, sender) return addon.receive("RollGod2", text, "GUILD", sender) end
     function c:rows() return addon.epicRows(self.db, self.guild or guild, math.floor(now)) end
     addon.open(c.db, math.floor(now))
@@ -353,3 +353,77 @@ while true do
 end
 assert(chunks > 1 and total == 20)
 print("Observed guildmates enrich old Need reports, relay without the observer, and stay packet-bounded")
+
+online, pending, packets = {}, {}, {}
+local witness, peer = client("Ana"), client("Bryn")
+local start = math.floor(now) - 3600
+local link = "|cffa335ee|Hitem:18832|h[Epic]|h|r"
+local function entry(id, time, winner, item)
+    return {checksum = ("%020d"):format(id), timestamp = time, awardedTo = winner, itemLink = item or link}
+end
+local handout = entry(1, start + 5, "Cleo")
+handout.SR = true
+local contested = entry(2, start + 25, "Cleo")
+contested.Rolls = {{player = "Cleo", amount = 100, min = 1, max = 100},
+    {player = "Bryn", amount = 72, min = 1, max = 100},
+    {player = "Outside Guild", amount = 84, min = 1, max = 100}}
+local gl = {DB = {AwardHistory = {handout, contested, entry(3, start - 1, "Cleo"),
+    entry(4, start + 30, "Bryn", "|cnIQ3:|Hitem:13368|h[Blue]|h|r"), entry(5, start + 61, "Bryn")}},
+    playerNamesMatch = function(_, x, y) return x == y end}
+for _, client in ipairs({witness, peer}) do
+    client.addon.visit(client.db, guild, start, zone)
+    client.addon.visit(client.db, guild, start + 60, nil, "end")
+    client.env.Gargul = gl
+    setfenv(assert(loadfile("Integrations/Gargul.lua")), client.env)("RollGod", client.addon)
+end
+wait(30)
+local outsider = client("Cleo")
+wait(25)
+for _, client in ipairs({witness, peer, outsider}) do
+    local rows = client:rows()
+    assert(#rows == 2 and not client.db.records[guild])
+    assert(rows[1].dice == "8472" and rows[1].winning == 100)
+    assert(rows[1].observed.Cleo[2] and rows[1].observed.Bryn[1] == 72)
+    assert(rows[2].award == "S" and rows[2].at == handout.timestamp and rows[2].value == 0)
+    local people = client.addon.epicParticipants({rows[2]})
+    assert(#people == 1 and people[1].author == "Cleo" and people[1].value == 0 and people[1].won)
+end
+assert(witness.addon.shareEpicHistory():find("No unshared", 1, true))
+for _, p in ipairs(packets) do assert(not p[2]:find("Outside Guild", 1, true)) end
+local packet = peer.addon.encodeEpicLoot(peer:rows()[2])
+assert(not outsider:receive(packet:gsub(handout.checksum, "bad"), "Ana"))
+assert(not outsider:receive(packet:gsub(":S:", ":N:"), "Ana"))
+assert(not outsider:receive(packet:gsub(":S:", ":W:"), "Ana"))
+local function groups(client)
+    return client.addon.epicContests(client.db, guild, math.floor(now))
+end
+local selfReport = ("J3:Bryn:%d:37:18832:R409.9:L:72:100:2:0084:Molten Core"):format(contested.timestamp)
+assert(outsider:receive(selfReport, "Bryn") and #groups(outsider) == 2)
+local participants = outsider.addon.epicParticipants(groups(outsider)[1].reports)
+assert(#participants == 2 and participants[1].author == "Bryn" and participants[2].won)
+print("Gargul visit backfill, SR handouts, shared identity, private dice and cross-version grouping passed")
+
+local winner = {playerName = "Cleo", isWinner = true, state = 0, isSelf = false, roll = 95}
+local drop = {lootListKey = 301, winner = winner, itemHyperlink = link, rollInfos = {
+    winner, {state = 5, isSelf = true}, {state = 0, playerName = "Outside Guild", isSelf = false, roll = 84}}}
+for _, client in ipairs({witness, peer}) do
+    client.addon.visit(client.db, guild, math.floor(now), zone)
+    client.env.C_LootHistory = {GetSortedInfoForDrop = function() return drop end}
+    local roll, result = client.addon.dropResult(1, 301)
+    assert(not roll and result and result.winning == 95)
+    client.addon.shareObservedAward(result)
+    client.addon.shareObservedAward(result)
+    assert(#client:rows() == 3 and not client.db.records[guild])
+end
+wait(20)
+assert(#groups(outsider) == 3 and #groups(outsider)[1].reports == 2)
+assert(outsider.addon.epicRecipient(groups(outsider)[1].reports) == "Cleo")
+winner.state, drop.lootListKey = 3, 302
+local _, greed = witness.addon.dropResult(1, 302)
+assert(greed.greed and #greed.others == 0)
+witness.addon.epicSharing(false)
+witness.addon.shareObservedAward(greed)
+assert(#groups(witness) == 3)
+drop.winner = nil
+assert(not select(2, witness.addon.dropResult(1, 302)))
+print("Passive Blizzard capture, duplicate events, multiple witnesses, pass, Greed and opt-out passed")

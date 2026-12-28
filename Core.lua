@@ -116,8 +116,11 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
     -- secret message with a reset notice or indexing a string method can fail.
     local roll
     if event == "LOOT_HISTORY_UPDATE_DROP" then
-        local ok, result = pcall(addon.dropResult, message, ...)
-        if ok then roll = result end
+        local ok, result, award = pcall(addon.dropResult, message, ...)
+        if ok then
+            roll = result
+            if award then addon.shareObservedAward(award) end
+        end
     else
         if issecretvalue(message) or type(message) ~= "string" then return end
         if event == "CHAT_MSG_SYSTEM" and addon.resetNotice(message) then addon.invalidateWindow() end

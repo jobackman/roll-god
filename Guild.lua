@@ -208,7 +208,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     local list = panel(f, 14, 93, 419, 406)
     local detail = panel(f, 437, 93, 241, 406)
     label(list, "GameFontNormalLarge", 15, 14, 190):SetText("Reported epic loot")
-    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("Need & roll-offs  •  Last 7 days  •  Select a contest for details")
+    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("Awards & rolls  •  Last 7 days  •  Select an item for details")
     divider(list, 60, 389)
     local empty = label(list, "GameFontDisable", 15, 97, 389, "CENTER")
     local status = label(list, "GameFontHighlightSmall", 15, 374, 389, "CENTER")
@@ -229,9 +229,12 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         b.row = group.id
         b.glow:SetShown(b.row == f.openGroup)
         b.item:SetText(addon.itemDisplay(b, nil, r.item, 18))
+        local recipient = addon.epicRecipient(group.reports)
         local names, seen = {}, {}
+        if recipient then names[1] = win .. recipient .. "|r"
+        elseif r.award then names[1] = "Unknown recipient" end
         for _, report in ipairs(group.reports) do
-            if not seen[report.author] then
+            if not recipient and not r.award and not seen[report.author] then
                 names[#names + 1] = (report.won and win or loss) .. report.author .. "|r"
                 seen[report.author] = true
             end
@@ -242,7 +245,9 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
             local measure = b.reporters.GetUnboundedStringWidth or b.reporters.GetStringWidth
             if not measure or measure(b.reporters) <= b.reporters:GetWidth() then break end
         end
-        b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at) .. (r.rollOff and "  •  Roll-off" or ""))
+        local kind = r.award == "S" and "SR" or r.value == 0 and "Awarded"
+            or r.rollOff and "Roll-off" or r.award == "D" and "Greed" or "Need"
+        b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at) .. "  •  " .. kind)
         b.tip = win .. "Won|r  •  " .. loss .. "Lost|r\nClick to see the contest details. Shift-click to link the item."
     end
     f.scroll, f.entries = addon.scrollRows(list, 12, 67, 379, 292, 49, makeRow, updateRow)
@@ -261,6 +266,12 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     rolls.values = label(rolls, "GameFontHighlightSmall", 0, 23, 212)
     f.rolls = rolls
     local function showRolls(r)
+        if r.value == 0 then
+            rolls.title:SetText("Awarded")
+            rolls.values:SetText(addon.epicRecipient({r}) or "Unknown recipient")
+            rolls.tip = "No verified roll pool available."
+            return
+        end
         local dice, total = addon.epicDice(r), r.opponents and r.opponents + 1
         -- A confirmed loss identifies the winning die even if an old or
         -- partial report lacks its opponent list. Don't count it twice.
@@ -292,8 +303,11 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     end
     f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 42, makeReport, function(b, r)
         b.author:SetText(r.author)
-        b.roll:SetText(r.value)
-        if r.observedBy then
+        b.roll:SetText(r.value == 0 and "" or r.value)
+        if r.value == 0 then
+            b.result:SetText(win .. "Awarded|r  •  Gargul")
+            b.tip = date("%b %d %H:%M", r.at)
+        elseif r.observedBy then
             b.result:SetText((r.won and (win .. "Won|r") or (loss .. "Lost|r")) .. "  •  Observed")
             b.tip = "Observed by " .. r.observedBy .. "\n" .. date("%b %d %H:%M", r.at)
         else
@@ -326,13 +340,15 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         self.scroll:render(groups)
         if not chosen then return end
         local latest = chosen.reports[1]
-        heading:SetText(latest.rollOff and "Roll-off reports" or "Need reports")
+        heading:SetText(latest.award == "S" and "Soft reserve" or latest.award == "G" and "Gargul award"
+            or latest.award == "D" and "Greed award" or latest.rollOff and "Roll-off reports" or "Need reports")
         itemText:SetText(addon.itemDisplay(item, nil, latest.item, 18))
         local difficultyID = tonumber(latest.signature:match("%.(%d+)$"))
         local difficultyName = GetDifficultyInfo and GetDifficultyInfo(difficultyID)
         place:SetText(latest.place)
         difficulty:SetText(difficultyName or "")
-        coverage:SetText(#chosen.reports > 1 and "Likely same contest: matching dice and time. Hover Rolls for all available dice."
+        coverage:SetText(latest.value == 0 and "Gargul confirmed this award. No verified roll pool available."
+            or #chosen.reports > 1 and "Likely same contest: matching dice and time. Hover Rolls for all available dice."
             or "Hover Rolls for all available dice, or a report for its time.")
         showRolls(latest)
         self.reportScroll:render(addon.epicParticipants(chosen.reports))

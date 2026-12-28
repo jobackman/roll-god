@@ -1,6 +1,6 @@
 local _, addon = ...
 local lifetime, limit, maxDice, packetLimit = 7 * 86400, 100, 39, 220
-local addObservation
+local addObservation, mergeNames
 
 local function integer(n, low, high)
     return type(n) == "number" and n >= low and n <= high and n == math.floor(n)
@@ -108,7 +108,7 @@ end
 -- Match by the whole multiset of dice, including the reporter's own die.
 -- A partial (or packet-truncated) list cannot identify a likely contest.
 local function fingerprint(r)
-    if not r.opponents or r.opponents < 1 or not r.dice or #r.dice ~= r.opponents * 2 then return end
+    if not r.opponents or r.value == 0 or not r.dice or #r.dice ~= r.opponents * 2 then return end
     local dice, hasWinner = {("%02d"):format(r.value % 100)}, r.value == r.winning
     local winning = ("%02d"):format(r.winning % 100)
     for pair in r.dice:gmatch("%d%d") do
@@ -117,7 +117,7 @@ local function fingerprint(r)
     end
     if not hasWinner or #dice ~= r.opponents + 1 then return end
     table.sort(dice)
-    return (r.rollOff and "R:" or "N:") .. r.signature .. ":" .. r.item .. ":" .. r.winning .. ":" .. table.concat(dice)
+    return (r.rollOff and "R:" or r.award == "D" and "D:" or "N:") .. r.signature .. ":" .. r.item .. ":" .. r.winning .. ":" .. table.concat(dice)
 end
 
 function addon.epicContests(db, key, now)
@@ -146,14 +146,30 @@ function addon.epicContests(db, key, now)
                     local die = tonumber(value)
                     remaining[die] = (remaining[die] or 0) + 1
                 end
+                local gargul, recipient
                 for i = first, last do
                     local r = bucket[i]
-                    if authors[r.author] or (sawWinner and r.won) or (remaining[r.value] or 0) == 0 then break end
-                    authors[r.author], sawWinner = true, sawWinner or r.won
-                    remaining[r.value] = remaining[r.value] - 1
+                    if r.award then
+                        -- Witnesses don't consume a die. Distinct Gargul IDs always mean distinct copies.
+                        if (r.rollOff and gargul) or authors[r.author] then break end
+                        gargul = gargul or r.rollOff
+                        local winner = addon.epicRecipient({r})
+                        if winner and recipient and winner ~= recipient then break end
+                        recipient = winner or recipient
+                        authors[r.author] = true
+                    else
+                        if authors[r.author] or (sawWinner and r.won) or (remaining[r.value] or 0) == 0 then break end
+                        if r.won and recipient and r.author ~= recipient then break end
+                        if r.won then recipient = r.author end
+                        authors[r.author], sawWinner = true, sawWinner or r.won
+                        remaining[r.value] = remaining[r.value] - 1
+                    end
                     reports[#reports + 1] = r
                 end
                 if #reports == last - first + 1 then
+                    for i, r in ipairs(reports) do
+                        if r.award then reports[1], reports[i] = r, reports[1]; break end
+                    end
                     local group = {id = reports[1].id, reports = reports}
                     for _, r in ipairs(reports) do matches[r.id] = group end
                 end
@@ -166,7 +182,10 @@ function addon.epicContests(db, key, now)
     local groups, byID = {}, {}
     for _, r in ipairs(rows) do
         local group = matches[r.id] or {id = r.id, reports = {r}}
-        if not byID[group.id] then groups[#groups + 1] = group end
+        if not byID[group.id] then
+            groups[#groups + 1] = group
+            byID[group.id] = group
+        end
         byID[r.id] = group
     end
     return groups, byID
@@ -244,6 +263,50 @@ local function publish(db, key, report, row, now)
     return saved
 end
 
+-- A witness supplies the winning die as the anchor, not a personal result.
+-- Gargul's shared checksum occupies the author slot with reserved serial 0.
+-- Blizzard handles are client-local, so use normal reporter serials there.
+function addon.recordObservedAward(db, key, author, run, award, member, now)
+    if not integer(award.at, 1, now + 60) or not fresh(award, now) then return end
+    local checksum = award.checksum
+    if checksum then
+        if type(checksum) ~= "string" or #checksum ~= 20 or not checksum:match("^%d+$") then return end
+        author = checksum
+    elseif not award.handle or run.outside or run.ended then return end
+    local r = reportBase(db, key, author, run, epicItem(db, key, award.item), award.at)
+    if not r then return end
+    local cache = db.epicLoot and db.epicLoot[key]
+    if not checksum then
+        for _, old in pairs(cache or {}) do
+            if old.run == run.id and old.handle == award.handle and old.item == r.item then return end
+        end
+        r.run, r.handle = run.id, award.handle
+    end
+    r.award = checksum and (award.sr and "S" or "G") or (award.greed and "D" or "N")
+    r.rollOff = checksum and true or nil
+    r.value, r.winning = award.winning or 0, award.winning or 0
+    local values, observed = {}, {}
+    local recipient = member(award.winner)
+    if observedName(recipient) then observed[recipient] = {r.value, true} end
+    for _, die in ipairs(award.others or {}) do
+        values[#values+1] = die.value
+        local name = member(die.player)
+        if observedName(name) and name ~= recipient then observed[name] = {die.value, false} end
+    end
+    if #values > 99 then return end
+    r.opponents, r.dice = #values, packDice(values, #values)
+    r.observed = next(observed) and observed or nil
+    if not checksum then return publish(db, key, r, nil, now) end
+    r.serial = 0
+    local old = cache and cache[reportID(r)]
+    if old then
+        if old.item == r.item and old.signature == r.signature and old.winning == r.winning
+            and old.dice == r.dice and mergeNames(old, r) then return old end
+        return
+    end
+    return save(db, key, r, true, now)
+end
+
 function addon.recordEpicLoot(db, key, author, roll, run, row, member)
     if not run or run.outside or run.ended or row and row.epicShared then return end
     if row and row[6] ~= run.id then return end
@@ -268,7 +331,7 @@ local function previousReport(own, report, run, claimed, marked)
         -- The old live publisher used the confirmation time. If chat had
         -- already saved the numeric roll, that row can be up to 10 min earlier.
         local gap = old.at - report.at
-        if not claimed[old.id] and (marked or not old.historyMarked) and not old.rollOff
+        if not claimed[old.id] and (marked or not old.historyMarked) and not old.rollOff and not old.award
             and old.at >= run.started and (not run.ended or old.at <= run.ended)
             and gap >= 0 and gap <= 600 and (not closest or gap < closest)
             and old.item == report.item and old.signature == report.signature
@@ -281,7 +344,7 @@ local function previousReport(own, report, run, claimed, marked)
     return candidate
 end
 
-local function addHistoryNames(previous, report)
+mergeNames = function(previous, report)
     local names, changed = previous.observed or {}, false
     for name, p in pairs(report.observed or {}) do
         if addObservation(previous, names, name, p) then changed = true end
@@ -323,7 +386,7 @@ function addon.backfillEpicLoot(db, key, author, now, member)
                 end
                 if previous then
                     row.epicShared, previous.historyMarked, claimed[previous.id] = previous.id, true, true
-                    if addHistoryNames(previous, report) then added[#added + 1] = previous end
+                    if mergeNames(previous, report) then added[#added + 1] = previous end
                 elseif not marker and publish(db, key, report, row, now) then
                     added[#added + 1] = report
                 end
@@ -339,8 +402,9 @@ function addon.backfillEpicLoot(db, key, author, now, member)
 end
 
 function addon.encodeEpicLoot(r)
-    local header = table.concat({r.rollOff and "J3" or r.opponents and "J2" or "J1", r.author, r.at, r.serial, r.item,
-        r.signature, r.won and "W" or "L", r.value, r.winning}, ":")
+    local version = r.award and "J4" or r.rollOff and "J3" or r.opponents and "J2" or "J1"
+    local header = table.concat({version, r.author, r.at, r.serial, r.item,
+        r.signature, r.award or (r.won and "W" or "L"), r.value, r.winning}, ":")
     if not r.opponents then return header .. ":" .. r.place end
     header = header .. ":" .. r.opponents .. ":"
     -- Keep one packet even for long localized instance and character names.
@@ -351,36 +415,46 @@ end
 local function decode(text, now)
     if #text > packetLimit then return end
     local version, author, at, serial, item, signature, result, value, winning, place =
-        text:match("^J([123]):([^:]+):(%d+):(%d+):(%d+):([RD]%d+%.[1-9]%d*):([WL]):(%d+):(%d+):(.+)$")
+        text:match("^J([1234]):([^:]+):(%d+):(%d+):(%d+):([RD]%d+%.[1-9]%d*):([WLGSDN]):(%d+):(%d+):(.+)$")
     local opponents, dice
-    if version == "2" or version == "3" then
+    local award = version == "4" and result or nil
+    local personal = result == "W" or result == "L"
+    if not version or (award and personal) or (not award and not personal) then return end
+    local gargul = award == "G" or award == "S"
+    if gargul and (#author ~= 20 or not author:match("^%d+$") or serial ~= "0") then return end
+    if version ~= "1" then
         opponents, dice, place = place:match("^(%d%d?):(%d*):(.+)$")
         opponents = tonumber(opponents)
-        if not integer(opponents, result == "W" and 0 or 1, 99) or #dice % 2 ~= 0
+        if not integer(opponents, result == "L" and 1 or 0, 99) or #dice % 2 ~= 0
             or #dice / 2 > math.min(opponents, maxDice) then return end
     end
     if not label(author, 64) or not label(place, 80) or #signature > 18 then return end
     at, serial, item, value, winning = tonumber(at), tonumber(serial), tonumber(item), tonumber(value), tonumber(winning)
-    if not integer(at, 1, 9999999999) or not integer(serial, 1, 9999999999)
-        or not integer(item, 1, 2147483647) or not integer(value, 1, 100) or not integer(winning, 1, 100)
-        or (result == "W" and value ~= winning) then return end
+    if not integer(at, 1, 9999999999) or not integer(serial, gargul and 0 or 1, 9999999999)
+        or not integer(item, 1, 2147483647) or not integer(value, gargul and 0 or 1, 100)
+        or not integer(winning, gargul and 0 or 1, 100) or (value == 0 and opponents ~= 0)
+        or (result ~= "L" and value ~= winning) then return end
     local r = {author = author, at = at, serial = serial, item = item, signature = signature,
         place = place, won = result == "W", value = value, winning = winning, opponents = opponents, dice = dice,
-        rollOff = version == "3" or nil}
+        award = award, rollOff = version == "3" or gargul or nil}
     if fresh(r, now) then return r end
 end
 
 -- Names are optional paced supplements so the original report remains
 -- readable by old clients and long rosters do not exceed the packet limit.
 addObservation = function(r, observed, name, p)
-    if name == r.author or observed[name] or not r.opponents
+    if (not r.award and name == r.author) or observed[name] or not r.opponents
         or (p[2] and (r.won or p[1] ~= r.winning)) then return end
     local count, equal = 0, 0
+    if r.award and not p[2] and r.value == 0 then return end
     for _, old in pairs(observed) do
         if p[2] and old[2] then return end
-        count = count + 1
-        if old[1] == p[1] then equal = equal + 1 end
+        if not (r.award and old[2]) then
+            count = count + 1
+            if old[1] == p[1] then equal = equal + 1 end
+        end
     end
+    if r.award and p[2] then observed[name] = p; return true end
     if count >= r.opponents then return end
     if r.dice and #r.dice == r.opponents * 2 then
         local remaining = 0
@@ -416,7 +490,7 @@ end
 function addon.receiveEpicNames(db, session, text, now)
     if #text > packetLimit then return end
     local author, at, serial, body = text:match("^JN:([^:]+):(%d+):(%d+):(.+)$")
-    if not observedName(author) or author == session.player or not session.roster[author]
+    if not observedName(author) or (serial ~= "0" and (author == session.player or not session.roster[author]))
         or not body or body:match("^,") or body:match(",$") or body:find(",,", 1, true) then return end
     local cache = db.epicLoot and db.epicLoot[session.key]
     local id = author .. ":" .. at .. ":" .. serial
@@ -425,10 +499,10 @@ function addon.receiveEpicNames(db, session, text, now)
     local entries, seen = {}, {}
     for entry in body:gmatch("[^,]+") do
         local outcome, score, name = entry:match("^([WL])(%d%d):(.+)$")
-        if not observedName(name) or seen[name] or name == author then return end
+        if not observedName(name) or seen[name] or (not r.award and name == author) then return end
         seen[name] = true
         if session.roster[name] then
-            entries[#entries + 1] = {name, {score == "00" and 100 or tonumber(score), outcome == "W"}}
+            entries[#entries + 1] = {name, {score == "00" and (r.value == 0 and 0 or 100) or tonumber(score), outcome == "W"}}
         end
     end
     local observed, heard, changed = r.observed or {}, {}, false
@@ -445,6 +519,20 @@ function addon.receiveEpicNames(db, session, text, now)
     return changed, id, heard
 end
 
+function addon.epicRecipient(reports)
+    local winner
+    for _, r in ipairs(reports) do
+        if r.won then return r.author end
+        for name, p in pairs(r.observed or {}) do
+            if p[2] then
+                if winner and winner ~= name then return end
+                winner = name
+            end
+        end
+    end
+    return winner
+end
+
 -- Self-reports take precedence. Show an opponent once when several
 -- observers know their roll; don't attach a name to conflicting dice.
 function addon.epicParticipants(reports)
@@ -459,16 +547,18 @@ function addon.epicParticipants(reports)
         end
     end
     for _, r in ipairs(reports) do
-        list[#list + 1] = r
-        selfReported[r.author], winnerSeen = true, winnerSeen or r.won
-        if remaining then remaining[r.value] = (remaining[r.value] or 0) - 1 end
+        if not r.award then
+            list[#list + 1] = r
+            selfReported[r.author], winnerSeen = true, winnerSeen or r.won
+            if remaining then remaining[r.value] = (remaining[r.value] or 0) - 1 end
+        end
     end
     for _, r in ipairs(reports) do
         for name, p in pairs(r.observed or {}) do
             if not selfReported[name] then
                 local previous = observations[name]
                 if previous == nil then
-                    observations[name] = {author = name, value = p[1], won = p[2], observedBy = r.author, at = r.at}
+                    observations[name] = {author = name, value = p[1], won = p[2], observedBy = r.serial == 0 and "Gargul" or r.author, at = r.at}
                 elseif previous and (previous.value ~= p[1] or previous.won ~= p[2]) then
                     observations[name] = false
                 end
@@ -501,7 +591,7 @@ function addon.receiveEpicLoot(db, session, from, text, now)
     local r = decode(text, now)
     -- A relay claims a guild reporter; the transport only authenticates the
     -- current sender. Don't accept claims of authorship on our own behalf.
-    if not r or r.author == session.player or not session.roster[r.author] then return end
+    if not r or (r.serial ~= 0 and (r.author == session.player or not session.roster[r.author])) then return end
     local id = reportID(r)
     return save(db, session.key, r, r.author == from, now), id
 end

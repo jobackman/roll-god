@@ -1,7 +1,7 @@
 local _, addon = ...
 local prefix = "RollGod2"
 local active, registered
-local epicBackfillVersion = 2
+local epicBackfillVersion = 3
 
 local function guildKey()
     local key = addon.identity()
@@ -15,11 +15,11 @@ local function canonical(name)
     return name
 end
 
-local function guildObserver(state)
+local function guildObserver(state, includeSelf)
     return function(name)
         if type(name) ~= "string" then return end
         name = canonical(name:match("|Hplayer:([^:|]+)") or name)
-        if name ~= state.player and state.roster[name] then return name end
+        if (includeSelf or name ~= state.player) and state.roster[name] then return name end
     end
 end
 
@@ -48,7 +48,7 @@ local function pumpEpic(state, delay)
         local text, names, sending
         for _, r in ipairs(addon.epicRows(RollGodDB, state.key, now)) do
             local entry = state.epicQueue[r.id]
-            if entry and state.roster[r.author] then
+            if entry and (r.serial == 0 or state.roster[r.author]) then
                 if entry.base then text = addon.encodeEpicLoot(r)
                 else text, names = addon.epicNamePacket(r, state.roster, entry.sent) end
                 if text then sending = entry; break end
@@ -75,8 +75,44 @@ local function requestEpic(state)
     end)
 end
 
+local function saveAward(state, award, now, historical)
+    local run = addon.currentRun(RollGodDB)
+    if historical then
+        run = nil
+        -- Gargul history can span characters. Only import inside one recorded
+        -- visit on this character; never attribute the gap after leaving.
+        for _, visit in ipairs(RollGodDB.runs or {}) do
+            if award.at >= visit.started and award.at <= (visit.ended or visit.outside or visit.seen) then
+                if run then return end
+                run = visit
+            end
+        end
+    elseif not run or run.outside or award.at < run.started then return end
+    if not run or run.key ~= state.key then return end
+    return addon.recordObservedAward(RollGodDB, state.key, state.player, run, award, guildObserver(state, true), now)
+end
+
+function addon.shareObservedAward(award)
+    if not epicEnabled(active) then return end
+    local now = math.floor(GetServerTime())
+    award.at = award.at or now
+    local report = saveAward(active, award, now)
+    if report then
+        queueEpic(active, report.id)
+        pumpEpic(active, 2 + math.random() * 3)
+        addon.invalidateWindow()
+    end
+end
+
 local function queueEpicHistory(state)
-    local reports = addon.backfillEpicLoot(RollGodDB, state.key, state.player, math.floor(GetServerTime()), guildObserver(state))
+    local now = math.floor(GetServerTime())
+    local reports = addon.backfillEpicLoot(RollGodDB, state.key, state.player, now, guildObserver(state))
+    if addon.gargulHistory then
+        addon.gargulHistory(now, function(award)
+            local report = saveAward(state, award, now, true)
+            if report then reports[#reports+1] = report end
+        end)
+    end
     RollGodDB.epicBackfilled = RollGodDB.epicBackfilled or {}
     RollGodDB.epicBackfilled[state.key] = epicBackfillVersion
     for _, r in ipairs(reports) do queueEpic(state, r.id) end
@@ -292,14 +328,14 @@ function addon.receive(channelPrefix, text, channel, sender)
         addon.receiveCelebration(active.celebrations, name, text, now)
         return
     end
-    if type(text) == "string" and (text == "J?" or text:match("^J[123N]:")) then
+    if type(text) == "string" and (text == "J?" or text:match("^J[1234N]:")) then
         if not epicEnabled(active) then return end
         if text == "J?" then
             local answered = active.epicAnswered[name]
             if answered and now - answered < 45 then return end
             active.epicAnswered[name] = now
             for _, r in ipairs(addon.epicRows(RollGodDB, active.key, now)) do
-                if r.author ~= name and active.roster[r.author] then queueEpic(active, r.id) end
+                if r.serial == 0 or (r.author ~= name and active.roster[r.author]) then queueEpic(active, r.id) end
             end
             pumpEpic(active, 2 + math.random() * 5)
             return

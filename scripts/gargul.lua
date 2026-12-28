@@ -21,7 +21,7 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     local key = GetRealmName() .. ":" .. GetGuildInfo("player")
     local function epic(item)
         for _, report in pairs(RollGodDB.epicLoot and RollGodDB.epicLoot[key] or {}) do
-            if report.item == item then return report end
+            if report.item == item and not report.award then return report end
         end
     end
     cmd("trace sr")
@@ -151,5 +151,26 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     roll(me, 100) -- raw, unassociated /roll
     hidden()
     assertEquals(5, record.totals.Manual.count)
+    -- Exercise the real remote award receiver. No local roll, no local history
+    -- row, no synthetic GL event and no requirement that the winner rolled.
+    local function awards()
+        local result = {}
+        for _, r in pairs(RollGodDB.epicLoot[key]) do
+            if r.serial == 0 then result[r.author] = r end
+        end
+        return result
+    end
+    local localAwards = awards()
+    for checksum, entry in pairs(gl.DB.AwardHistory) do
+        assert(localAwards[checksum], "missing local Gargul award " .. tostring(checksum))
+    end
+    link = "|cffa335ee|Hitem:28804::::::::60:::::::::|h[Collar of Cho'gall]|h|r"
+    local remote = {checksum = "11111111112222222222", timestamp = math.floor(GetServerTime()),
+        itemLink = gl:dehydrateItemLink(link), awardedTo = "Bob", SR = true}
+    gl.AwardedLoot:receiveAwardedItem(remote, {fqn = "Master", isSelf = false})
+    local passive = assert(awards()[remote.checksum], "missing remote award")
+    assert(passive.item == 28804 and passive.value == 0 and passive.award == "S")
+    assertEquals(5, record.totals.Manual.count)
+    hidden()
     C_Item.GetItemInfo = getItem
 end)

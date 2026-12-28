@@ -297,6 +297,18 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         assert(epic.entries[4].context:GetText():find("Roll-off", 1, true))
         epic.entries[4]:Click("LeftButton")
         assertEquals("75, 30", epic.rolls.values:GetText())
+        local id = "12345678901234567890:" .. (at - 180) .. ":0"
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2",
+            "J4:" .. id .. ":18832:R409.9:S:0:0:0::Molten Core", "GUILD", sender)
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "JN:" .. id .. ":W00:" .. sender, "GUILD", sender)
+        f.guild.epicTab:Click()
+        epic.entries[5]:Click("LeftButton")
+        assert(epic.entries[5].context:GetText():find("SR", 1, true))
+        assertEquals("|cff88dd99" .. sender .. "|r", epic.entries[5].reporters:GetText())
+        assertEquals("Awarded", epic.rolls.title:GetText())
+        assertEquals(sender, epic.rolls.values:GetText())
+        assertEquals(sender, epic.reports[1].author:GetText())
+        assert(not epic.reports[2]:IsShown())
         SlashCmdList.ROLLGOD("settings")
         local sharing = f.list.settings.epicSharing
         assert(sharing:GetChecked())
@@ -304,7 +316,7 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         assert(RollGodDB.shareEpicLoot == false and f.list.settings.sharing:GetChecked())
         report(5, "W")
         f.tabs[2]:OnMouseUp("LeftButton", true)
-        assert(not epic.entries[5]:IsShown())
+        assert(not epic.entries[6]:IsShown())
         f.guild.standingsTab:Click()
         assert(f.period:IsShown() and not epic:IsShown())
     end)

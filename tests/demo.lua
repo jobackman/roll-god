@@ -68,7 +68,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         f.guild.epicTab:Click()
         local epic = f.guild.epic
         assert(epic:IsVisible() and epic.scroll:GetVerticalScrollRange() > 0)
-        assertEquals("|cff88dd99Mira Goldleaf|r, |cffff9288Thorin|r", epic.entries[1].reporters:GetText())
+        assertEquals("|cff88dd99Mira Goldleaf|r", epic.entries[1].reporters:GetText())
         assert(epic.entries[1].context:GetText():find("Molten Core", 1, true))
         assert(epic.entries[1].itemRef:match("^item:18832"))
         assert(epic.entries[1].itemRef ~= epic.entries[2].itemRef)
