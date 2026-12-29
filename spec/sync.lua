@@ -453,6 +453,16 @@ assert(deliver(ruler, both, challenger.name))
 assert(not deliver(ruler, both, challenger.name))
 assert(#ruler.celebrations == 3 and ruler.celebrations[2].kind == "rollGod" and ruler.celebrations[3].kind == "rollPeasant")
 assert(ruler.celebrations[2].roller == challenger.name and ruler.celebrations[3].count == 3)
+-- A one-second drift between server time and the reset countdown isn't a new week.
+local reset = challenger.addon.historySince("week", now) + 7 * 86400
+now = now + 600
+C_DateAndTime = {GetSecondsUntilWeeklyReset = function() return reset + 1 - now end}
+challenger.addon.changed(challenger.guild)
+challenger:flush()
+assert(challenger:lastPacket("V2") == both, "unchanged standings were rebroadcast")
+local repeated = both:gsub("^V2:%d+", "V2:" .. now)
+assert(not deliver(ruler, repeated, challenger.name), "duplicate title was shown again")
+C_DateAndTime = nil
 need(challenger, 6, "win")
 need(challenger, 7, "loss")
 challenger:flush()

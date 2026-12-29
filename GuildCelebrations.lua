@@ -80,7 +80,9 @@ local titleBits = {1, 2}
 
 local function titleWeek(state, now)
     local start = addon.historySince("week", now)
-    if state.titleWeek ~= start then
+    -- Server time and the reset countdown are sampled separately. Keep both
+    -- send and receive history across small clock shifts or a backward jump.
+    if not state.titleWeek or start > state.titleWeek + 60 then
         state.titleWeek, state.publishedTitles, state.seenTitles = start, {0, 0}, {}
     end
     return start
