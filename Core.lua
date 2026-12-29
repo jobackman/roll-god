@@ -102,6 +102,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
     elseif event == "PLAYER_LOGOUT" then
         local run = addon.currentRun(RollGodDB)
         if run and not run.outside then run.seen = now() end
+        addon.saveAccountStandings(now())
         return
     elseif event == "CHAT_MSG_ADDON" then
         if addon.receive(message, ...) then addon.invalidateWindow() end

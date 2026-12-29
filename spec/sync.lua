@@ -1,12 +1,13 @@
 -- Two independent addon instances with controlled timers and packet delivery.
 local now = 21004 * 86400 + 100 -- Monday UTC
 local names = { "Lucy On", "Lucy Off" }
-local function client(index, db)
+local function client(index, db, account)
     -- Epic Loot has its own three-client transport spec.
     local c = { name = names[index], guild = "Realm:Guild", db = db or {shareEpicLoot = false},
         queue = {}, sent = {}, roster = names, celebrations = {} }
     local env = setmetatable({
         RollGodDB = c.db,
+        RollGodAccountDB = account,
         issecretvalue = function(value) return c.protected ~= nil and value == c.protected end,
         GetServerTime = function() return now end,
         GetTime = function() return now end,
@@ -64,6 +65,31 @@ local function client(index, db)
         return addon.standings(self.db, self.guild, self.name, { [names[1]]=true, [names[2]]=true }, scope, now)
     end
     return c
+end
+
+-- Same account, separate character saves, no guild messages delivered.
+do
+    local account = {}
+    local main = client(1, {sharing = false}, account)
+    main:roll("Need", 77)
+    main.addon.saveAccountStandings(now)
+    assert(#main.sent == 0)
+    local alt = client(2, nil, account)
+    local rows = alt.addon.guildRows("week", now)
+    assert(#rows == 2 and rows[1].name == main.name and rows[1].Need.sum == 77)
+    assert(not rows[1].isPlayer and rows[2].isPlayer and not next(alt.db.peers))
+    alt:roll("Greed", 45)
+    alt.addon.saveAccountStandings(now)
+    main = client(1, main.db, account)
+    main:roll("Need", 88)
+    rows = main.addon.guildRows("all", now)
+    assert(#rows == 2 and rows[1].isPlayer and rows[1].Need.sum == 165)
+    assert(rows[2].name == alt.name and rows[2].Greed.sum == 45)
+    assert(#main.addon.guildRows("today", now + 86400) == 1)
+    assert(#main.addon.guildRows("week", now + 7 * 86400) == 1)
+    main.roster = {main.name}
+    main.addon.refreshGuild()
+    assert(#main.addon.guildRows("all", now) == 1)
 end
 
 local a, b = client(1), client(2)

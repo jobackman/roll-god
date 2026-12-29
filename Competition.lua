@@ -354,7 +354,7 @@ function addon.featuredAwards(earned)
     return {first, second}
 end
 
-function addon.standings(db, key, player, roster, scope, now)
+function addon.standings(db, key, player, roster, scope, now, alts)
     local rows, day = {}, math.floor(now / 86400)
     local crownMinimum = awardRules.minimum(crown, scope)
     local function add(name, stats, received, quality, crown, epicLosses, winsByQuality)
@@ -370,7 +370,7 @@ function addon.standings(db, key, player, roster, scope, now)
     local record = db.records[key]
     add(player, addon.stats(db, key, scope, now, true), nil, nil, addon.crownStats(record, now, scope),
         addon.epicLossStats(record, now, scope))
-    for name, peer in pairs(db.peers[key] or {}) do
+    local function addReport(name, peer)
         if roster[name] and name ~= player and (scope == "all" or peer.day == day
             or (scope == "week" and week(peer.day) == week(day))) then
             add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
@@ -379,6 +379,10 @@ function addon.standings(db, key, player, roster, scope, now)
             if scope == "week" then rows[#rows].stories = peer.stories end
         end
     end
+    for name, peer in pairs(db.peers[key] or {}) do
+        if not (alts and alts[name]) then addReport(name, peer) end
+    end
+    for name, peer in pairs(alts or {}) do addReport(name, peer) end
     table.sort(rows, function(a, b)
         if a.qualified ~= b.qualified then return a.qualified end
         if a.wins ~= b.wins then return a.wins > b.wins end

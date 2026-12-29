@@ -303,7 +303,32 @@ function addon.refreshGuild()
     backfillOnce(active)
 end
 
+-- SavedVariables are flushed on logout/reload. Build a fresh report here so
+-- character switches don't depend on the guild send timer or sharing settings.
+function addon.saveAccountStandings(now)
+    local key = guildKey()
+    local player = canonical(GetUnitName("player", true))
+    if not key or not player then return end
+    local text, revision = addon.encode(RollGodDB, key, now)
+    local snapshot = addon.decode(text, now)
+    if not snapshot then return end
+    local peer = addon.packSnapshot(snapshot)
+    local quality, wins = addon.encodeQuality(RollGodDB, key, now, revision)
+    if quality then addon.acceptQuality(peer, quality, now) end
+    if wins then addon.acceptQualityWins(peer, wins, now) end
+    local losses = addon.encodeEpicLosses(RollGodDB, key, now, revision)
+    if losses then addon.acceptEpicLosses(peer, losses, now) end
+    local crown, _, rollOffs = addon.encodeCrown(RollGodDB, key, now, revision)
+    addon.acceptCrown(peer, crown, now)
+    if rollOffs then addon.acceptCrownRollOffs(peer, rollOffs, now) end
+    addon.acceptStories(peer, addon.encodeStories(RollGodDB.records[key], now, revision), now)
+
+    RollGodAccountDB[key] = RollGodAccountDB[key] or {}
+    RollGodAccountDB[key][player] = peer
+end
+
 function addon.startSync()
+    RollGodAccountDB = RollGodAccountDB or {}
     RollGodDB.peers = RollGodDB.peers or {}
     if not C_ChatInfo.IsAddonMessagePrefixRegistered(prefix) then
         C_ChatInfo.RegisterAddonMessagePrefix(prefix)
@@ -386,7 +411,8 @@ end
 
 function addon.guildRows(scope, now)
     if active and active.key == guildKey() then
-        return addon.standings(RollGodDB, active.key, active.player, active.roster, scope, now)
+        return addon.standings(RollGodDB, active.key, active.player, active.roster, scope, now,
+            RollGodAccountDB[active.key])
     end
     return {}
 end
@@ -440,7 +466,7 @@ end
 
 function addon.top(scope, title)
     if not active or active.key ~= guildKey() then print("Roll God: waiting for a guild roster."); return end
-    local rows = addon.standings(RollGodDB, active.key, active.player, active.roster, scope, math.floor(GetServerTime()))
+    local rows = addon.guildRows(scope, math.floor(GetServerTime()))
     print("|cffffd100Roll God|r — " .. title .. " (last known standings)")
     if not rows[1].qualified then print("Crown vacant — no confirmed contested Need or roll-off wins on Rare or better loot.") end
     for _, row in ipairs(rows) do
