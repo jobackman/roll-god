@@ -300,17 +300,19 @@ function addon.refreshGuild()
     end
     active = { key = key, player = player, roster = roster, hello = true, nextSend = 0,
         epicQueue = {}, epicAnswered = {}, celebrations = {} }
-    addon.seedWeeklyCelebrations(active, math.floor(GetServerTime()))
+    local now = math.floor(GetServerTime())
+    addon.saveAccountStandings(now)
+    addon.seedWeeklyCelebrations(active, now)
     if registered then schedule(active, 1 + math.random() * 3) end
     requestEpic(active)
     backfillOnce(active)
 end
 
--- SavedVariables are flushed on logout/reload. Build a fresh report here so
--- character switches don't depend on the guild send timer or sharing settings.
+-- Seed when the roster is ready, then refresh on logout for any last rolls.
+-- Live guild/player queries may no longer work during client teardown.
 function addon.saveAccountStandings(now)
-    local key = guildKey()
-    local player = canonical(GetUnitName("player", true))
+    local key = active and active.key or guildKey()
+    local player = active and active.player or canonical(GetUnitName("player", true))
     if not key or not player then return end
     local text, revision = addon.encode(RollGodDB, key, now)
     local snapshot = addon.decode(text, now)

@@ -71,8 +71,12 @@ end
 do
     local account = {}
     local main = client(1, {sharing = false}, account)
+    local guild = main.guild
+    assert(account[guild][main.name].revision == 0)
     main:roll("Need", 77)
+    main.guild = "unknown" -- guild query no longer works during logout
     main.addon.saveAccountStandings(now)
+    assert(account[guild][main.name].revision == 1)
     assert(#main.sent == 0)
     local alt = client(2, nil, account)
     local rows = alt.addon.guildRows("week", now)
@@ -80,7 +84,9 @@ do
     assert(not rows[1].isPlayer and rows[2].isPlayer and not next(alt.db.peers))
     alt:roll("Greed", 45)
     alt.addon.saveAccountStandings(now)
+    account[guild][main.name] = nil -- upgrade with existing character history
     main = client(1, main.db, account)
+    assert(account[guild][main.name].revision == 1)
     main:roll("Need", 88)
     rows = main.addon.guildRows("all", now)
     assert(#rows == 2 and rows[1].isPlayer and rows[1].Need.sum == 165)
