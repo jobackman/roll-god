@@ -54,7 +54,7 @@ For example, if Johan rolls 87 and Bob rolls 91 for the same item, record a loss
 - Associate contest details with the original roll rather than recording it twice. Keep participant details local. Separate dice rolled, unique contestants and contests entered.
 - Allow multiple authorized rolls per person, including identical values. Track rerolls as rounds of one contest. Respect passes, deleted rolls, cancellations and priority changes. Don't assume a range always means a particular priority.
 - Preserve custom bounds for context, but exclude non-1–100 rolls from ordinary luck statistics. Do not label a verified roll-off as SR without independent evidence.
-- Later, expose item details, rivals and outcomes in My Luck, Competition and Adventures. Count only confirmed contested wins and losses in contested win rates. Show solo wins and unknowns separately.
+- Later, expose item details, rivals and outcomes in My Luck, Competition and Hall of Fame. Count only confirmed contested wins and losses in contested win rates. Show solo wins and unknowns separately.
 
 ## Questions to settle with fixtures
 

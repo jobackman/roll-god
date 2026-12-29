@@ -195,6 +195,8 @@ function Source:award(award)
             -- Only model equal odds for a single, comparable pool with a top-die award.
             if #result.values > 0 then
                 first.contested = true
+                -- Local evidence for head-to-head award results, including SR.
+                first.opponents, first.awardDie = result.observed, result.winning
                 local best = math.max(unpack(result.values))
                 if not award.sr and #result.values + 1 == #found.dice
                     and result.winning == math.max(best, result.value) then
@@ -334,7 +336,17 @@ function addon.rollOffPlayers(row, info)
         return players, false
     end
 
-    local report = info.report or (row.rollOff and row.rollOff.epic)
+    local link = row.rollOff
+    if link and link.opponents and link.crown then
+        add(link.crown == 1 and link.winner or nil, "Roll-off", row[3], true, link.crown == 1)
+        for _,p in ipairs(link.opponents) do add(p[1], "Roll-off", p[2], false, p[3]) end
+        table.sort(players, function(a,b)
+            if (a[4] >= 2) ~= (b[4] >= 2) then return a[4] >= 2 end
+            return a[3] > b[3]
+        end)
+        return players, true -- only the verified 1–100 pool
+    end
+    local report = info.report or (link and link.epic)
     local won = info.result == "win"
     if report or info.winner then
         add(info.winner, "Roll-off", report and report.winning or won and row[3] or (row.rollOff and row.rollOff.best), won, true)

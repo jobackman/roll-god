@@ -98,6 +98,7 @@ function addon.pruneHistory(record, now)
         if (row.at or row[1]) >= oldest then
             addon.appendRoll(kept, row.at and row or addon.readRoll(record, row))
         else
+            if addon.archiveFame then addon.archiveFame(record, row) end
             if addon.archiveLuck then addon.archiveLuck(record, row) end
             local result = addon.crownResult(record, row)
             if result then
@@ -115,6 +116,7 @@ function addon.pruneHistory(record, now)
             end
         end
     end
+    if addon.trimRivals then addon.trimRivals(record) end
     if #kept.history < #record.history then record.pruned = true end
     record.history, record.places, record.items = kept.history, kept.places, kept.items
 end

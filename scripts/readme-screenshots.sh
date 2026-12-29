@@ -7,7 +7,9 @@ mkdir -p "$out"
 
 render() {
     local name=$1 tab=$2 extra=${3:-}
+    if [[ -n ${ONLY:-} && $name != "$ONLY"* ]]; then return; fi
     "$root/scripts/simulate.sh" --exec-lua="
+        $(<"$root/scripts/demo-items.lua")
         SlashCmdList.ROLLGOD('demo full')
         local f = RollGodFrame
         f.tabs[$tab]:OnMouseUp('LeftButton', true)
@@ -18,9 +20,12 @@ render() {
 
 render overview 1
 render guild 2
-render guild-awards 2 'f.guild.awardsTab:Click()'
-render my-luck 3
-render competition 3 'f.luck.oddsTab:Click()'
-render loot 3 'f.luck.lootTab:Click()'
-render adventures 4 'f.adventures.lootTab:Click()'
+render hall-awards 3 'f.hall.awardsTab:Click()'
+render hall-records 3 'f.hall.recordsTab:Click()'
+render hall-records-personal 3 'f.hall.recordsTab:Click(); f.hall.records.personal:Click()'
+render hall-rivalries 3 'f.hall.rivalriesTab:Click()'
+render hall-champions 3 'f.hall.championsTab:Click()'
+render my-luck 4
+render competition 4 'f.luck.oddsTab:Click()'
+render loot 4 'f.luck.lootTab:Click()'
 render roll-history 5 'f.historyPeriod:GetTabButton(1):Click()'

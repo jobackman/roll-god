@@ -6,8 +6,8 @@ local periods = {
     {"all", "All Time", "Lifetime totals. Detailed highlights cover the last 30 days."},
 }
 local pages = {
-    {"Overview", 132768}, {"Guild", 133740}, {"My Luck", 237285},
-    {"Adventures", 134269}, {"Roll History", 134939}, {"Settings", 136243},
+    {"Overview", 132768}, {"Guild", 133740}, {"Hall of Fame", addon.awardRules.byID.rollGod.icon},
+    {"My Luck", 237285}, {"Roll History", 134939}, {"Settings", 136243},
 }
 local function label(parent, font, x, y, width, align)
     local f = parent:CreateFontString(nil, "OVERLAY", font)
@@ -433,7 +433,7 @@ end
 
 local function refresh()
     local f = window
-    local db, key, guild, now, rows = addon.windowData(scope, page)
+    local db, key, guild, now, rows = addon.windowData(page == 3 and f.hall.section == "Champions" and "week" or scope, page)
     local stats = addon.stats(db, key, scope, now)
     f.heading:SetText(page == 1 and guild or pages[page][1])
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
@@ -455,10 +455,10 @@ local function refresh()
         detail = found
     end
     if f.list.origin and not detail then f.list.origin, f.list.group, f.list.selected = nil, nil, nil end
-    f.period:SetShown(page <= 3 and not detail and not (page == 2 and f.guild.section == "Epic Loot"))
+    f.period:SetShown((page <= 2 or page == 4 or page == 3 and f.hall.section == "Awards") and not detail and not (page == 2 and f.guild.section == "Epic Loot"))
     f.overview:SetShown(page == 1)
-    f.luck:SetShown(page == 3 and not detail)
-    f.adventures:SetShown(page == 4 and not detail)
+    f.luck:SetShown(page == 4 and not detail)
+    f.hall:SetShown(page == 3 and not detail)
     f.guild:SetShown(page == 2)
     f.list:SetShown(detail or page >= 5)
     if detail then
@@ -468,9 +468,9 @@ local function refresh()
     elseif page == 2 then
         f.guild:render(rows, key, guild, scope, db, now)
     elseif page == 3 then
-        f.luck:render(stats, db, db.records[key], scope, now)
+        f.hall:render(rows, db, key, scope, now)
     elseif page == 4 then
-        f.adventures:render(key, now, db.runs, db)
+        f.luck:render(stats, db, db.records[key], scope, now)
     else
         f.list:render(db, key, nil, now)
     end
@@ -540,11 +540,11 @@ local function build()
     activity:Hide()
     f.overview = buildOverview(f, function()
         GameTooltip:Hide()
-        page, f.guild.section = 2, "Awards"
-        f.guild.awards.scroll:SetVerticalScroll(0)
+        page, f.hall.section = 3, "Awards"
+        f.hall.awards.scroll:SetVerticalScroll(0)
         refresh()
     end, function()
-        page, f.luck.section, f.luck.selected = 3, "Distribution", "All"
+        page, f.luck.section, f.luck.selected = 4, "Distribution", "All"
         refresh()
     end)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
@@ -559,7 +559,15 @@ local function build()
         refresh()
     end
     f.luck = addon.buildLuck(f, panel, label, divider, refresh, openContest)
-    f.adventures = addon.buildAdventures(f, panel, label, button, divider, refresh, openContest)
+    local function openEpic(b)
+        GameTooltip:Hide()
+        page, f.guild.section = 2, "Epic Loot"
+        local epic = f.guild.epic
+        epic.key, epic.selected, epic.focus = f.hall.key, b.row, true
+        epic.scroll:SetVerticalScroll(0)
+        refresh()
+    end
+    f.hall = addon.buildHall(f, panel, label, button, divider, refresh, openContest, openEpic)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)
     f.period = periodTabs(f, periods, scope, function(value) scope = value end)
     local historyPeriods = {periods[1], periods[2], {"all", "Last 30 Days", "All retained roll details."}}

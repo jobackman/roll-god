@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lua5.1 spec/storage.lua
+lua5.1 spec/fame.lua
 lua5.1 spec/stats.lua
 lua5.1 spec/luck.lua
 lua5.1 spec/award-rules.lua

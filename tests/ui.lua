@@ -9,11 +9,11 @@ test("all six tabs reuse the same window and show the appropriate period control
     for i = 1, 6 do
         f.tabs[i]:OnMouseUp("LeftButton", true)
         assertEquals(i == 1, f.overview:IsShown())
-        assertEquals(i == 3, f.luck:IsShown())
-        assertEquals(i == 4, f.adventures:IsShown())
+        assertEquals(i == 4, f.luck:IsShown())
+        assertEquals(i == 3, f.hall:IsShown())
         assertEquals(i == 2, f.guild:IsShown())
         assertEquals(i >= 5, f.list:IsShown())
-        assertEquals(i <= 3, f.period:IsShown())
+        assertEquals(i <= 2 or i == 4 or i == 3 and f.hall.section == "Awards", f.period:IsShown())
         assertEquals(i == 5, f.historyPeriod:IsShown())
     end
     SlashCmdList.ROLLGOD("")
@@ -158,12 +158,12 @@ test("My Luck defaults to all rolls and keeps loot categories separate", functio
     local ok, err = pcall(function()
         local frame = RollGodEventFrame
         local event = frame:GetScript("OnEvent")
-        f.tabs[3]:OnMouseUp("LeftButton", true)
+        f.tabs[4]:OnMouseUp("LeftButton", true)
         assert(v.chart.empty:IsShown() and not v.chart.marker:IsShown())
         for _, n in ipairs({1, 10, 11, 100}) do
             event(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(GetUnitName("player", true), n, 1, 100))
         end
-        f.tabs[3]:OnMouseUp("LeftButton", true)
+        f.tabs[4]:OnMouseUp("LeftButton", true)
         assertEquals("All rolls", v.chart.title:GetText())
         assertEquals("30.5", v.cards.Manual.average:GetText())
         assertEquals("3", v.cold.value:GetText())
@@ -201,58 +201,6 @@ test("My Luck defaults to all rolls and keeps loot categories separate", functio
         event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(4209, 99, "[Sword]", YOU))
         v.cards.Greed.select:Click()
         assert(bins[8].bar:IsShown() and not bins[8].rim:IsShown())
-    end)
-    v.selected = nil
-    f:Hide()
-    RollGodDB = saved
-    assert(ok, err)
-end)
-
-test("Adventures separates visits, preserves ties and pages through raid reports", function()
-    local saved = RollGodDB
-    RollGodDB = {records = {}, peers = {}, runs = {}}
-    local f = openOverview()
-    local v = f.adventures
-    local function show() f.tabs[4]:OnMouseUp("LeftButton", true) end
-    local ok, err = pcall(function()
-        show()
-        assert(v.empty:IsShown() and not v.high:IsShown())
-        local key = GetRealmName() .. ":" .. GetGuildInfo("player")
-        local now = math.floor(GetServerTime())
-        for i = 1, 8 do
-            RollGodDB.runs[i] = {key = key, id = 9-i, name = "Stratholme", kind = "party",
-                started = now-i*3600, ended = now-i*3600+900, totals = {}, peers = {}}
-        end
-        local raid = RollGodDB.runs[1]
-        raid.kind, raid.name = "raid", "Molten Core"
-        for i = 1, 6 do
-            local value = i < 3 and 100 or i
-            raid.peers["Raider " .. i] = {count = 1, sum = value, low = value, high = value,
-                needs = 1, greeds = 0, ones = 0, hundreds = value == 100 and 1 or 0,
-                hot = value == 100 and 1 or 0, cold = value < 25 and 1 or 0}
-        end
-        show()
-        assertEquals("Molten Core", v.title:GetText())
-        assert(v.high.tip:find("Raider 1, Raider 2", 1, true))
-        assertEquals("3", v.low.value:GetText())
-        v.more:Click()
-        assertEquals(6, v.first)
-        assert(v.players[2]:IsShown() and not v.players[3]:IsShown())
-        v.visits[2]:Click()
-        assertEquals(1, v.first)
-        assertEquals("—", v.high.value:GetText())
-        assertEquals(7, v.current.id)
-        v.visits[3]:Click()
-        assertEquals(6, v.current.id)
-        assert(v.scrollBar:IsShown())
-        v.scroll:SetVerticalScroll(v.scroll:GetVerticalScrollRange())
-        assertEquals(6, v.current.id)
-        v.visits[7]:Click()
-        assertEquals(1, v.current.id)
-        table.insert(RollGodDB.runs, 1, {key = "other guild", id = 8})
-        show()
-        assertEquals(1, v.current.id)
-        assertEquals(8, #v.runs)
     end)
     v.selected = nil
     f:Hide()

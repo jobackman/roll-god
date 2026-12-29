@@ -105,9 +105,14 @@ a simulator-only guild and rolls. To inspect another tab (1–6):
 ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/screenshot.sh
 ```
 
-Run `./scripts/readme-screenshots.sh` to refresh the eight cropped README images
+Run `./scripts/readme-screenshots.sh` to refresh the eleven cropped README images
 in `screenshots/` using the checkout-only full demo. This does not replace the
-CurseForge logo (`screenshots/RollGod.png`).
+CurseForge logo (`screenshots/RollGod.png`). Use `ONLY=hall ./scripts/readme-screenshots.sh` for the Hall of Fame panels. The screenshot launcher supplies a simulator-only item cache.
+
+### Hall of Fame
+
+`Hall.lua` renders all four sections. `Fame.lua` folds retained history over archived personal records and rival aggregates. `Storage.lua` archives rows only when pruning; no row references survive. The first confirmed roll-off link retains the private 1–100 opponents and award die, including for SR. Only roster-filtered Epic Loot data goes on the wire. `EpicLoot.lua` folds expired or evicted reports into guild records. Record scores must strictly improve, so repeated witnesses cannot inflate them.
+Weekly title snapshots reuse the existing award thresholds, sampled on the minute ticker, when viewing Champions and at logout. They are per-character observations, not synced archives. Visit tracking remains available to slash commands, Epic Loot and roll-off matching. See `spec/fame.lua`.
 
 ### Celebration previews (development checkout only)
 

@@ -172,6 +172,7 @@ assert(victory.rollOff.field == 2 and victory.rollOff.best == 42)
 assert(victory.rollOff.contestedWin and victory.rollOff.tie == "win")
 a:award({item = item, id = 30, winner = "Me"}) -- replay
 local defeat = contest(31, "Bob", {100})
+assert(defeat.rollOff.opponents[1][1] == "Bob" and defeat.rollOff.awardDie == 42)
 assert(defeat.rollOff.field == 2 and defeat.rollOff.contested)
 assert(not defeat.rollOff.contestedWin and defeat.rollOff.tie == "loss")
 assert(not contest(32, "Me", {99}).rollOff.contestedWin)

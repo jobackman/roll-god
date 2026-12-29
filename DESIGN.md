@@ -39,7 +39,7 @@ The window should look at home beside Professions, not like an overlay on it.
 
 Start with five content tabs and a separate Settings tab. Icon descriptions
 below are search targets, not verified asset names. Use shared native bottom
-period tabs on Overview, Guild and My Luck. Keep the same selection across
+period tabs on Overview, Guild standings, Hall of Fame awards and My Luck. Keep the same selection across
 Today, This Week and All Time. Explain UTC midnight and weekly reset boundaries in a tooltip.
 
 ### 1. Overview · crown
@@ -47,7 +47,7 @@ Today, This Week and All Time. Explain UTC midnight and weekly reset boundaries 
 Keep the crown first, followed by two spotlight cards for the selected period.
 Prefer earned feats over average-based champions. For the second card, prefer
 another headline winner, then another award family (dice, quality, playstyle,
-contest, or champion). Clicking a guild award opens Guild → Awards. Fill spare
+contest, or champion). Clicking a guild award opens Hall of Fame → Awards. Fill spare
 slots with personal loot stories such as hitting both natural extremes or a cold
 streak, falling back to basic loot stats; do not show unearned guild awards.
 
@@ -97,7 +97,15 @@ Separate players with an eligible win from those who don't qualify.
 Show the latest known standings, including cached contributors, with
 freshness available per player. Raw averages don't determine the crown.
 
-### 3. My Luck · dice
+### 3. Hall of Fame · crown
+
+Keep period-based Awards separate from persistent Records, Rivalries and
+Champions. Records link to retained evidence in Epic Loot or the personal
+contest inspector. Rivalries compare actual awards, never two losing dice.
+Champions preserves the last observed weekly titles including shared crowns.
+Keep these archives local and never imply coverage of unobserved weeks.
+
+### 4. My Luck · dice
 
 - **Distribution:** All counts each die once. Need, Greed, Roll-off and Manual
   are filters; Roll-off is a subset of Manual. Compare the selected average
@@ -113,17 +121,6 @@ freshness available per player. Raw averages don't determine the crown.
   results never infer missing competitor counts, winners or streak order.
 - **Luck timeline:** rolling average against 50.5. Label the window size and
   restrict the chart to available history. Missing observations are not zeroes.
-
-### 4. Adventures · dungeon entrance
-
-Use the Adventure Guide as a reference. A chronological list on the left
-selects a recap on the right. Show dates and start times so two Stratholme
-runs on the same day are distinguishable. Use instance artwork if available.
-
-Lead with the instance, duration and reporting participants, then a standout
-moment, high and low rolls, streaks and a participant breakdown. A short run
-can have a great story without awarding a crown. A future **Share Recap**
-action must be deliberate; never announce results automatically.
 
 ### 5. Roll History · scroll
 

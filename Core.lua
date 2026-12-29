@@ -91,6 +91,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         addon.pruneEpicLoot(RollGodDB, now())
         local reset = addon.historySince("week", now())
         C_Timer.NewTicker(60, function()
+            addon.snapshotChampions(now())
             local current = addon.historySince("week", now())
             if current ~= reset then
                 reset = current
@@ -112,6 +113,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
     elseif event == "PLAYER_LOGOUT" then
         local run = addon.currentRun(RollGodDB)
         if run and not run.outside then run.seen = now() end
+        addon.snapshotChampions(now())
         addon.saveAccountStandings(now())
         return
     elseif event == "CHAT_MSG_ADDON" then

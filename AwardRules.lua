@@ -35,7 +35,7 @@ end
 
 catalog.titles = {
     {id = "rollGod", title = "Roll God", icon = art .. "WeeklyCrown", minimum = 1,
-        description = "Most contested Need or roll-off wins on Rare+ loot",
+        description = "Most Rare+ Need or roll-off wins",
         requirement = "Most confirmed, contested wins on Rare or better loot, from Need or verified 1–100 roll-offs. At least %d win required; equal win totals share the crown. Losses, Greed, solo rolls and ordinary /rolls do not count.",
         measure = function(row)
             local wins = row.wins or 0

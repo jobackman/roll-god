@@ -20,12 +20,13 @@ local epicReports = {
     -- A different copy from a previous evening, in a separate contest.
     {26, 18832, 2, "Molten Core", "R409.9", 91, 91, true, 2, "8056"},
     {1.2, 17063, 3, "Molten Core", "R409.9", 81, 93, false, 3, "937652"},
-    {1.5, 17103, 1, "Molten Core", "R409.9", 99, 99, true, 2, "9155"},
+    {1.5, 17103, 1, "Molten Core", "R409.9", 99, 99, true, 2, "9855"},
     {2, 18821, 4, "Molten Core", "R409.9", 68, 96, false, 4, "96857247"},
     {25, 13335, 7, "Stratholme", "D329.1", 92, 92, true, 0, ""},
-    {194, 19395, 5, "Blackwing Lair", "R469.9", 87, 100, false, 5, "0093715842", true},
+    {194, 19395, 5, "Blackwing Lair", "R469.9", 99, 100, false, 5, "0093715842", true},
     {195, 19379, 6, "Blackwing Lair", "R469.9", 97, 97, true, 9, "929188807369644830"},
-    {74, 11726, 8, "Blackrock Depths", "D230.1", 79, 79, true, 1, "44"},
+    {76, 17063, 9, "Molten Core", "R409.9", 88, 88, true, 3, "888831"},
+    {74, 11726, 8, "Blackrock Depths", "D230.1", 7, 7, true, 1, "04"},
 }
 local active, menu
 
@@ -113,13 +114,16 @@ local function build(mode)
             local me = {player, state, v, won and 3 or 1}
             local gap = (k*11+i*3)%29+1
             if k == 4 or k == 7 then gap = 0 end
-            local rival = {names[5+k%6], state, won and v-gap or v+gap, won and 0 or 2}
+            local rival = {names[1+(k+3*i)%9], state, won and v-gap or v+gap, won and 0 or 2}
             local field = small and 4 or 2+(k+i)%4
             local players = {won and me or rival, won and rival or me}
-            for j=3,field do players[j] = {names[j-1],state,math.max(1,v-gap-j),0} end
-            if field < 5 then players[#players+1] = {names[4],5,0,0} end
+            for j=3,field do
+                local index = 1+(k+3*i+j-2)%9
+                players[j] = {names[index],state,math.max(1,v-gap-j),0}
+            end
+            if field < 5 then players[#players+1] = {names[10],5,0,0} end
             addon.record(db, key, {kind = state == 0 and "Need" or "Greed", value = v,
-                players = players, handle = i*100+k, outcome = won and "win" or "loss", competitors = field,
+                instance = run.name, players = players, handle = i*100+k, outcome = won and "win" or "loss", competitors = field,
                 winning = won and v or v+gap, runner = won and v-gap or 0, tied = gap == 0,
                 at = start + k*60, item = link})
         end
@@ -157,6 +161,23 @@ local function build(mode)
         run.seen = finish
         addon.visit(db, key, finish, nil, "end")
     end
+    if not small then
+        addon.archiveFame(db.records[key], {at=now-38*86400, kind="Need", item=items[1], instance="Stratholme",
+            value=12, winning=12, competitors=3, outcome="win"})
+        for i=1,10 do
+            addon.archiveFame(db.records[key], {at=now-(38-i/2)*86400, kind="Need", item=items[3],
+                instance="Scholomance", value=50+i, winning=81, competitors=2, outcome="loss",
+                players={{names[5],0,81,2},{player,0,50+i,1}}})
+        end
+        for i=12,1,-1 do
+            local at = now-i*7*86400
+            local winner = ({1, 2, 1, 1, 1, 5, 2, 3, 5, 5, 1, 3})[i]
+            local rows = {{name=names[winner], crown=true, wins=5+i%4, losses=0},
+                {name=names[6+i%4], crown=true, losses=4, wins=0}}
+            if i == 2 then rows[3] = {name=names[3], crown=true, wins=7, losses=0} end
+            addon.noteChampions(db, key, at, rows)
+        end
+    end
     return data
 end
 
@@ -173,7 +194,7 @@ local function switch(mode)
     if mode == "off" then active = nil else active = build(mode) end
     if RollGodFrame then
         RollGodFrame.luck.selected = nil
-        RollGodFrame.adventures.selected = nil
+        RollGodFrame.hall.rivalries.selected = nil
         RollGodFrame.guild.key = nil
     end
     local f = addon.showWindow()

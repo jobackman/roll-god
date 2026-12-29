@@ -25,11 +25,15 @@ local function newer(a, b)
 end
 
 function addon.epicRows(db, key, now)
-    local rows = {}
+    local rows, expired = {}, {}
     local since, reset = addon.epicSince(now), addon.historySince("week", now)
     local cache = db.epicLoot and db.epicLoot[key]
     for id, report in pairs(cache or {}) do
-        if fresh(report, now, since) then rows[#rows + 1] = report else cache[id] = nil end
+        if fresh(report, now, since) then rows[#rows + 1] = report
+        else
+            if report.at < since then expired[#expired+1] = report end
+            cache[id] = nil
+        end
     end
     table.sort(rows, newer)
     -- A busy current lockout must not evict last week's reports.
@@ -40,8 +44,13 @@ function addon.epicRows(db, key, now)
             counts[current] = counts[current] + 1
             kept[#kept + 1] = report
         else
+            expired[#expired+1] = report
             cache[reportID(report)] = nil
         end
+    end
+    if addon.archiveEpicRecord and #expired > 0 then
+        table.sort(expired, newer)
+        for i=#expired,1,-1 do addon.archiveEpicRecord(db, key, expired[i]) end
     end
     return kept
 end

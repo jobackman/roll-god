@@ -423,6 +423,14 @@ function addon.guildRows(scope, now)
     return {}
 end
 
+function addon.snapshotChampions(now)
+    if not active then return end
+    -- At logout the live player/guild APIs may already be unavailable.
+    local rows = addon.standings(RollGodDB, active.key, active.player, active.roster, "week", now,
+        RollGodAccountDB[active.key])
+    addon.noteChampions(RollGodDB, active.key, now, rows)
+end
+
 function addon.syncCommand(arg)
     if arg == "off" then
         RollGodDB.sharing = false
