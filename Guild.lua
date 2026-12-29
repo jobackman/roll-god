@@ -127,6 +127,8 @@ end
 
 local function buildEpicLoot(view, panel, label, divider, refresh)
     local win, loss = "|cff88dd99", "|cffff9288"
+    local unnamedRecipient = "Not listed"
+    local recipientPrivacy = "Non-guild names stay private. Guildmate names may arrive separately."
     local f = CreateFrame("Frame", nil, view)
     f:SetAllPoints()
     local list = panel(f, 14, 93, 419, 406)
@@ -179,7 +181,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         local recipient = addon.epicRecipient(group.reports)
         local names, seen = {}, {}
         if recipient then names[1] = win .. recipient .. "|r"
-        elseif r.award then names[1] = "Unknown recipient" end
+        elseif r.award then names[1] = unnamedRecipient end
         for _, report in ipairs(group.reports) do
             if not recipient and not r.award and not seen[report.author] then
                 names[#names + 1] = (report.won and win or loss) .. report.author .. "|r"
@@ -196,6 +198,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
             or r.rollOff and "Roll-off" or r.award == "D" and "Greed" or "Need"
         b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at) .. "  •  " .. kind)
         b.tip = win .. "Won|r  •  " .. loss .. "Lost|r\nClick to see the contest details. Shift-click to link the item."
+        if r.award and not recipient then b.tip = b.tip .. "\n" .. recipientPrivacy end
     end
     f.scroll, f.entries = addon.scrollRows(list, 12, 67, 379, 292, 49, makeRow, updateRow)
     local heading = label(detail, "GameFontNormalLarge", 13, 14, 214)
@@ -212,11 +215,12 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     rolls.title = label(rolls, "GameFontNormal", 0, 4, 212)
     rolls.values = label(rolls, "GameFontHighlightSmall", 0, 23, 212)
     f.rolls = rolls
-    local function showRolls(r)
+    local function showRolls(r, recipient)
         if r.value == 0 then
             rolls.title:SetText("Awarded")
-            rolls.values:SetText(addon.epicRecipient({r}) or "Unknown recipient")
+            rolls.values:SetText(recipient or unnamedRecipient)
             rolls.tip = "No verified roll pool available."
+            if not recipient then rolls.tip = rolls.tip .. "\n" .. recipientPrivacy end
             return
         end
         local dice, total = addon.epicDice(r), r.opponents and r.opponents + 1
@@ -310,7 +314,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         coverage:SetText(latest.value == 0 and "Gargul confirmed this award. No verified roll pool available."
             or #chosen.reports > 1 and "Likely same contest: matching dice and time. Hover Rolls for all available dice."
             or "Hover Rolls for all available dice, or a report for its time.")
-        showRolls(latest)
+        showRolls(latest, addon.epicRecipient(chosen.reports))
         self.reportScroll:render(addon.epicParticipants(chosen.reports))
     end
     return f

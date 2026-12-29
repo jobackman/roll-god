@@ -340,10 +340,14 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         local id = "12345678901234567890:" .. (at - 180) .. ":0"
         A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2",
             "J4:" .. id .. ":18832:R409.9:S:0:0:0::Molten Core", "GUILD", sender)
-        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "JN:" .. id .. ":W00:" .. sender, "GUILD", sender)
         f.guild.epicTab:Click()
         epic.entries[5]:Click("LeftButton")
         assert(epic.entries[5].context:GetText():find("SR", 1, true))
+        assertEquals("Not listed", epic.entries[5].reporters:GetText())
+        assertEquals("Awarded", epic.rolls.title:GetText())
+        assertEquals("Not listed", epic.rolls.values:GetText())
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "JN:" .. id .. ":W00:" .. sender, "GUILD", sender)
+        f.guild.epicTab:Click()
         assertEquals("|cff88dd99" .. sender .. "|r", epic.entries[5].reporters:GetText())
         assertEquals("Awarded", epic.rolls.title:GetText())
         assertEquals(sender, epic.rolls.values:GetText())
