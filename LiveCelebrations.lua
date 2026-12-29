@@ -79,6 +79,7 @@ local function resolve(entry, deadline)
 end
 
 local function start(key, roll, id, knownQuality)
+    if roll.outcome == "solo" then return end
     local awaiting = not extremes[roll.value] and not roll.outcome and roll.handle ~= nil
     if not awaiting and not extremes[roll.value] and not isTie(roll) then return end
     local q = quality(roll, id) or knownQuality
@@ -100,6 +101,7 @@ end
 -- A roll-off is classified once, at the verified award, using the accepted 1–100 pool.
 function addon.onRollOffCelebration(key, item, recap)
     if RollGodDB.celebrations == false and RollGodDB.sharing == false then return end
+    if #recap.observed == 0 then return end
     local id = addon.itemID(item)
     if not id or id <= 0 then return end
     local value = recap.value
@@ -133,6 +135,11 @@ function addon.onCelebrationRoll(key, roll, recorded)
         -- An old record can be enriched after the fallback or after a reload; never replay it.
         local entry = pending[roll.handle]
         if entry and entry.key == key and entry.id == id and entry.roll.value == roll.value then
+            -- Cancel even if the fallback timer is due but hasn't run yet.
+            if roll.outcome == "solo" then
+                pending[roll.handle] = nil
+                return
+            end
             if entry.awaiting then
                 pending[roll.handle] = nil
                 if GetTime() - entry.started < outcomeWait then start(key, roll, id, entry.quality) end

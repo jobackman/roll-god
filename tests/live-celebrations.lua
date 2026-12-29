@@ -27,7 +27,7 @@ test("accepted live Need rolls announce once, preserve tie outcomes, and replay 
         local function final(id, win, mine, theirs, extra, item)
             local me = {playerName = player, state = 0, isSelf = true, roll = mine, isWinner = win}
             local other = {playerName = "Rival Test", state = 0, isSelf = false, roll = theirs, isWinner = not win}
-            local rolls = {me, other}
+            local rolls = theirs and {me, other} or {me}
             if extra then rolls[3] = {playerName = "Third Test", state = 0, isSelf = false, roll = theirs} end
             drop = {lootListKey = id, rollInfos = rolls, winner = win and me or other, itemHyperlink = item or rare}
             event(frame, "LOOT_HISTORY_UPDATE_DROP", 1, id)
@@ -50,6 +50,13 @@ test("accepted live Need rolls announce once, preserve tie outcomes, and replay 
         chat(6002, 1, rare, LOOT_ROLL_ROLLED_NEED, "Someone Else")
         chat(6003, 1, (rare:gsub("IQ3", "IQ2")))
         chat(6004, 1, plain)
+        drain()
+        hidden()
+        assertEquals(0, #messages)
+
+        chat(6017, 1, epic)
+        final(6017, true, 1, nil, false, epic) -- solo before the fallback
+        final(6018, true, 100) -- solo, history first
         drain()
         hidden()
         assertEquals(0, #messages)
@@ -161,7 +168,7 @@ test("accepted live Need rolls announce once, preserve tie outcomes, and replay 
         hidden()
         assertEquals(9, #messages)
         local _, record = next(RollGodDB.records)
-        assertEquals(17, record.revision)
+        assertEquals(19, record.revision)
         assertEquals(1, record.totals.Greed.count)
     end)
     if RollGodCelebrationBanner then RollGodCelebrationBanner:Hide() end
