@@ -44,9 +44,15 @@ end
 local function awardPool(entry, winner, personal)
     if type(entry.Rolls) ~= "table" then return end
     local others, seen, winning, mine = {}, {}
+    -- Other ranges and classifications stay local to the history inspector.
+    local dice = personal and {} or nil
     for _, raw in ipairs(entry.Rolls) do
         local die = snapshot(raw)
         if not die then return end
+        if dice then
+            die.classification = text(raw.classification)
+            dice[#dice+1] = die
+        end
         if die.low == 1 and die.high == 100 then
             if seen[die.player] or die.value ~= math.floor(die.value) then return end
             seen[die.player] = true
@@ -56,23 +62,23 @@ local function awardPool(entry, winner, personal)
             end
             if Gargul:playerNamesMatch(winner, die.player) then
                 if winning then return end
-                if mine == die then mine.won = true end
+                if dice then die.won = true end
                 winning = die.value
             else
                 others[#others+1] = die
             end
         end
     end
-    if winning then return winning, others, mine end
+    if winning then return winning, others, mine, dice end
 end
 
 local function observed(entry, personal)
     local winner, item = text(entry.awardedTo), text(entry.itemLink)
     local checksum, at = text(entry.checksum), number(entry.timestamp)
     if not winner or not item or not checksum or not at then return end
-    local winning, others, mine = awardPool(entry, winner, personal)
+    local winning, others, mine, dice = awardPool(entry, winner, personal)
     return {winner = winner, item = item, checksum = checksum, at = math.floor(at),
-        sr = entry.SR == true, winning = winning, others = others, mine = mine}
+        sr = entry.SR == true, winning = winning, others = others, mine = mine, dice = dice}
 end
 
 function addon.gargulHistory(now, accept, personal)

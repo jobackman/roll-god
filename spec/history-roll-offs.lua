@@ -14,12 +14,20 @@ local mine = {player = "Me", time = 999, amount = 14, min = 1, max = 100}
 local other = {player = "Other", time = 1001, amount = 93, min = 1, max = 99}
 local award = {itemLink = item, timestamp = 1038, checksum = "12345678901234567890",
     awardedTo = "Me", Rolls = {mine, other}, SR = false}
+mine.classification, other.classification = "MS", "OS"
 local history = {award}
 Gargul = {DB = {AwardHistory = history}, playerNamesMatch = function(_, a, b) return a == b end}
 local function view(now) return addon.historyRollOffs(db, "guild", now or 1200)[roll] end
 
 -- No sharing, no live association; a timestamped Gargul die still identifies the row.
 assert(view().item == item and view().result == "win" and not view().sr)
+local players, partial = addon.rollOffPlayers(roll, view())
+assert(not partial and #players == 2)
+assert(players[1][2] == "MS" and players[1][3] == 14 and players[1][4] == 3)
+assert(players[2][2] == "OS" and players[2][3] == 93 and players[2][4] == 0)
+roll.rollOff = {source = "Gargul", item = item, winner = "Me"}
+assert(view().dice and not roll.rollOff.dice)
+roll.rollOff = nil
 assert(view(1200 + 8 * 86400).result == "win")
 assert(not roll.rollOff and not roll[8] and roll[5] == 0 and not next(cache))
 mine.time = 998
@@ -57,6 +65,15 @@ assert(view(1200 + 86400).inferred and view().id == 278297 and view().sr and vie
 assert(not roll.rollOff and not roll[8] and roll[5] == 0)
 report.observed, report.winning = {Me = {14, false}, Other = {72, true}}, 72
 assert(view().winner == "Other" and view().result == "loss")
+report.dice, report.opponents = "001414", 3
+players, partial = addon.rollOffPlayers(roll, view())
+assert(partial and #players == 4 and players[1][1] == "Other" and players[1][4] == 2)
+assert(players[2][4] == 1 and players[2][3] == 14)
+assert(players[3][1] == "" and players[3][3] == 100 and players[4][3] == 14)
+report.observed.Other = nil
+players = addon.rollOffPlayers(roll, view())
+assert(players[1][1] == "" and players[1][3] == 72 and players[1][4] == 2)
+report.dice, report.opponents = nil, nil
 report.observed, report.winning = {Me = {14, true}}, 14
 for field, wrong in pairs({signature = "R2981.1", at = 998, award = "N", winning = 0,
     observed = {Other = {14, true}}}) do
@@ -99,4 +116,9 @@ end
 assert(not view(1200 + 8 * 86400).result)
 roll.rollOff.winner = "Other"
 assert(view().result == "loss" and not view().sr)
+-- A private recap omits our own die rather than the winner's.
+roll.rollOff.epic = {winning = 71, opponents = 3, dice = "717125", observed = {Other = {71, true}, Friend = {25, false}}}
+players, partial = addon.rollOffPlayers(roll, view())
+assert(partial and #players == 4 and players[1][1] == "Other" and players[1][3] == 71)
+assert(players[3][1] == "" and players[3][3] == 71 and players[4][1] == "Friend")
 print("Personal roll-off history, ambiguity and guild witness fallback passed")

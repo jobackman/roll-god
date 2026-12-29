@@ -108,7 +108,7 @@ local function breakdown(list, label)
             if p then
                 local me, won = p[4]%2 == 1, p[4] >= 2
                 cells[1]:SetText(p[1] ~= "" and p[1] or (me and "You" or "Unknown"))
-                cells[2]:SetText(choices[p[2]] or "Unknown")
+                cells[2]:SetText(type(p[2]) == "string" and p[2] or choices[p[2]] or "Unknown")
                 cells[3]:SetText(p[3] > 0 and p[3] or "—")
                 cells[4]:SetText(won and (me and "Winner  •  You" or "Winner") or me and "You" or "")
                 for _, cell in ipairs(cells) do
@@ -431,10 +431,17 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
         hint:SetText(journal and (#rows .. " entries  •  Gold results open details  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
-        local selected
+        local selected, rollOff, partial
         if journal and self.selected then
             for _, row in ipairs(rows) do
-                if row == self.selected then selected = addon.readRoll(record, row); break end
+                if row == self.selected then
+                    local roll = addon.readRoll(record, row)
+                    rollOff = rollOffs[row]
+                    if rollOff then roll.players, partial = addon.rollOffPlayers(row, rollOff) end
+                    -- An inferred match can disappear when a report expires.
+                    if roll.players then selected = roll end
+                    break
+                end
             end
         end
         if not selected then self.selected = nil end
@@ -445,10 +452,18 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         if selected then
             local players = selected.players
             self.last = math.floor((#players-1)/pageSize)*pageSize
+            self.first = math.min(self.first, self.last)
             self.detail:render(players, self.first)
-            heading:SetText(verdict(selected))
-            hint:SetText(("%d–%d of %d players  •  — means no numeric roll"):format(
-                self.first+1, math.min(self.first+pageSize, #players), #players))
+            local note = "— means no numeric roll"
+            if rollOff then
+                local title = rollOff.sr and "Soft reserve (SR)" or "Roll-off"
+                heading:SetText(title .. "  •  " .. (results[rollOff.result] or "Award unknown"))
+                note = partial and "Partial roll data" or "Gargul rolls"
+            else
+                heading:SetText(verdict(selected))
+            end
+            hint:SetText(("%d–%d of %d players  •  %s"):format(
+                self.first+1, math.min(self.first+pageSize, #players), #players, note))
         end
         local offset = selected and self.first or self.offset
         prev:SetShown(offset > 0)
@@ -472,10 +487,10 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
                 local rollOff = rollOffs[row]
                 link = rollOff and rollOff.item or roll.item
                 b.id = rollOff and rollOff.id or addon.itemID(link)
-                b.hasDetails = roll.players ~= nil
+                b.hasDetails = roll.players ~= nil or rollOff ~= nil
                 b.tip = describe(record, roll, b.id, rollOff)
                 if b.hasDetails then
-                    b.tip = b.tip .. (origin and "\nClick to return to " .. origin .. "." or selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
+                    b.tip = b.tip .. (origin and "\nClick to return to " .. origin .. "." or selected and "\nClick to return to history." or "\nClick to see recorded rolls.")
                 end
                 local ignored = addon.ignored(db, b.id)
                 if ignored then b:SetAlpha(.5) end

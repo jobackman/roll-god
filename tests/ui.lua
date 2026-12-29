@@ -118,7 +118,22 @@ test("Roll History finds linked manual dice by item, quality, result and roll-of
         assertEquals(row, first.row)
         assertEquals(link, first.itemLink)
         assert(first.tip:find("Inferred", 1, true))
-        assert(not row.rollOff)
+        local report = RollGodDB.epicLoot[key][1]
+        report.observed.Friend = {55, false}
+        report.opponents, report.dice = 2, "5555"
+        first:Click("LeftButton")
+        local detail = f.list.detail
+        assert(detail:IsShown() and not bar:IsShown())
+        assertEquals("Winner  •  You", detail.rows[1][4]:GetText())
+        assertEquals("Unknown", detail.rows[2][1]:GetText())
+        assertEquals("Friend", detail.rows[3][1]:GetText())
+        assertEquals("55", detail.rows[3][3]:GetText())
+        f.list.back:Click()
+        assert(bar:IsShown() and first.row == row and not row.rollOff and not row[13])
+        first:Click("LeftButton")
+        RollGodDB.epicLoot = nil
+        bar.reset:Click()
+        assert(not detail:IsShown() and bar:IsShown())
     end)
     C_Item.GetItemInfo = getItem
     bar.reset:Click()

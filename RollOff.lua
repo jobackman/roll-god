@@ -266,7 +266,7 @@ function addon.historyRollOffs(db, key, now)
             if mine and mine.time and item then
                 consider(mine.value, {source = "Gargul history", at = award.at, dieTime = mine.time,
                     item = award.item, id = item, winner = award.winner, sr = award.sr,
-                    result = mine.won and "win" or "loss"})
+                    dice = award.dice, mine = mine, result = mine.won and "win" or "loss"})
             end
         end, true)
     end
@@ -276,7 +276,7 @@ function addon.historyRollOffs(db, key, now)
             for name, die in pairs(report.observed or {}) do
                 if addon.isPlayer(name) then
                     consider(die[1], {source = "Guild Epic Loot", at = report.at, id = report.item,
-                        signature = report.signature, winner = addon.epicRecipient({report}),
+                        report = report, signature = report.signature, winner = addon.epicRecipient({report}),
                         sr = report.award == "S", result = die[2] and "win" or "loss"})
                 end
             end
@@ -289,9 +289,58 @@ function addon.historyRollOffs(db, key, now)
         local live = display[row]
         if award and (not live or not live.winner) then
             display[row] = award
-        elseif award and award.dieTime and award.winner == live.winner then
-            live.sr = live.sr or award.sr
+        elseif award and award.winner == live.winner and award.result == live.result then
+            if award.dieTime then live.sr = live.sr or award.sr end
+            live.dice, live.mine, live.report = award.dice, award.mine, award.report
         end
     end
     return display
+end
+
+-- Use the same player/choice/value/flags layout as the Blizzard inspector,
+-- but only on the transient view. A roll-off is decided by the award, not rank.
+function addon.rollOffPlayers(row, info)
+    local players = {}
+    local function add(name, choice, value, me, won)
+        players[#players+1] = {name or "", choice, value or 0, (me and 1 or 0) + (won and 2 or 0)}
+    end
+    if info.dice then
+        for _, die in ipairs(info.dice) do
+            local choice = die.classification
+            if choice ~= "MS" and choice ~= "OS" then choice = die.low .. "–" .. die.high end
+            add(die.player, choice, die.value, die == info.mine, die.won)
+        end
+        return players, false
+    end
+
+    local report = info.report or (row.rollOff and row.rollOff.epic)
+    local won = info.result == "win"
+    if report or info.winner then
+        add(info.winner, "Roll-off", report and report.winning or won and row[3], won, true)
+    end
+    if not won then add(nil, "Roll-off", row[3], true, false) end
+    if not report then return players, true end
+
+    -- Guild awards pack everyone except the winner. Private recaps instead
+    -- omit our own die. Consume each named opponent once, including ties.
+    local used = {}
+    local function consume(value) used[value] = (used[value] or 0) + 1 end
+    if not won then consume(info.report and row[3] or report.winning) end
+    for name, die in pairs(report.observed or {}) do
+        if not die[2] and not addon.isPlayer(name) then
+            add(name, "Roll-off", die[1], false, false)
+            consume(die[1])
+        end
+    end
+    for _, value in ipairs(addon.epicDice(report)) do
+        local n = tonumber(value)
+        if (used[n] or 0) > 0 then used[n] = used[n] - 1
+        elseif #players <= report.opponents then add(nil, "Roll-off", n, false, false) end
+    end
+    table.sort(players, function(a, b)
+        if a[4] ~= b[4] then return a[4] > b[4] end
+        if a[3] ~= b[3] then return a[3] > b[3] end
+        return a[1] < b[1]
+    end)
+    return players, true
 end
