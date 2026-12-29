@@ -52,7 +52,7 @@ local function client(index, db, account)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[123]:") or self.sent[last]:match("^V2:") do
+        while self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V2:") do
             last = last - 1
         end
         return self.sent[last]
@@ -667,6 +667,39 @@ for _, c in ipairs({underdog, gallery}) do
     assert(awardByID(awards, "storyRematch").winners[1].detail == "Won the rematch with a 24")
 end
 print("Low wins, item chases and rematches share examples without private details")
+
+-- A late login receives the weekly report, not any live celebration packets.
+do
+    local actor, viewer = client(1), client(2)
+    story(actor, 301, 1)
+    story(actor, 302, 100, "win", 100, 2)
+    local history = actor.db.records[actor.guild].history
+    history[2][11] = 1
+    actor:flush()
+    local packet = actor:lastPacket("T4")
+    assert(packet and not packet:find("Private"))
+    assert(deliver(viewer, actor:lastPacket("H"), actor.name))
+    assert(not deliver(viewer, packet:gsub(":100:0$", ":101:0"), actor.name))
+    assert(not deliver(viewer, packet:gsub(":100:0$", ":100:42"), actor.name))
+    assert(deliver(viewer, packet, actor.name))
+    for _, c in ipairs({actor, viewer}) do
+        local awards = storyAwards(c)
+        assert(awardByID(awards, "storyOne") and awardByID(awards, "storyHundred"))
+        assert(awardByID(awards, "storyShowdown").winners[1].detail == "Tied at 100 and won")
+    end
+    assert(#viewer.celebrations == 0)
+    local manual = client(1)
+    manual:roll("Manual", 99)
+    manual.db.records[manual.guild].history[1].rollOff = {item = epicLink, tie = "loss"}
+    manual:roll("Manual", 1) -- Ordinary manual rolls do not count.
+    manual:flush()
+    local late = client(2)
+    assert(deliver(late, manual:lastPacket("H"), manual.name))
+    assert(deliver(late, manual:lastPacket("T4"), manual.name))
+    local awards = storyAwards(late)
+    assert(awardByID(awards, "storyTied").winners[1].detail == "Tied at 99 and lost")
+    assert(not awardByID(awards, "storyRobbed") and not awardByID(awards, "storyOne"))
+end
 
 -- A packaged client has no development receive hook. The valid test packet
 -- must not even resolve an item or try to render a celebration on that build.

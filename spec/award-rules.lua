@@ -1,7 +1,7 @@
 -- The rules can be read and used without even a test addon namespace.
 assert(not CreateFrame and not RollGodDB)
 local rules = dofile("AwardRules.lua")
-assert(#rules.titles == 2 and #rules.regular == 14 and #rules.stories == 8)
+assert(#rules.titles == 2 and #rules.regular == 14 and #rules.stories == 11)
 
 local seen = {}
 for _, list in ipairs({rules.regular, rules.stories}) do

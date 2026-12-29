@@ -104,7 +104,7 @@ catalog.regular = {
         end},
 }
 
--- Flags and field positions are part of the T1/T2/T3 guild wire formats.
+-- Flags and field positions are part of the T1/T2/T3/T4 guild wire formats.
 catalog.stories = {
     {id = "storyCrowd", title = "Against the Crowd", icon = 132965, field = 2, minimum = 3,
         requirement = "Win a contested Need roll against at least %d other rollers. Most opponents on one win takes the award.",
@@ -119,8 +119,17 @@ catalog.stories = {
         requirement = "loses a confirmed contested Need roll with a %d or higher.",
         detail = "Lost with a %d or higher", exampleField = 5, example = "Lost with a %d"},
     {id = "storyTied", title = "Same Die, Different Fate", icon = 237285, flag = 2,
-        requirement = "matches the winning die but loses a confirmed contested Need roll.",
+        requirement = "matches the winning die but loses a confirmed contested Need roll or a verified Rare+ 1–100 roll-off.",
         detail = "Matched the winning die and lost", exampleField = 6, example = "Tied at %d and lost"},
+    {id = "storyShowdown", title = "Showdown Winner", icon = 132269, flag = 32,
+        requirement = "wins a tie on Rare or better loot in a Need roll or verified 1–100 roll-off.",
+        detail = "Won a tie", exampleField = 10, example = "Tied at %d and won"},
+    {id = "storyOne", title = "Natural 1", icon = 136129, flag = 64,
+        requirement = "rolls a 1 on Rare or better loot in a Need roll or verified 1–100 roll-off.",
+        detail = "Rolled a natural 1"},
+    {id = "storyHundred", title = "Natural 100", icon = 135907, flag = 128,
+        requirement = "rolls a 100 on Rare or better loot in a Need roll or verified 1–100 roll-off.",
+        detail = "Rolled a natural 100"},
     {id = "storyLowWin", title = "That'll Do", icon = 133786, flag = 4, target = 25,
         requirement = "wins a confirmed contested Need roll with a %d or lower.",
         detail = "Won with a %d or lower", exampleField = 7, example = "Won with a %d"},

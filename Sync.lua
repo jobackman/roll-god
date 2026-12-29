@@ -389,7 +389,7 @@ function addon.receive(channelPrefix, text, channel, sender)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
     end
-    if type(text) == "string" and text:match("^T[123]:") then
+    if type(text) == "string" and text:match("^T[1234]:") then
         local peers = RollGodDB.peers[active.key]
         return addon.acceptStories(peers and peers[name], text, now)
     end

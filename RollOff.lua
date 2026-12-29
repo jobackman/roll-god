@@ -190,7 +190,19 @@ function Source:award(award)
     if first then
         first.crown = won and 1 or 2 -- Existing award marker used by Epic Loot.
         local result = recap(found, award.winner)
-        if result and result.won and #result.values > 0 then first.contestedWin = true end
+        if result then
+            if result.won and #result.values > 0 then first.contestedWin = true end
+            -- Keep only verified story evidence, even when live banners are off.
+            if result.value == 1 or result.value == 100 then first.extreme = true end
+            if result.value == result.winning then
+                for _, other in ipairs(result.values) do
+                    if other == result.value then
+                        first.tie = result.won and "win" or "loss"
+                        break
+                    end
+                end
+            end
+        end
         if found.onResolved then found.onResolved(result) end
     end
 end

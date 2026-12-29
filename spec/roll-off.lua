@@ -1,6 +1,6 @@
 -- Exercise the adapter contract without loading Gargul, WoW or the tracer.
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "RollOff.lua"}) do
+for _, file in ipairs({"Storage.lua", "Stats.lua", "RollOff.lua", "AwardRules.lua", "StoryAwards.lua"}) do
     assert(loadfile(file))("RollGod", addon)
 end
 local now, pending = 0, {}
@@ -22,9 +22,9 @@ addon.registerRollOffSource("Unavailable", function() error("optional addon miss
 addon.initRollOffs()
 local db, count, resolved, lastRecap = {records = {}}, 0, 0, nil
 local item = "|cFF0070DD|Hitem:123|h[Ring]|h|r"
-local function manual()
+local function manual(value)
     count = count + 1
-    local roll = {at = 2000000000 + now, kind = "Manual", value = 42}
+    local roll = {at = 2000000000 + now, kind = "Manual", value = value or 42}
     assert(addon.record(db, "solo", roll) == "new")
     addon.associateManual(roll, db.records.solo, function(recap)
         resolved, lastRecap = resolved + 1, recap
@@ -168,11 +168,13 @@ local function contest(id, winner, opponents, link)
     return roll
 end
 local victory = contest(30, "Me", {100})
-assert(victory.rollOff.contestedWin)
+assert(victory.rollOff.contestedWin and victory.rollOff.tie == "win")
 a:award({item = item, id = 30, winner = "Me"}) -- replay
-assert(not contest(31, "Bob", {100}).rollOff.contestedWin)
+local defeat = contest(31, "Bob", {100})
+assert(not defeat.rollOff.contestedWin and defeat.rollOff.tie == "loss")
 assert(not contest(32, "Me", {99}).rollOff.contestedWin)
-assert(not contest(33, "Me", {100, 100}).rollOff.contestedWin) -- ambiguous pool
+local ambiguous = contest(33, "Me", {100, 100})
+assert(not ambiguous.rollOff.contestedWin and not ambiguous.rollOff.tie) -- ambiguous pool
 contest(34, "Me", {100}, "|cnIQ2:|Hitem:456|h[Green]|h|r")
 contest(35, "Me", {100}, "|Hitem:789|h[Unknown quality]|h")
 local record = db.records.solo
@@ -191,4 +193,31 @@ addon.pruneHistory(record, third.at + 31*86400)
 local archived = addon.crownStats(record, third.at + 31*86400)
 assert(#record.history == 0 and archived.all[1] == 1 and archived.all[2] == 0)
 assert(archived.week[1] == 0 and archived.today[1] == 0)
+-- Only the verified award unlocks roll-off stories, independent of banner settings.
+local function natural(id, link)
+    item = link
+    a:start({item = link, id = id})
+    local mine = die(id, true)
+    mine.value = 100
+    a:accept(mine)
+    local roll = manual(100)
+    a:accept(die(id, false))
+    return roll
+end
+local function stories(roll)
+    local awards = {}
+    addon.appendStoryAwards(awards, {{name = "Me", isPlayer = true}}, addon.storyScores(record, roll.at))
+    local byID = {}
+    for _, award in ipairs(awards) do byID[award.id] = award end
+    return byID
+end
+local green = natural(40, "|cnIQ2:|Hitem:456|h[Green]|h|r")
+a:award({item = item, id = 40, winner = "Me"})
+assert(not stories(green).storyHundred)
+local perfect = natural(41, rare)
+assert(not stories(perfect).storyHundred)
+a:award({item = item, id = 41, winner = "Me"})
+assert(stories(perfect).storyHundred and not stories(perfect).storyShowdown)
+local tied = contest(42, "Me", {100})
+assert(stories(tied).storyShowdown.winners[1].detail == "Tied at 42 and won")
 print("Roll-off source isolation, association, expiry and delayed awards passed")

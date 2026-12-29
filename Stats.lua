@@ -36,12 +36,18 @@ local rareOrBetterColors = {
     ["ff0070dd"] = true, ["ffa335ee"] = true, ["ffff8000"] = true,
     ["ffe6cc80"] = true, ["ff00ccff"] = true,
 }
-local function crownItem(record, link)
+function addon.guildRareItem(record, link, checkCache)
     local id = addon.itemID(link)
     if not id or addon.ignored(nil, id, true) then return end
     local indexed = record.byItem and record.byItem[id]
     local quality = tonumber(link:match("^|cnIQ(%d+):")) or (indexed and indexed.quality)
     local color = not quality and link:match("^|c(%x%x%x%x%x%x%x%x)|Hitem:")
+    -- Live celebrations can resolve plain links from the item cache. Crown
+    -- totals must remain reproducible from saved data alone.
+    if checkCache and not quality and not color and C_Item and C_Item.GetItemInfo then
+        local _, _, cached = C_Item.GetItemInfo(id)
+        if not issecretvalue(cached) and type(cached) == "number" then quality = cached end
+    end
     return (quality and quality >= 3) or (color and rareOrBetterColors[color:lower()])
 end
 
@@ -49,7 +55,7 @@ function addon.crownResult(record, row)
     local _, kind, _, outcome = addon.rollFields(row)
     if row.at then kind, outcome = row.kind, row.outcome end
     if kind == "Need" and (outcome == "win" or outcome == "loss")
-        and crownItem(record, row.item or addon.rowItem(record, row)) then
+        and addon.guildRareItem(record, row.item or addon.rowItem(record, row)) then
         return outcome == "win" and 1 or 2
     end
 end
@@ -58,7 +64,7 @@ function addon.crownRollOffWin(record, row)
     local link = row.rollOff
     if not link or link.contestedWin ~= true then return end
     local _, kind = addon.rollFields(row)
-    return (row.kind or kind) == "Manual" and crownItem(record, link.item)
+    return (row.kind or kind) == "Manual" and addon.guildRareItem(record, link.item)
 end
 
 function addon.crownStats(record, now, scope)

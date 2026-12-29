@@ -342,10 +342,11 @@ local spotlightGroups = {
     lootCursed = "contest", Need = "champion", Greed = "champion",
     storyCrowd = "contest", storyHot = "streak", storyCold = "streak",
     storyRobbed = "achievement", storyTied = "achievement", storyLowWin = "achievement",
+    storyShowdown = "achievement", storyOne = "dice", storyHundred = "dice",
     storyChase = "achievement", storyRematch = "achievement",
 }
-local spotlightOrder = {"lootCursed", "storyTied", "storyCrowd", "storyRematch", "storyChase", "storyLowWin", "storyCold", "storyHot", "storyRobbed",
-    "perfect", "ones", "balance", "twoHats", 4, 2, 3, "vendor", "greedOnly", "goblin", "Need", "Greed"}
+local spotlightOrder = {"lootCursed", "storyTied", "storyShowdown", "storyCrowd", "storyRematch", "storyChase", "storyLowWin", "storyCold", "storyHot", "storyRobbed",
+    "perfect", "ones", "storyHundred", "storyOne", "balance", "twoHats", 4, 2, 3, "vendor", "greedOnly", "goblin", "Need", "Greed"}
 
 function addon.featuredAwards(earned)
     local first, second, bestScore
