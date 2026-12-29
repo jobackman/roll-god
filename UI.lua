@@ -454,7 +454,7 @@ local function refresh()
     f.guild:SetShown(page == 2)
     f.list:SetShown(detail or page >= 5)
     if detail then
-        f.list:render(db, db.records[key], pages[page][1])
+        f.list:render(db, key, pages[page][1], now)
     elseif page == 1 then
         overview(f.overview, rows, stats, db, key, now)
     elseif page == 2 then
@@ -464,7 +464,7 @@ local function refresh()
     elseif page == 4 then
         f.adventures:render(key, now, db.runs, db)
     else
-        f.list:render(db, db.records[key], nil, now)
+        f.list:render(db, key, nil, now)
     end
     f.historyPeriod:SetShown(page == 5 and not f.list.selected)
     local total = 0

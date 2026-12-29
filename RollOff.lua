@@ -183,6 +183,7 @@ function Source:award(award)
     local won = false
     for _, link in ipairs(found.links) do
         link.winner = award.winner
+        if award.sr then link.sr = true end
         if found.dice[link.index].player == award.winner then won = true end
     end
     local first = found.links[1]
@@ -192,4 +193,105 @@ function Source:award(award)
         if result and result.won and #result.values > 0 then first.contestedWin = true end
         if found.onResolved then found.onResolved(result) end
     end
+end
+
+-- History-only annotations. Never feed an observed award into the live award
+-- path, statistics, or sync. Build before filtering so hidden dice still count
+-- when checking whether a match is unique in both directions.
+function addon.historyRollOffs(db, key, now)
+    local record = db.records[key]
+    local display, runs, dice = {}, {}, {}
+    if not record then return display end
+    for _, run in ipairs(db.runs or {}) do
+        if run.key == key then runs[run.id] = run end
+    end
+    for _, row in ipairs(record.history) do
+        local _, kind, value = addon.rollFields(row)
+        if kind == "Manual" then
+            local link = row.rollOff
+            if link then
+                local result
+                if link.winner then result = addon.isPlayer(link.winner) and "win" or "loss" end
+                display[row] = {item = link.item, source = link.source, winner = link.winner,
+                    result = result, sr = link.sr}
+            end
+            if runs[row[6]] then
+                local bucket = dice[value] or {}
+                dice[value] = bucket
+                bucket[#bucket + 1] = row
+            end
+        end
+    end
+    if not next(dice) or db.demo then return display end
+
+    local candidates, inferred, known = {}, {}, {}
+    local function compatible(row, award)
+        local run, original = runs[row[6]], row.rollOff
+        local elapsed = award.at - row[1]
+        if elapsed < -1 or elapsed > 3600 or row[1] < run.started or award.at < run.started
+            or award.at > (run.ended or run.outside or now) then return false end
+        if original and addon.itemID(original.item) ~= award.id then return false end
+        if award.dieTime then return math.abs(award.dieTime - row[1]) <= 1 end
+        if award.signature ~= run.signature then return false end
+        -- J4 has award time, not die time. Only infer a missing item during
+        -- a raid and close to the award, regardless of when it was relayed.
+        return original or (run.signature:match("^R") and elapsed <= 120)
+    end
+    local function consider(value, award)
+        local matches, linked = {}, {}
+        for _, row in ipairs(dice[value] or {}) do
+            if compatible(row, award) then
+                local pool = not award.dieTime and row.rollOff and linked or matches
+                pool[#pool + 1] = row
+            end
+        end
+        -- A matching item is stronger evidence than timing alone. Never
+        -- let another nearby /roll steal an already linked guild award.
+        if #linked > 0 then matches = linked end
+        local pool = not award.dieTime and #linked == 0 and inferred or candidates
+        for _, row in ipairs(matches) do
+            if pool[row] ~= nil or #matches > 1 then
+                pool[row] = false
+            else
+                award.item = award.item or (row.rollOff and row.rollOff.item)
+                award.inferred = pool == inferred
+                pool[row] = award
+            end
+        end
+    end
+    if addon.gargulHistory then
+        addon.gargulHistory(now, function(award)
+            known[award.checksum] = true
+            local mine, item = award.mine, addon.itemID(award.item)
+            if mine and mine.time and item then
+                consider(mine.value, {source = "Gargul history", at = award.at, dieTime = mine.time,
+                    item = award.item, id = item, winner = award.winner, sr = award.sr,
+                    result = mine.won and "win" or "loss"})
+            end
+        end, true)
+    end
+    for _, report in pairs(db.epicLoot and db.epicLoot[key] or {}) do
+        if (report.award == "G" or report.award == "S") and not known[report.author]
+            and report.at > now - 7 * 86400 and report.winning > 0 then
+            for name, die in pairs(report.observed or {}) do
+                if addon.isPlayer(name) then
+                    consider(die[1], {source = "Guild Epic Loot", at = report.at, id = report.item,
+                        signature = report.signature, winner = addon.epicRecipient({report}),
+                        sr = report.award == "S", result = die[2] and "win" or "loss"})
+                end
+            end
+        end
+    end
+    for row, award in pairs(inferred) do
+        if award and candidates[row] == nil then display[row] = award end
+    end
+    for row, award in pairs(candidates) do
+        local live = display[row]
+        if award and (not live or not live.winner) then
+            display[row] = award
+        elseif award and award.dieTime and award.winner == live.winner then
+            live.sr = live.sr or award.sr
+        end
+    end
+    return display
 end

@@ -6,6 +6,7 @@ lua5.1 spec/stats.lua
 lua5.1 spec/award-rules.lua
 lua5.1 spec/contests.lua
 lua5.1 spec/roll-off.lua
+lua5.1 spec/history-roll-offs.lua
 lua5.1 spec/raid-chat.lua
 lua5.1 spec/runs.lua
 lua5.1 spec/sync.lua

@@ -41,41 +41,47 @@ end
 
 -- Award history is separate from local roll attribution. Keep the award even
 -- when the winner didn't roll or the dice can't be interpreted unambiguously.
-local function awardPool(entry, winner)
+local function awardPool(entry, winner, personal)
     if type(entry.Rolls) ~= "table" then return end
-    local others, seen, winning = {}, {}
+    local others, seen, winning, mine = {}, {}
     for _, raw in ipairs(entry.Rolls) do
         local die = snapshot(raw)
         if not die then return end
         if die.low == 1 and die.high == 100 then
             if seen[die.player] or die.value ~= math.floor(die.value) then return end
             seen[die.player] = true
+            if personal and addon.isPlayer(die.player) then
+                if mine then return end
+                mine = die
+            end
             if Gargul:playerNamesMatch(winner, die.player) then
                 if winning then return end
+                if mine == die then mine.won = true end
                 winning = die.value
             else
                 others[#others+1] = die
             end
         end
     end
-    if winning then return winning, others end
+    if winning then return winning, others, mine end
 end
 
-local function observed(entry)
+local function observed(entry, personal)
     local winner, item = text(entry.awardedTo), text(entry.itemLink)
     local checksum, at = text(entry.checksum), number(entry.timestamp)
     if not winner or not item or not checksum or not at then return end
-    local winning, others = awardPool(entry, winner)
+    local winning, others, mine = awardPool(entry, winner, personal)
     return {winner = winner, item = item, checksum = checksum, at = math.floor(at),
-        sr = entry.SR == true, winning = winning, others = others}
+        sr = entry.SR == true, winning = winning, others = others, mine = mine}
 end
 
-function addon.gargulHistory(now, accept)
+function addon.gargulHistory(now, accept, personal)
     local history = Gargul and Gargul.DB and Gargul.DB.AwardHistory
     if type(history) ~= "table" then return end
+    local since = now - (personal and 30 or 7) * 86400
     for _, entry in pairs(history) do
-        if type(entry) == "table" and number(entry.timestamp) and entry.timestamp > now - 7 * 86400 then
-            local ok, result = pcall(observed, entry)
+        if type(entry) == "table" and number(entry.timestamp) and entry.timestamp > since then
+            local ok, result = pcall(observed, entry, personal)
             if ok and result then accept(result) end
         end
     end
@@ -91,7 +97,7 @@ local function award(sink, entry)
         dice[i] = die
         if Gargul:playerNamesMatch(winner, die.player) then recipient = die.player end
     end
-    if recipient then sink:award({item = item, winner = recipient, dice = dice}) end
+    if recipient then sink:award({item = item, winner = recipient, dice = dice, sr = entry.SR == true}) end
 end
 
 addon.registerRollOffSource("Gargul", function(sink)

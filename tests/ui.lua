@@ -65,6 +65,68 @@ test("tall and short panels use only the interior of the Professions card", func
     f:Hide()
 end)
 
+test("Roll History finds linked manual dice by item, quality, result and roll-off", function()
+    local saved, getItem = RollGodDB, C_Item.GetItemInfo
+    RollGodDB = {records = {}, peers = {}, sharing = false}
+    local f = openOverview()
+    local bar, first = f.list.bar, f.list.entries[1]
+    local ok, err = pcall(function()
+        local frame, player = RollGodEventFrame, GetUnitName("player", true)
+        local event = frame:GetScript("OnEvent")
+        event(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(player, 14, 1, 100))
+        local _, record = next(RollGodDB.records)
+        local row = record.history[1]
+        row.rollOff = {source = "Gargul", winner = player,
+            item = "|cnIQ4:|Hitem:278297|h[Thundercrest Pauldrons]|h|r"}
+        event(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(player, 14, 1, 100))
+        f.tabs[5]:OnMouseUp("LeftButton", true)
+        bar.reset:Click()
+        assertEquals("Manual", first.cells[2]:GetText())
+        bar:set("kind", "Roll-off")
+        assertEquals(row, first.row)
+        bar:set("kind", "Manual")
+        bar:set("query", "thundercrest")
+        bar:set("quality", 4)
+        bar:set("result", "win")
+        assertEquals(278297, first.id)
+        assertEquals("Roll-off", first.cells[2]:GetText())
+        assertEquals("Won", first.cells[4]:GetText())
+        assert(first.tip:find("Awarded to " .. player, 1, true))
+        row.rollOff.sr = true
+        bar:set("query", "278297")
+        assertEquals("SR", first.cells[2]:GetText())
+        row.rollOff.winner = "Other"
+        bar:set("result", "loss")
+        assertEquals("Roll-off", first.cells[2]:GetText())
+        assertEquals("Lost", first.cells[4]:GetText())
+        assert(not row[8] and record.totals.Manual.count == 2)
+
+        -- A guild witness supplies only an item ID, not a local hyperlink.
+        local key, link = next(RollGodDB.records), row.rollOff.item
+        C_Item.GetItemInfo = function(id)
+            if id == 278297 then return "Thundercrest Pauldrons", link, 4 end
+            return getItem(id)
+        end
+        row.rollOff, row[6] = nil, 11
+        local signature = "R2981.242"
+        RollGodDB.runs = {{key = key, id = 11, started = row[1] - 60, signature = signature}}
+        RollGodDB.epicLoot = {[key] = {{award = "G", author = "12345678901234567890", at = row[1],
+            signature = signature, winning = 14, observed = {[player] = {14, true}}, item = 278297}}}
+        bar:set("result", "win")
+        assertEquals(278297, first.id)
+        bar:set("query", "pauldrons")
+        assertEquals(row, first.row)
+        assertEquals(link, first.itemLink)
+        assert(first.tip:find("Inferred", 1, true))
+        assert(not row.rollOff)
+    end)
+    C_Item.GetItemInfo = getItem
+    bar.reset:Click()
+    f:Hide()
+    RollGodDB = saved
+    assert(ok, err)
+end)
+
 test("My Luck defaults to manual when appropriate and keeps loot categories separate", function()
     local saved = RollGodDB
     RollGodDB = {records = {}, peers = {}}

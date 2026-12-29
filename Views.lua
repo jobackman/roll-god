@@ -2,31 +2,37 @@ local _, addon = ...
 local size, historySize = 10, 8
 local results = {win = "Won", solo = "Uncontested", loss = "Lost", priority = "Need priority"}
 
-local function matches(record, row, link, id, filters)
+local function matches(record, row, link, id, filters, rollOff)
     local _, kind, _, outcome = addon.rollFields(row)
-    if filters.kind and filters.kind ~= kind then return false end
-    if filters.result and (kind == "Manual" or filters.result ~= (outcome or "unknown")) then return false end
+    if filters.kind == "Roll-off" then
+        if not rollOff then return false end
+    elseif filters.kind and filters.kind ~= kind then return false end
+    if rollOff then outcome = rollOff.result end
+    if filters.result and ((kind == "Manual" and not rollOff) or filters.result ~= (outcome or "unknown")) then return false end
     if filters.quality then
-        if kind == "Manual" then return false end
+        if kind == "Manual" and not rollOff then return false end
         local item = record.byItem and record.byItem[id]
         local quality = link and tonumber(link:match("|cnIQ(%d+):")) or (item and item.quality)
+        if rollOff and rollOff.source == "Guild Epic Loot" then quality = 4 end
         if filters.quality ~= (quality or "unknown") then return false end
     end
-    if filters.query then
+    if filters.query and not (id and tostring(id) == filters.query) then
         local name = link and (link:match("|h%[(.-)%]|h") or link)
-        if not name or not (tostring(id) == filters.query or name:lower():find(filters.query, 1, true)) then return false end
+        if not name and id then name = C_Item.GetItemInfo(id) end
+        if not name or not name:lower():find(filters.query, 1, true) then return false end
     end
     return true
 end
 
-local function history(db, record, showIgnored, filters, since)
+local function history(db, record, showIgnored, filters, since, rollOffs)
     local rows = {}
     local all = record and record.history or {}
     for i = #all, 1, -1 do
         local row = all[i]
-        local link = addon.rowItem(record, row)
-        local id = addon.itemID(link)
-        if row[1] >= since and (showIgnored or not addon.ignored(db, id)) and matches(record, row, link, id, filters) then
+        local rollOff = rollOffs[row]
+        local link = rollOff and rollOff.item or addon.rowItem(record, row)
+        local id = rollOff and rollOff.id or addon.itemID(link)
+        if row[1] >= since and (showIgnored or not addon.ignored(db, id)) and matches(record, row, link, id, filters, rollOff) then
             rows[#rows+1] = row
         end
     end
@@ -41,10 +47,18 @@ local function rules(db)
     return ids
 end
 
-local function describe(record, roll, id)
+local function describe(record, roll, id, rollOff)
     local lines = {}
     if not id then lines[1] = roll.item or "Manual roll" end
     if roll.instance or roll.zone then lines[#lines+1] = roll.instance or roll.zone end
+    if rollOff then
+        lines[#lines+1] = "Manual roll  •  " .. rollOff.source
+        if rollOff.inferred then lines[#lines+1] = "Inferred from your reported roll and award time." end
+        if rollOff.winner then lines[#lines+1] = "Awarded to " .. rollOff.winner end
+        if rollOff.sr then lines[#lines+1] = "Gargul marked the recipient as soft-reserved." end
+        if rollOff.source == "Raid chat" then lines[#lines+1] = "Item inferred from a raid request." end
+        return table.concat(lines, "\n")
+    end
     if addon.lootRollIcons[roll.kind] then lines[#lines+1] = "Choice: " .. roll.kind end
     if roll.outcome then
         lines[#lines+1] = ("%s  •  Winning roll: %d  •  %d numeric rolls"):format(results[roll.outcome], roll.winning, roll.competitors)
@@ -276,7 +290,7 @@ local function historyControls(list, label, button, divider, refresh)
         end)
         menus[#menus+1] = dropdown
     end
-    menu("kind", 189, 111, {{"All rolls"}, {"Need", "Need"}, {"Greed", "Greed"}, {"Manual", "Manual"}})
+    menu("kind", 189, 111, {{"All rolls"}, {"Need", "Need"}, {"Greed", "Greed"}, {"Manual", "Manual"}, {"Roll-off", "Roll-off"}})
     local qualities = {{"All qualities"}}
     -- Offer Poor through Epic without excluding other qualities from history.
     for i = 0, 4 do
@@ -397,7 +411,8 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     button(controls, "Ignore ID", 210, 0, 100, add)
     button(controls, "Restore defaults", 330, 0, 156, function() list.db.filters = nil; refresh() end)
     button(controls, "Back", 510, 0, 110, function() list.manage, list.offset = false, 0; refresh() end)
-    function list:render(db, record, origin, now)
+    function list:render(db, key, origin, now)
+        local record = db.records[key]
         local journal = origin ~= nil or currentPage() == 5
         self.back:SetText(origin and "Back to " .. origin or "Back to history")
         if journal then self.manage = false end
@@ -410,7 +425,8 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         local period = self.scope == "today" and "Today" or self.scope == "week" and "This Week" or "Last 30 days"
         heading:SetText(journal and "Personal rolls  •  " .. period or "Ignored items  •  Personal only")
         if general then settings:update() end
-        local rows = origin and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters, addon.historySince(self.scope, now)) or editing and rules(db) or {}
+        local rollOffs = journal and not origin and addon.historyRollOffs(db, key, now) or {}
+        local rows = origin and {self.selected} or journal and history(db, record, show:GetChecked(), self.bar.filters, addon.historySince(self.scope, now), rollOffs) or editing and rules(db) or {}
         local perPage = editing and size-1 or historySize
         self.last = math.max(0, math.floor((#rows-1)/perPage)*perPage)
         self.offset = math.min(self.last, self.offset)
@@ -453,10 +469,11 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
             local cells = {filtered and "No matching rolls." or "Nothing recorded yet."}
             if row and journal then
                 local roll = addon.readRoll(record, row)
-                link = roll.item
-                b.id = addon.itemID(link)
+                local rollOff = rollOffs[row]
+                link = rollOff and rollOff.item or roll.item
+                b.id = rollOff and rollOff.id or addon.itemID(link)
                 b.hasDetails = roll.players ~= nil
-                b.tip = describe(record, roll, b.id)
+                b.tip = describe(record, roll, b.id, rollOff)
                 if b.hasDetails then
                     b.tip = b.tip .. (origin and "\nClick to return to " .. origin .. "." or selected and "\nClick to return to history." or "\nClick to see everyone’s rolls.")
                 end
@@ -467,8 +484,13 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
                 end
                 local icon = addon.lootRollIcons[roll.kind]
                 local choice = icon and ("|T%s:18:18|t"):format(icon) or roll.kind
-                cells = {roll.item or roll.instance or roll.zone or "Manual roll", choice,
-                    roll.value > 0 and roll.value or "—", results[roll.outcome] or (roll.kind == "Manual" and "" or "—"), date("%b %d %H:%M", roll.at)}
+                local result = results[roll.outcome] or (roll.kind == "Manual" and "" or "—")
+                if rollOff then
+                    choice = rollOff.sr and rollOff.result == "win" and "SR" or "Roll-off"
+                    result = results[rollOff.result] or "—"
+                end
+                cells = {link or roll.instance or roll.zone or "Manual roll", choice,
+                    roll.value > 0 and roll.value or "—", result, date("%b %d %H:%M", roll.at)}
             elseif row and editing then
                 b.id = row
                 local ignored = addon.ignored(db, row)
