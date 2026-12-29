@@ -192,6 +192,15 @@ function Source:award(award)
         local result = recap(found, award.winner)
         if result then
             if result.won and #result.values > 0 then first.contestedWin = true end
+            -- Only model equal odds for a single, comparable pool with a top-die award.
+            if #result.values > 0 then
+                first.contested = true
+                local best = math.max(unpack(result.values))
+                if not award.sr and #result.values + 1 == #found.dice
+                    and result.winning == math.max(best, result.value) then
+                    first.field, first.best = #found.dice, best
+                end
+            end
             -- Keep only verified story evidence, even when live banners are off.
             if result.value == 1 or result.value == 100 then first.extreme = true end
             if result.value == result.winning then
@@ -223,7 +232,7 @@ function addon.historyRollOffs(db, key, now)
             local link = row.rollOff
             if link then
                 local result
-                if link.winner then result = addon.isPlayer(link.winner) and "win" or "loss" end
+                if link.winner then result = (link.crown == 1 or not link.crown and addon.isPlayer(link.winner)) and "win" or "loss" end
                 display[row] = {item = link.item, source = link.source, winner = link.winner,
                     result = result, sr = link.sr}
             end
@@ -328,10 +337,14 @@ function addon.rollOffPlayers(row, info)
     local report = info.report or (row.rollOff and row.rollOff.epic)
     local won = info.result == "win"
     if report or info.winner then
-        add(info.winner, "Roll-off", report and report.winning or won and row[3], won, true)
+        add(info.winner, "Roll-off", report and report.winning or won and row[3] or (row.rollOff and row.rollOff.best), won, true)
     end
     if not won then add(nil, "Roll-off", row[3], true, false) end
-    if not report then return players, true end
+    if not report then
+        local link = row.rollOff
+        if won and link and link.best then add(nil, "Roll-off", link.best, false, false) end
+        return players, not (link and link.field == 2)
+    end
 
     -- Guild awards pack everyone except the winner. Private recaps instead
     -- omit our own die. Consume each named opponent once, including ties.

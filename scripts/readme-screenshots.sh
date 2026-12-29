@@ -20,7 +20,7 @@ render overview 1
 render guild 2
 render guild-awards 2 'f.guild.awardsTab:Click()'
 render my-luck 3
-render competition 3 'f.luck.competitionTab:Click()'
+render competition 3 'f.luck.oddsTab:Click()'
 render loot 3 'f.luck.lootTab:Click()'
 render adventures 4 'f.adventures.lootTab:Click()'
 render roll-history 5 'f.historyPeriod:GetTabButton(1):Click()'

@@ -149,6 +149,8 @@ local function add(totals, kind, value)
     streak(s, value)
 end
 
+addon.addDie = add
+
 local function accumulate(totals, kind, value)
     add(totals, kind, value)
     if kind ~= "Manual" then add(totals, "Loot", value) end

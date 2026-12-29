@@ -98,6 +98,7 @@ function addon.pruneHistory(record, now)
         if (row.at or row[1]) >= oldest then
             addon.appendRoll(kept, row.at and row or addon.readRoll(record, row))
         else
+            if addon.archiveLuck then addon.archiveLuck(record, row) end
             local result = addon.crownResult(record, row)
             if result then
                 local archive = record.rareNeedArchive or {0, 0}

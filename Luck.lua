@@ -1,15 +1,10 @@
 local _, addon = ...
-local kinds = {"Loot", "Need", "Greed", "Manual"}
+local kinds = {"All", "Need", "Greed", "Roll-off", "Manual"}
 local descriptions = {
-    Loot = "Need and Greed combined", Need = "Need rolls only",
-    Greed = "Greed rolls only", Manual = "Standard 1–100 rolls only",
+    All = "Need, Greed and manual dice, counted once each.", Need = "Need rolls only.",
+    Greed = "Greed rolls only.", Manual = "All standard 1–100 rolls, including roll-offs.",
+    ["Roll-off"] = "Manual dice linked to items, including raid chat labels. Not all have confirmed awards.",
 }
-
-local function standing(rows)
-    for _, row in ipairs(rows) do
-        if row.isPlayer and row.rank then return "Crown rank #" .. row.rank end
-    end
-end
 
 local function hover(bin)
     GameTooltip:SetOwner(bin, "ANCHOR_RIGHT")
@@ -19,7 +14,9 @@ local function hover(bin)
 end
 
 local function buildChart(p, label)
-    p.title = label(p, "GameFontNormalLarge", 19, 16, 300)
+    p.title = label(p, "GameFontNormalLarge", 19, 12, 300)
+    p.percent = label(p, "GameFontHighlight", 19, 34, 625)
+    p.percent:SetTextColor(.93,.79,.53)
     p.expected = label(p, "GameFontHighlight", 300, 19, 340, "RIGHT")
     p.empty = label(p, "GameFontDisable", 12, 100, 640, "CENTER")
     p.bins = {}
@@ -57,14 +54,18 @@ local function buildChart(p, label)
     p.expected:SetTextColor(.68, .87, .96)
 end
 
-local function drawChart(p, kind, s, rows)
-    local rank = kind == "Loot" and standing(rows)
-    p.title:SetText(kind .. " roll distribution" .. (rank and "  •  " .. rank or ""))
+local function drawChart(p, kind, s)
+    p.title:SetText(kind == "All" and "All rolls" or kind .. " roll distribution")
     p.empty:SetShown(not s)
-    p.empty:SetText("No " .. kind:lower() .. " rolls this period.")
+    p.empty:SetText(kind == "All" and "No rolls this period." or "No " .. kind:lower() .. " rolls this period.")
+    if s then
+        local pct = addon.luckPercent(s.count, s.sum)
+        local text = pct < .1 and "under 0.1%" or pct > 99.9 and "over 99.9%" or ("about %.1f%%"):format(pct)
+        p.percent:SetText("Your average beats " .. text .. " of random sets of " .. s.count .. (s.count == 1 and " roll." or " rolls."))
+    else p.percent:SetText("") end
     p.expected:SetText(s and ("Expected per range: %.1f"):format(s.count / 10) or "")
     -- Use one zero-based scale for all ten bins and the uniform expectation.
-    local scale = s and 112 / math.max(unpack(s.bins)) or 0
+    local scale = s and 100 / math.max(unpack(s.bins)) or 0
     local expected = s and scale * s.count / 10 or 0
     p.marker:SetShown(s ~= nil)
     p.marker:SetPoint("CENTER", p, "TOP", 0, -175 + expected)
@@ -90,174 +91,184 @@ local function periodLabel(scope)
     return scope == "all" and "Last 30 days" or scope == "today" and "Today" or "This Week"
 end
 
-local function storyItem(b, row, tip)
-    b.row = row and row[13] and row or nil
-    b.tip = tip
-    if b.row then b.tip = tip .. "\nClick for contest details." end
+local function rate(w, n)
+    return n > 0 and ("%.1f%%"):format(100*w/n) or "—"
 end
 
-local function buildCompetition(parent, panel, label, divider, openContest, refresh)
+local function buildOdds(parent, panel, label, divider, openContest, refresh)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
-    local rate = panel(f, 14, 93, 220, 121)
-    rate.tip = "Wins divided by contested wins and losses. Unknown outcomes, uncontested wins and priority losses are excluded."
-    label(rate, "GameFontNormalLarge", 5, 16, 210, "CENTER"):SetText("Contested win rate")
-    f.rate = label(rate, "GameFontHighlightHuge", 5, 45, 210, "CENTER")
-    f.rate:SetTextColor(1, .82, .35)
-    f.count = label(rate, "GameFontHighlight", 5, 86, 210, "CENTER")
-    local totals = panel(f, 238, 93, 440, 121)
-    local function total(key, title, x, y)
-        label(totals, "GameFontNormal", x, y, 143):SetText(title)
-        f[key] = label(totals, "GameFontHighlightLarge", x+143, y-2, 48, "RIGHT")
+    f.cards, f.groups, f.stories = {}, {}, {}
+    for i, title in ipairs({"Actual wins","Expected wins","Luck surplus"}) do
+        local p = panel(f, 14+(i-1)*223, 93, 218, 86)
+        label(p,"GameFontNormal",5,11,208,"CENTER"):SetText(title)
+        p.value = label(p,"GameFontHighlightHuge",5,29,208,"CENTER")
+        p.note = label(p,"GameFontHighlightSmall",5,60,208,"CENTER")
+        p.tip = "Only confirmed contests with comparable dice and a known field. Each of N rollers has a 1/N chance. Expected wins add those chances together."
+        f.cards[i] = p
     end
-    total("win", "Contested wins", 18, 24)
-    total("loss", "Contested losses", 230, 24)
-    divider(totals, 57, 412)
-    total("solo", "Uncontested wins", 18, 81)
-    total("priority", "Lost to Need", 230, 81)
-    totals.tip = "Lost to Need counts Greed choices blocked by Need before a numeric roll."
-
-    local highlights = panel(f, 14, 218, 664, 281)
-    label(highlights, "GameFontNormalLarge", 21, 17, 300):SetText("Competition highlights")
-    f.period = label(highlights, "GameFontHighlightSmall", 294, 19, 205, "RIGHT")
-    local filter = CreateFrame("DropdownButton", nil, highlights, "WowStyle1DropdownTemplate")
-    filter:SetPoint("TOPRIGHT", -20, -11)
-    filter:SetWidth(132)
-    filter:SetupMenu(function(_, root)
-        for _, option in ipairs({{"All rolls"}, {"Need", "Need"}, {"Greed", "Greed"}}) do
-            root:CreateRadio(option[1], function() return f.kind == option[2] end,
-                function() f.kind = option[2]; refresh() end)
+    local tablePanel = panel(f,14,183,664,164)
+    label(tablePanel,"GameFontNormalLarge",20,12,300):SetText("Wins by field size")
+    local filter = CreateFrame("DropdownButton",nil,tablePanel,"WowStyle1DropdownTemplate")
+    filter:SetPoint("TOPRIGHT",-18,-6)
+    filter:SetWidth(135)
+    filter:SetupMenu(function(_,root)
+        for _, name in ipairs({"All rolls","Need","Greed","Roll-off"}) do
+            local kind = name ~= "All rolls" and name or nil
+            root:CreateRadio(name,function() return f.kind == kind end,function() f.kind = kind; refresh() end)
         end
     end)
-    divider(highlights, 44, 626)
-    local function story(key, title, y)
-        label(highlights, "GameFontNormal", 22, y+10, 141):SetText(title)
-        local b = CreateFrame("Button", nil, highlights)
-        b:SetPoint("TOPLEFT", 164, -y)
-        b:SetSize(298, 36)
-        addon.itemButton(b, nil, openContest)
-        b.item = label(b, "GameFontHighlight", 0, 7, 251)
-        b.kind = label(b, "GameFontHighlightSmall", 251, 11, 47, "RIGHT")
-        b.score = label(highlights, "GameFontHighlight", 465, y+10, 100, "RIGHT")
-        b.margin = label(highlights, "GameFontNormal", 570, y+10, 71, "RIGHT")
-        function b:update(entry)
-            local roll = entry and entry.roll
-            local link = roll and roll.item
-            local display = addon.itemDisplay(self, link, addon.itemID(link), 22)
-            self.item:SetText(display or (roll and "Loot" or "—"))
-            self.kind:SetText(roll and roll.kind or "")
-            self.score:SetText(roll and (roll.value .. " vs " .. (key == "close" and roll.winning or roll.runner)) or "")
-            self.margin:SetText(entry and (entry.gap == 0 and "Tie" or (key == "close" and "−" or "+") .. entry.gap) or "")
-            if not entry or entry.gap == 0 then self.margin:SetTextColor(1, .82, .35)
-            elseif key == "close" then self.margin:SetTextColor(.94, .54, .48)
-            else self.margin:SetTextColor(.57, .83, .52) end
-            storyItem(self, entry and entry.row, roll and (roll.kind .. "  •  " .. date("%b %d %H:%M", roll.at)))
-        end
-        f[key] = b
+    local function columns(y,font)
+        local cells = {label(tablePanel,font,21,y,135)}
+        for i,x in ipairs({238,350,490,641}) do cells[i+1] = label(tablePanel,font,x-110,y,110,"RIGHT") end
+        return cells
     end
-    story("close", "Closest defeat", 54)
-    story("narrow", "Narrowest win", 96)
-    story("wide", "Biggest win", 138)
-    divider(highlights, 186, 626)
-    label(highlights, "GameFontNormal", 22, 204, 230):SetText("Tied for first")
-    label(highlights, "GameFontNormal", 271, 204, 364):SetText("Most losses to")
-    f.ties = label(highlights, "GameFontHighlightLarge", 22, 231, 234)
-    f.rival = label(highlights, "GameFontHighlightLarge", 271, 231, 365)
-    function f:render(s, scope)
-        self.rate:SetText(s.count > 0 and ("%.1f%%"):format(100*s.win/s.count) or "—")
-        self.count:SetText("Need + Greed  •  " .. s.count .. (s.count == 1 and " contest" or " contests"))
-        for _, key in ipairs({"win", "loss", "solo", "priority"}) do self[key]:SetText(s[key]) end
+    local header = columns(40,"GameFontNormal")
+    for i,t in ipairs({"Opponents","Contests","Wins","Win rate","Expected rate"}) do header[i]:SetText(t) end
+    divider(tablePanel,58,626)
+    for i=1,4 do
+        local cells = columns(44+i*22,"GameFontHighlight")
+        cells[1]:SetText(i == 4 and "4+" or i)
+        f.groups[i] = cells
+    end
+    local p = panel(f,14,351,664,148)
+    label(p,"GameFontNormalLarge",20,12,300):SetText("Memorable rolls")
+    f.period = label(p,"GameFontHighlightSmall",350,16,291,"RIGHT")
+    divider(p,35,626)
+    f.empty = label(p,"GameFontDisable",20,79,624,"CENTER")
+    for i=1,3 do
+        local b = CreateFrame("Button",nil,p)
+        b:SetSize(628,34)
+        b:SetPoint("TOPLEFT",18,-41-(i-1)*34)
+        b:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+        addon.itemButton(b,nil,openContest)
+        b.title = label(b,"GameFontNormal",3,10,140)
+        b.item = label(b,"GameFontHighlight",144,6,252)
+        b.kind = label(b,"GameFontHighlightSmall",398,11,65,"RIGHT")
+        b.score = label(b,"GameFontHighlight",465,10,94,"RIGHT")
+        b.result = label(b,"GameFontHighlight",561,10,62,"RIGHT")
+        f.stories[i] = b
+    end
+    function f:render(s,scope)
+        local t = s.total
+        local n, delta = t.contests, t.wins-t.sum
+        self.cards[1].value:SetText(n > 0 and t.wins or "—")
+        self.cards[1].note:SetText(n .. (n == 1 and " eligible contest" or " eligible contests"))
+        self.cards[2].value:SetText(n > 0 and ("%.1f"):format(t.sum) or "—")
+        self.cards[2].note:SetText("Based on field size")
+        local surplus = self.cards[3]
+        if math.abs(delta) < .05 then delta = 0 end
+        surplus.value:SetText(n > 0 and (delta == 0 and "0.0" or ("%+.1f"):format(delta)) or "—")
+        surplus.value:SetTextColor(delta < 0 and 1 or .64,delta < 0 and .54 or .9,.56)
+        surplus.note:SetText(delta > 0 and "Above expected" or delta < 0 and "Below expected" or "Actual minus expected")
+        for i,cells in ipairs(self.groups) do
+            local g = s.groups[i]
+            cells[2]:SetText(g and g.contests or "—")
+            cells[3]:SetText(g and g.wins or "—")
+            cells[4]:SetText(g and rate(g.wins,g.contests) or "—")
+            cells[5]:SetText(g and rate(g.sum,g.contests) or "—")
+        end
         self.period:SetText(periodLabel(scope))
-        for _, key in ipairs({"close", "narrow", "wide"}) do self[key]:update(s[key]) end
-        self.ties:SetText(("%d won  •  %d lost"):format(s.tiesWon, s.tiesLost))
-        local names = table.concat(s.rivals, ", ")
-        self.rival:SetText(s.most > 0 and ((#s.rivals > 1 and (#s.rivals .. " players") or names)
-            .. "  •  " .. s.most .. (#s.rivals > 1 and " each" or "")) or "—")
-        highlights.tip = #s.rivals > 1 and ("Shared by " .. names) or nil
+        self.empty:SetText(n == 0 and "No eligible contests yet." or "No standout rolls in this period.")
+        self.empty:SetShown(#s.highlights == 0)
+        for i,b in ipairs(self.stories) do
+            local entry = s.highlights[i]
+            b:SetShown(entry ~= nil)
+            b.row = entry and entry.row
+            if entry then
+                local link = entry.link
+                local item = addon.itemDisplay(b,link,addon.itemID(link),22)
+                b.item:SetText(entry.player or item or "Loot")
+                b.title:SetText(entry.title)
+                b.kind:SetText(entry.kind)
+                b.score:SetText(entry.detail)
+                b.result:SetText(entry.won and "|cff9fe08bWon|r" or "|cffff9485Lost|r")
+                b.tip = date("%b %d %H:%M", b.row[1])
+                if entry.player then b.tip = entry.player .. "’s head-to-head record against you.\n" .. b.tip end
+                if not b.row[13] and not b.row.rollOff then b.row = nil end
+            end
+        end
     end
     return f
 end
 
-local function buildLoot(parent, panel, label, divider, openContest)
-    local f = CreateFrame("Frame", nil, parent)
+local function buildLoot(parent,panel,label,divider,openContest)
+    local f = CreateFrame("Frame",nil,parent)
     f:SetAllPoints()
-    local tablePanel = panel(f, 14, 93, 664, 202)
-    tablePanel.tip = "Rolls and averages include all numeric Need and Greed rolls. Wins and win rate use only confirmed contested results."
-    local function columns(parent, y, font)
-        local cells = {label(parent, font, 22, y, 150)}
-        for i, x in ipairs({238, 336, 445, 532, 640}) do
-            cells[i+1] = label(parent, font, x-90, y, 90, "RIGHT")
+    local qualities = {0,1,2,3,4,5,6,7,8,"unknown"}
+    local types = {"Need","Greed","Roll-off"}
+    local function grid(y,height,title,keys)
+        local p = panel(f,14,y,664,height)
+        p.tip = "Averages include numeric rolls. Win rates use confirmed contested outcomes only. Older totals may lack per-type results."
+        local function columns(parent,y,font)
+            local cells = {label(parent,font,22,y,142)}
+            for i,x in ipairs({238,336,445,532,640}) do cells[i+1] = label(parent,font,x-88,y,88,"RIGHT") end
+            return cells
         end
-        return cells
-    end
-    local header = columns(tablePanel, 18, "GameFontNormal")
-    for i, title in ipairs({"Item quality", "Rolls", "Average", "Contests", "Wins", "Win rate"}) do
-        header[i]:SetText(title)
-    end
-    divider(tablePanel, 40, 624)
-    f.rows = {}
-    local qualities = {0, 1, 2, 3, 4, 5, 6, 7, 8, "unknown"}
-    for _, quality in ipairs(qualities) do
-        local row = CreateFrame("Frame", nil, tablePanel)
-        row:SetSize(664, 15)
-        local cells = columns(row, 0, "GameFontHighlight")
-        cells.row = row
-        local color = ITEM_QUALITY_COLORS[quality]
-        local name = _G["ITEM_QUALITY" .. quality .. "_DESC"]
-        cells[1]:SetText(color and name and (color.hex .. name .. "|r") or "Unknown")
-        f.rows[quality] = cells
-    end
-    local stories = panel(f, 14, 299, 664, 200)
-    label(stories, "GameFontNormalLarge", 22, 16, 300):SetText("Loot stories")
-    f.period = label(stories, "GameFontHighlightSmall", 340, 20, 300, "RIGHT")
-    divider(stories, 43, 624)
-    local function story(key, title, y, unit, empty, help)
-        label(stories, "GameFontNormal", 22, y+10, 143):SetText(title)
-        local b = CreateFrame("Button", nil, stories)
-        b:SetSize(474, 36)
-        b:SetPoint("TOPLEFT", 166, -y)
-        addon.itemButton(b, nil, openContest)
-        b.item = label(b, "GameFontHighlight", 0, 7, 333)
-        b.count = label(b, "GameFontHighlight", 335, 10, 139, "RIGHT")
-        function b:update(record, entry)
-            local row = entry and entry.row
-            local link = row and addon.rowItem(record, row)
-            local display = addon.itemDisplay(self, link, addon.itemID(link), 22)
-            self.item:SetText(display or empty)
-            self.item:SetAlpha(display and 1 or .58)
-            self.count:SetText(entry and (entry.count .. " " .. unit .. (entry.count == 1 and "" or key == "chasing" and "es" or "s")) or "")
-            storyItem(self, row, help)
+        local header = columns(p,15,"GameFontNormal")
+        for i,t in ipairs({title,"Rolls","Average","Contests","Wins","Win rate"}) do header[i]:SetText(t) end
+        divider(p,36,624)
+        local rows = {}
+        for _,key in ipairs(keys) do
+            local row = CreateFrame("Button",nil,p)
+            row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+            local cells = columns(row,0,"GameFontHighlight")
+            cells.row = row
+            local color = ITEM_QUALITY_COLORS[key]
+            local name = _G["ITEM_QUALITY"..key.."_DESC"]
+            row.key = key
+            row.title = color and name or (key == "unknown" and "Unknown" or tostring(key))
+            cells[1]:SetText(color and name and color.hex..name.."|r" or row.title)
+            row:SetScript("OnClick",function(self) if self.entries then openContest(self) end end)
+            row:SetScript("OnEnter",function(self)
+                GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+                GameTooltip:SetText(self.title)
+                GameTooltip:AddLine(p.tip,1,1,1,true)
+                GameTooltip:AddLine(self.entries and "Click for retained roll details." or "No retained details.",1,.82,.35)
+                GameTooltip:Show()
+            end)
+            row:SetScript("OnLeave",function() GameTooltip:Hide() end)
+            rows[key] = cells
         end
-        f[key] = b
-    end
-    story("most", "Most contested", 55, "contest", "No repeated contests.",
-        "At least two contested Need or Greed rolls for the same item.")
-    story("chasing", "Still chasing", 102, "Need loss", "No repeated Need losses.",
-        "At least two contested Need losses with no win or unresolved roll. Winning on Greed ends the chase.")
-    story("finally", "Finally yours", 149, "Need attempt", "No comeback wins yet.",
-        "A contested Need win after one or more Need losses. Greed losses do not count.")
-    function f:render(record, s, scope)
-        local visible = 0
-        for _, key in ipairs(qualities) do
-            local show = key == 2 or key == 3 or key == 4 or s.qualities[key] ~= nil
-            self.rows[key].row:SetShown(show)
-            if show then visible = visible + 1 end
-        end
-        local step, index = 150 / visible, 0
-        for _, key in ipairs(qualities) do
-            local cells, q = self.rows[key], s.qualities[key]
-            if cells.row:IsShown() then
-                cells.row:SetPoint("TOPLEFT", 0, -36 - step*(index + .5))
-                index = index + 1
+        local function update(data,entries)
+            local visible = 0
+            for _,key in ipairs(keys) do
+                local show = keys == types or key == 2 or key == 3 or key == 4 or data[key] ~= nil
+                rows[key].row:SetShown(show)
+                if show then visible = visible+1 end
             end
-            cells[2]:SetText(q and q.count or "—")
-            cells[3]:SetText(q and ("%.1f"):format(q.sum/q.count) or "—")
-            cells[4]:SetText(q and q.contests or "—")
-            cells[5]:SetText(q and q.wins or "—")
-            cells[6]:SetText(q and q.contests > 0 and ("%.1f%%"):format(100*q.wins/q.contests) or "—")
+            local step, index = (height-50)/visible,0
+            for _,key in ipairs(keys) do
+                local cells,q = rows[key],data[key]
+                local row = cells.row
+                row.entries = entries[key]
+                if row:IsShown() then
+                    row:SetSize(664,step)
+                    row:SetPoint("TOPLEFT",0,-41-step*index)
+                    for _,cell in ipairs(cells) do
+                        local _,_,_,x = cell:GetPoint()
+                        cell:SetPoint("TOPLEFT",x,7-step/2)
+                    end
+                    index = index+1
+                end
+                cells[2]:SetText(q and q.count or "—")
+                cells[3]:SetText(q and ("%.1f"):format(q.sum/q.count) or "—")
+                cells[4]:SetText(q and q.contests or "—")
+                cells[5]:SetText(q and q.wins or "—")
+                cells[6]:SetText(q and rate(q.wins,q.contests) or "—")
+            end
         end
-        self.period:SetText(periodLabel(scope))
-        for _, key in ipairs({"most", "chasing", "finally"}) do self[key]:update(record, s[key]) end
+        return rows,update
+    end
+    local updateQuality,updateTypes
+    f.rows,updateQuality = grid(93,201,"Item quality",qualities)
+    f.types,updateTypes = grid(298,154,"Roll type",types)
+    local insight = panel(f,14,456,664,43)
+    f.insight = label(insight,"GameFontNormal",14,14,636,"CENTER")
+    function f:render(s)
+        updateQuality(s.qualities,s.rows)
+        updateTypes(s.types,s.rows)
+        self.insight:SetText(s.insight)
     end
     return f
 end
@@ -267,20 +278,20 @@ function addon.buildLuck(parent, panel, label, divider, refresh, openContest)
     view:SetAllPoints()
     local distribution = CreateFrame("Frame", nil, view)
     distribution:SetAllPoints()
-    view.competition = buildCompetition(view, panel, label, divider, openContest, refresh)
+    view.odds = buildOdds(view, panel, label, divider, openContest, refresh)
     view.loot = buildLoot(view, panel, label, divider, openContest)
     local tab = addon.sectionTabs(view, label, refresh)
     view.section = "Distribution"
     view.distributionTab = tab("Distribution", 124, 101)
-    view.competitionTab = tab("Competition", 227, 105)
-    view.lootTab = tab("Loot", 334, 61)
+    view.oddsTab = tab("Odds", 227, 65)
+    view.lootTab = tab("Loot", 294, 61)
     view.cards = {}
     for i, kind in ipairs(kinds) do
-        local card = panel(distribution, 14 + (i-1)*167, 93, 163, 91)
-        card.tip = descriptions[kind] .. "\nAverage of all matching rolls in this period."
-        label(card, "GameFontNormal", 4, 12, 155, "CENTER"):SetText(kind)
-        card.average = label(card, "GameFontHighlightHuge", 4, 32, 155, "CENTER")
-        card.count = label(card, "GameFontHighlightSmall", 4, 64, 155, "CENTER")
+        local card = panel(distribution, 14 + (i-1)*133.6, 93, 129.6, 91)
+        card.tip = descriptions[kind] .. "\nAverage of matching rolls. A dash means no data or unavailable roll order."
+        label(card, "GameFontNormal", 4, 12, 121, "CENTER"):SetText(kind)
+        card.average = label(card, "GameFontHighlightHuge", 4, 32, 121, "CENTER")
+        card.count = label(card, "GameFontHighlightSmall", 4, 64, 121, "CENTER")
         card.select = CreateFrame("Button", nil, card)
         card.select:SetAllPoints()
         card.select:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
@@ -307,26 +318,27 @@ function addon.buildLuck(parent, panel, label, divider, refresh, openContest)
     view.cold = record(3, "Longest cold streak", 135846)
     view.hot.note:SetText("In a row above 75")
     view.cold.note:SetText("In a row below 25")
-    function view:render(stats, rows, db, record, scope, now)
+    function view:render(stats, db, record, scope, now)
         distribution:SetShown(self.section == "Distribution")
-        self.competition:SetShown(self.section == "Competition")
+        self.odds:SetShown(self.section == "Odds")
         self.loot:SetShown(self.section == "Loot")
         self.distributionTab:update()
-        self.competitionTab:update()
+        self.oddsTab:update()
         self.lootTab:update()
         if self.section == "Loot" then
-            self.loot:render(record, addon.lootStats(db, record, scope, now), scope)
+            self.loot:render(addon.personalLuck(db,record,stats,scope,now))
             return
-        elseif self.section == "Competition" then
-            self.competition:render(addon.contestStats(db, record, scope, now, self.competition.kind), scope)
+        elseif self.section == "Odds" then
+            self.odds:render(addon.personalLuck(db,record,stats,scope,now,self.odds.kind),scope)
             return
         end
-        local kind = self.selected or (not stats.Loot and stats.Manual and "Manual" or "Loot")
+        stats = addon.distribution(db,record,stats,scope,now)
+        local kind = self.selected or "All"
         for name, card in pairs(self.cards) do
             local data = stats[name]
             local count = data and data.count or 0
             card.average:SetText(data and ("%.1f"):format(data.sum / count) or "—")
-            card.count:SetText(data and ("Average  •  " .. count .. (count == 1 and " roll" or " rolls")) or "No rolls")
+            card.count:SetText(data and (count .. (count == 1 and " roll" or " rolls")) or "No rolls")
             if name == kind then
                 card:SetBackdropBorderColor(1, .85, .27)
                 card.average:SetTextColor(1, .82, 0)
@@ -336,7 +348,7 @@ function addon.buildLuck(parent, panel, label, divider, refresh, openContest)
             end
         end
         local s = stats[kind]
-        drawChart(self.chart, kind, s, rows)
+        drawChart(self.chart, kind, s)
         self.range.value:SetText(s and s.min and (s.min .. " – " .. s.max) or "—")
         self.range.note:SetText(s and ("1s: %d    100s: %d"):format(s.ones, s.hundreds) or "Lowest to highest")
         self.hot.value:SetText(s and s.bestHot or "—")

@@ -56,7 +56,7 @@ among the last 20 eligible loot rolls in the selected period (a one-point
 margin or a win after three contested losses), or an active hot streak if
 there's no standout contest. Show up to five rolls oldest to newest, each
 paired with the native Need dice or Greed coin, or a quiet empty state. All Time uses the last 30 days of retained detail. Link to the
-Loot distribution in My Luck without changing the selected period.
+All rolls in My Luck without changing the selected period.
 
 ```text
  (portrait)                 Roll God                         [X]
@@ -99,26 +99,18 @@ freshness available per player. Raw averages don't determine the crown.
 
 ### 3. My Luck · dice
 
-Lead with roll count, average and relevant rank. Follow with **one** large
-visualization and compact personal records and streaks below. Let the player
-switch between Loot, Need, Greed and Manual. Never carry a loot rank into a
-manual-roll view.
-
-Use three subtabs rather than squeezing them all onto one page:
-
-- **Distribution:** ten textured bars for 1–10 through 91–100. Start at zero.
-  Mark the expected count (total ÷ 10); show range, count and percentage on hover.
-- **Competition:** contested win rate and outcome counts, with closest margins,
-  ties and rivals. Filter highlights by Need or Greed; keep the totals combined.
-  Keep the signs on margins so colour is not the only signal.
-- **Loot:** show numeric rolls and confirmed contests separately by quality.
-  Always show Uncommon through Epic; add other qualities only when recorded.
-  Most contested requires two contests of either kind. Chases require two Need
-  losses; comebacks require a contested Need win after a Need loss. Greed losses
-  are neutral. Any win or unknown outcome breaks the streak. Exclude ignored
-  items from both tabs.
-  On All Time label the 30-day limit on stories and competition highlights.
-  Open the exact contest from either tab when player details are available.
+- **Distribution:** All counts each die once. Need, Greed, Roll-off and Manual
+  are filters; Roll-off is a subset of Manual. Compare the selected average
+  against equally sized sets of fair dice. Ten bars start at zero with a line
+  at total ÷ 10. Show range, count and percentage on hover, streaks below.
+- **Odds:** compare actual wins with the sum of 1/field size for confirmed
+  equal-chance contests. Filter the entire page. Show rates by opponent count
+  and up to three distinct highlights, favoring Need and roll-offs.
+- **Loot:** show numeric rolls and confirmed contests separately by quality
+  and type. Always show Uncommon through Epic. Click through to retained rolls
+  and then individual contests without changing History filters.
+- On All Time, highlights and drill-downs use the last 30 days. Archived
+  results never infer missing competitor counts, winners or streak order.
 - **Luck timeline:** rolling average against 50.5. Label the window size and
   restrict the chart to available history. Missing observations are not zeroes.
 

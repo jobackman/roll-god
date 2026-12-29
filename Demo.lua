@@ -114,10 +114,12 @@ local function build(mode)
             local gap = (k*11+i*3)%29+1
             if k == 4 or k == 7 then gap = 0 end
             local rival = {names[5+k%6], state, won and v-gap or v+gap, won and 0 or 2}
+            local field = small and 4 or 2+(k+i)%4
+            local players = {won and me or rival, won and rival or me}
+            for j=3,field do players[j] = {names[j-1],state,math.max(1,v-gap-j),0} end
+            if field < 5 then players[#players+1] = {names[4],5,0,0} end
             addon.record(db, key, {kind = state == 0 and "Need" or "Greed", value = v,
-                players = {won and me or rival, won and rival or me,
-                    {names[2], state, math.max(1, v-gap-5), 0}, {names[3], state, 1, 0}, {names[4], 5, 0, 0}},
-                handle = i*100+k, outcome = won and "win" or "loss", competitors = 4,
+                players = players, handle = i*100+k, outcome = won and "win" or "loss", competitors = field,
                 winning = won and v or v+gap, runner = won and v-gap or 0, tied = gap == 0,
                 at = start + k*60, item = link})
         end
@@ -132,7 +134,15 @@ local function build(mode)
                 outcome = "priority", winning = 24, competitors = 1})
         end
         for k = 1, 4 do
-            addon.record(db, key, {kind = "Manual", value = (k*19+i*7)%100+1, at = finish-5+k, instance = run.name})
+            local roll = {kind = "Manual", value = (k*19+i*7)%100+1, at = finish-5+k, instance = run.name}
+            if not small and raid and k > 1 then
+                local win = k == 4
+                if k == 3 then roll.value = 95 end
+                if win then roll.value = 84 end
+                roll.rollOff = {source="Gargul", item=items[k], field=4+k*2, best=win and 73 or 96,
+                    contested=true, contestedWin=win, crown=win and 1 or 2, winner=win and player or names[5]}
+            end
+            addon.record(db,key,roll)
         end
         for index = 1, (small and 3 or raid and 12 or 4) do
             local name = names[index]

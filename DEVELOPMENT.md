@@ -41,6 +41,12 @@ Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` 
 
 The simulator cannot establish whether Blizzard gives different players the same `encounterID` and `lootListKey`. The Guild view groups likely matches using the contest type, item, instance signature, winning roll, full multiset of dice, and a ten-second window. Repeated reporters, multiple winners, incomplete dice, and time chains spanning more than ten seconds are not grouped. Matching is presentation-only; records and relay IDs are unchanged. To validate cross-client identity later, use the live trace above on two clients and compare both keys for the same drop and for two separate copies of the same item.
 
+### My Luck
+
+`LuckStats.lua` keeps personal analysis separate from guild payloads. Distribution uses the exact probability of a strictly lower sum through 16 dice, then a continuity-corrected normal approximation. Odds sums 1/N across eligible contests, not across individual dice. For Blizzard rolls, N is the size of the winning tier, including the player. A verified roll-off stores `field` and `best` (highest opposing die) only for one 1–100 die per player, no other ranges, no SR flag and a highest-roll award. The broader Loot table can count verified contested outcomes even when no odds are assigned. Raid chat labels never establish results.
+
+Before pruning, `record.luckArchive` retains aggregate histograms, streaks and per-item outcome/field-size counts, not opponent names. Legacy saves cannot recover missing fields; combined streaks may be unavailable when filters change. Run `lua5.1 spec/luck.lua` for percentile, archive, filtering and denominator checks.
+
 ### Roll-off adapter API
 
 Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Register a connector at file load with `addon.registerRollOffSource("Name", function(sink) ... end)`. At player login the connector subscribes to its addon's notifications and returns true if connected. Missing addons should return without subscribing. Each connector gets its own sink. No external globals are exported.

@@ -18,6 +18,7 @@ RollOff.lua
 Integrations/Gargul.lua
 Integrations/RaidChat.lua
 Stats.lua
+LuckStats.lua
 Runs.lua
 RunSync.lua
 AwardRules.lua

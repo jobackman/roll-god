@@ -150,7 +150,7 @@ test("Roll History finds linked manual dice by item, quality, result and roll-of
     assert(ok, err)
 end)
 
-test("My Luck defaults to manual when appropriate and keeps loot categories separate", function()
+test("My Luck defaults to all rolls and keeps loot categories separate", function()
     local saved = RollGodDB
     RollGodDB = {records = {}, peers = {}}
     local f = openOverview()
@@ -164,7 +164,7 @@ test("My Luck defaults to manual when appropriate and keeps loot categories sepa
             event(frame, "CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format(GetUnitName("player", true), n, 1, 100))
         end
         f.tabs[3]:OnMouseUp("LeftButton", true)
-        assertEquals("Manual roll distribution", v.chart.title:GetText())
+        assertEquals("All rolls", v.chart.title:GetText())
         assertEquals("30.5", v.cards.Manual.average:GetText())
         assertEquals("3", v.cold.value:GetText())
         assertEquals("1", v.hot.value:GetText())
@@ -177,15 +177,15 @@ test("My Luck defaults to manual when appropriate and keeps loot categories sepa
         bins[1]:GetScript("OnEnter")(bins[1])
         assertEquals(bins[1], GameTooltip:GetOwner())
         bins[1]:GetScript("OnLeave")(bins[1])
-        v.cards.Loot.select:Click()
+        v.cards.Need.select:Click()
         assert(v.chart.empty:IsShown() and not bins[1].bar:IsShown())
         event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(4101, 25, "[Sword]", YOU))
         event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(4102, 75, "[Sword]", YOU))
-        v.cards.Loot.select:Click()
-        assertEquals("50.0", v.cards.Loot.average:GetText())
-        assertEquals("0", v.hot.value:GetText())
-        assertEquals("0", v.cold.value:GetText())
-        assertEquals(2, bins[1].total)
+        v.cards.All.select:Click()
+        assertEquals("37.0", v.cards.All.average:GetText())
+        assertEquals("1", v.hot.value:GetText())
+        assertEquals("3", v.cold.value:GetText())
+        assertEquals(6, bins[1].total)
         v.cards.Need.select:Click()
         assertEquals(1, bins[3].count)
         assertEquals(0, bins[8].count)
@@ -193,7 +193,7 @@ test("My Luck defaults to manual when appropriate and keeps loot categories sepa
         assertEquals(0, bins[3].count)
         assertEquals(1, bins[8].count)
         assert(v.chart.marker:IsShown() and not v.chart.empty:IsShown())
-        for i = 1, 8 do
+        for i = 1, 7 do
             event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_GREED:format(4200+i, 99, "[Sword]", YOU))
         end
         v.cards.Greed.select:Click()
@@ -443,7 +443,7 @@ test("overview distinguishes vacant, earned and shared crowns", function()
         assert(need and greed and need < greed)
         f.overview.openLuck:Click()
         assert(f.luck:IsShown() and f.period:IsShown())
-        assertEquals("Loot roll distribution", f.luck.chart.title:GetText())
+        assertEquals("All rolls", f.luck.chart.title:GetText())
         f.luck.selected = nil
         openOverview()
         local function report(index, count, wins, losses)

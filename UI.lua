@@ -439,14 +439,22 @@ local function refresh()
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
     -- A highlight opens its exact retained row, independently of History filters.
     local detail = page == f.list.origin
-    if detail then
+    if detail and f.list.group then
+        local group = f.list.group
+        local entries = addon.personalLuck(db, db.records[key], stats, scope, now).rows[group.key]
+        detail = entries ~= nil
+        if entries then
+            group.rows = {}
+            for i = #entries,1,-1 do group.rows[#group.rows+1] = entries[i] end
+        end
+    elseif detail then
         local found = false
         for _, row in ipairs(db.records[key] and db.records[key].history or {}) do
             if row == f.list.selected then found = true; break end
         end
         detail = found
     end
-    if f.list.origin and not detail then f.list.origin, f.list.selected = nil, nil end
+    if f.list.origin and not detail then f.list.origin, f.list.group, f.list.selected = nil, nil, nil end
     f.period:SetShown(page <= 3 and not detail and not (page == 2 and f.guild.section == "Epic Loot"))
     f.overview:SetShown(page == 1)
     f.luck:SetShown(page == 3 and not detail)
@@ -460,7 +468,7 @@ local function refresh()
     elseif page == 2 then
         f.guild:render(rows, key, guild, scope, db, now)
     elseif page == 3 then
-        f.luck:render(stats, rows, db, db.records[key], scope, now)
+        f.luck:render(stats, db, db.records[key], scope, now)
     elseif page == 4 then
         f.adventures:render(key, now, db.runs, db)
     else
@@ -536,13 +544,17 @@ local function build()
         f.guild.awards.scroll:SetVerticalScroll(0)
         refresh()
     end, function()
-        page, f.luck.section, f.luck.selected = 3, "Distribution", "Loot"
+        page, f.luck.section, f.luck.selected = 3, "Distribution", "All"
         refresh()
     end)
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
     local function openContest(b)
         GameTooltip:Hide()
         f.list.origin, f.list.selected = page, b.row
+        if b.entries then
+            f.list.group = {key=b.key, title=b.title .. "  •  " .. (scope == "all" and "Last 30 days" or scope == "today" and "Today" or "This Week")}
+            f.list.scroll:SetVerticalScroll(0)
+        end
         f.list.detail.scroll:SetVerticalScroll(0)
         refresh()
     end

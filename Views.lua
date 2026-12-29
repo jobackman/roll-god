@@ -309,6 +309,14 @@ local function historyControls(list, label, button, divider, refresh)
         list.scroll:SetVerticalScroll(0)
         refresh()
     end)
+    local note = label(bar,"GameFontHighlight",24,51,615)
+    note:SetText("Only retained rolls are shown. Select a gold result to see the contest.")
+    function bar:setGroup(group)
+        note:SetShown(group ~= nil)
+        self.reset:SetShown(not group)
+        search:SetShown(not group)
+        for _, menu in ipairs(menus) do menu:SetShown(not group) end
+    end
     label(bar, "GameFontNormal", 24, 84, 250):SetText("Item / location")
     label(bar, "GameFontNormal", 288, 84, 64, "CENTER"):SetText("Choice")
     for _, column in ipairs({{"Roll", 396}, {"Result", 511}, {"Date", 639}}) do
@@ -331,6 +339,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     list.bar = historyControls(list, label, button, divider, refresh)
     list:SetScript("OnHide", function(self) self.selected = nil end)
     local function collapse()
+        if not list.selected then list.group = nil end
         list.selected = nil
         refresh()
     end
@@ -452,7 +461,7 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
     function list:render(db, key, origin, now)
         local record = db.records[key]
         local journal = origin ~= nil or currentPage() == 5
-        self.back:SetText(origin and "Back to " .. origin or "Back to history")
+        self.back:SetText(self.group and self.selected and "Back to rolls" or origin and "Back to " .. origin or "Back to history")
         if journal then self.manage = false end
         self.db, self.originLabel = db, origin
         local editing = self.manage == true
@@ -463,11 +472,15 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         local period = self.scope == "today" and "Today" or self.scope == "week" and "This Week" or "Last 30 days"
         heading:SetText(journal and "Personal rolls  •  " .. period or "Ignored items  •  Personal only")
         if general then settings:update() end
-        local rollOffs = journal and not origin and addon.historyRollOffs(db, key, now) or {}
+        local rollOffs = journal and (not origin or self.group or self.selected and self.selected.rollOff) and addon.historyRollOffs(db, key, now) or {}
         if journal then self.record, self.rollOffs = record, rollOffs end
-        local rows = origin and {self.selected} or journal and history(db, record, show:GetChecked(),
+        local rows = self.group and self.group.rows or origin and {self.selected} or journal and history(db, record, show:GetChecked(),
             self.bar.filters, addon.historySince(self.scope, now), rollOffs) or {}
         hint:SetText(journal and (#rows .. " entries  •  Gold results open details  •  Right-click to filter") or editing and "Default exclusions always apply to guild competition." or "")
+        if self.group then
+            heading:SetText(self.group.title)
+            hint:SetText(#rows .. " entries  •  Gold results open details")
+        end
         local selected, rollOff, partial
         if journal and self.selected then
             for _, row in ipairs(rows) do
@@ -483,9 +496,10 @@ function addon.buildList(parent, panel, label, button, divider, currentPage, ref
         end
         if not selected then self.selected = nil end
         self.detail:SetShown(selected ~= nil)
-        self.back:SetShown(selected ~= nil)
-        show:SetShown(journal and not selected)
+        self.back:SetShown(selected ~= nil or self.group ~= nil)
+        show:SetShown(journal and not selected and not origin)
         self.bar:SetShown(journal and not selected)
+        self.bar:setGroup(self.group)
         self.summary:SetShown(selected ~= nil)
         if selected then
             updateRow(self.summary, self.selected)
