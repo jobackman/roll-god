@@ -213,7 +213,13 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
     RollGodDB = {records = {}, peers = {}, sharing = false}
     local names = {GetUnitName("player", true), "Zara", "Ada", "Borin", "Cora"}
     GetNumGuildMembers = function() return #names end
-    GetGuildRosterInfo = function(i) return names[i] end
+    local mage = "|c" .. RAID_CLASS_COLORS.MAGE.colorStr .. "Ada|r"
+    GetGuildRosterInfo = function(i)
+        if names[i] == "Ada" then
+            return "Ada-" .. GetNormalizedRealmName(), nil, nil, nil, nil, nil, nil, nil, nil, nil, "MAGE"
+        end
+        return names[i]
+    end
     local frame = RollGodEventFrame
     local function roster() frame:GetScript("OnEvent")(frame, "GUILD_ROSTER_UPDATE") end
     local f = openOverview()
@@ -237,10 +243,13 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         roster()
         f.tabs[2]:OnMouseUp("LeftButton", true)
         assertEquals("Ada", v.entries[1].player)
+        assertEquals(mage, v.entries[1].name:GetText())
+        assertEquals("Zara", v.entries[2].name:GetText())
         assertEquals("80.0", v.entries[1].Need:GetText())
         assertEquals("60.5", v.entries[1].Greed:GetText())
         assertEquals("—", v.entries[2].Greed:GetText())
         v.entries[1]:Click()
+        assertEquals(mage, v.playerName:GetText())
         assertEquals("Shared crown rank #1", v.status:GetText())
         assert(v.entries[1].tip:find("Received"))
         v.entries[3]:Click()
@@ -279,7 +288,7 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         assert(v.scroll:GetVerticalScroll() > 0 and v.entries[1].player ~= first)
         assertEquals(selected, v.playerName:GetText())
         v.entries[2]:Click()
-        assertEquals(v.entries[2].player, v.playerName:GetText())
+        assertEquals(v.entries[2].name:GetText(), v.playerName:GetText())
         assert(v.scroll:GetVerticalScroll() > 0)
     end)
     GetNumGuildMembers, GetGuildRosterInfo = count, info
@@ -291,11 +300,18 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
 end)
 
 test("Guild Epic Loot shares by default and can be turned off independently", function()
-    local originalDB = RollGodDB
+    local originalDB, info = RollGodDB, GetGuildRosterInfo
     RollGodDB = {records = {}, peers = {}}
+    local function roster() A_Admin.FireEvent("GUILD_ROSTER_UPDATE") end
+    GetGuildRosterInfo = function(i)
+        if i == 2 then return info(i), nil, nil, nil, nil, nil, nil, nil, nil, nil, "HUNTER" end
+        return info(i)
+    end
+    roster()
     local f = openOverview()
     local ok, err = pcall(function()
         local sender = GetGuildRosterInfo(2)
+        local colored = "|c" .. RAID_CLASS_COLORS.HUNTER.colorStr .. sender .. "|r"
         local epic = f.guild.epic
         f.tabs[2]:OnMouseUp("LeftButton", true)
         f.guild.epicTab:Click()
@@ -322,8 +338,9 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2",
             ("J3:%s:%d:4:18832:R409.9:L:75:30:1:30:Molten Core"):format(sender, at - 120), "GUILD", sender)
         f.guild.epicTab:Click()
-        assertEquals("|cffff9288" .. sender .. "|r", epic.entries[1].reporters:GetText())
-        assertEquals("|cff88dd99" .. sender .. "|r", epic.entries[2].reporters:GetText())
+        assertEquals(colored, epic.entries[1].reporters:GetText())
+        assertEquals(colored, epic.entries[2].reporters:GetText())
+        assertEquals(colored, epic.reports[1].author:GetText())
         -- The same item, place, time and reporter are not enough to merge two awards.
         assertEquals(epic.entries[1].context:GetText(), epic.entries[2].context:GetText())
         assertEquals(epic.entries[1].itemRef, epic.entries[2].itemRef)
@@ -348,10 +365,10 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         assertEquals("Not listed", epic.rolls.values:GetText())
         A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "JN:" .. id .. ":W00:" .. sender, "GUILD", sender)
         f.guild.epicTab:Click()
-        assertEquals("|cff88dd99" .. sender .. "|r", epic.entries[5].reporters:GetText())
+        assertEquals(colored, epic.entries[5].reporters:GetText())
         assertEquals("Awarded", epic.rolls.title:GetText())
-        assertEquals(sender, epic.rolls.values:GetText())
-        assertEquals(sender, epic.reports[1].author:GetText())
+        assertEquals(colored, epic.rolls.values:GetText())
+        assertEquals(colored, epic.reports[1].author:GetText())
         assert(not epic.reports[2]:IsShown())
         SlashCmdList.ROLLGOD("settings")
         local sharing = f.list.settings.epicSharing
@@ -365,9 +382,10 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         f.guild.standingsTab:Click()
         assert(f.period:IsShown() and not epic:IsShown())
     end)
-    RollGodDB = originalDB
+    RollGodDB, GetGuildRosterInfo = originalDB, info
     f.guild.section = "Standings"
     f:Hide()
+    roster()
     assert(ok, err)
 end)
 

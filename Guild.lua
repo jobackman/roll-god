@@ -9,6 +9,12 @@ local columns = {
 local medals = {"ffffd159", "ffd2dfed", "ffdf9d67"}
 local rule = addon.crownRule
 
+local function className(key, name)
+    local class = addon.guildClass(key, name)
+    local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    return color and color.colorStr and "|c" .. color.colorStr .. name .. "|r" or name
+end
+
 local function rollAverage(stats)
     if (stats.count or 0) > 0 then return stats.sum / stats.count end
 end
@@ -106,11 +112,11 @@ local function details(view, panel, label, divider)
     end
     local need = category("Need", 58)
     local greed = category("Greed", 143)
-    return function(row)
+    return function(row, key)
         summary:SetShown(row ~= nil)
         split:SetShown(row ~= nil)
         if not row then return end
-        name:SetText(row.name)
+        name:SetText(className(key, row.name))
         source:SetText(report(row))
         if row.qualified then
             status:SetText((row.tied and "Shared crown rank #" or "Crown rank #") .. row.rank)
@@ -180,11 +186,11 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         b.item:SetText(addon.itemDisplay(b, nil, r.item, 18))
         local recipient = addon.epicRecipient(group.reports)
         local names, seen = {}, {}
-        if recipient then names[1] = win .. recipient .. "|r"
+        if recipient then names[1] = className(f.key, recipient)
         elseif r.award then names[1] = unnamedRecipient end
         for _, report in ipairs(group.reports) do
             if not recipient and not r.award and not seen[report.author] then
-                names[#names + 1] = (report.won and win or loss) .. report.author .. "|r"
+                names[#names + 1] = className(f.key, report.author)
                 seen[report.author] = true
             end
         end
@@ -197,7 +203,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         local kind = r.award == "S" and "SR" or r.value == 0 and "Awarded"
             or r.rollOff and "Roll-off" or r.award == "D" and "Greed" or "Need"
         b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at) .. "  •  " .. kind)
-        b.tip = win .. "Won|r  •  " .. loss .. "Lost|r\nClick to see the contest details. Shift-click to link the item."
+        b.tip = "Click to see the contest details. Shift-click to link the item."
         if r.award and not recipient then b.tip = b.tip .. "\n" .. recipientPrivacy end
     end
     f.scroll, f.entries = addon.scrollRows(list, 12, 67, 379, 292, 49, makeRow, updateRow)
@@ -218,7 +224,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     local function showRolls(r, recipient)
         if r.value == 0 then
             rolls.title:SetText("Awarded")
-            rolls.values:SetText(recipient or unnamedRecipient)
+            rolls.values:SetText(recipient and className(f.key, recipient) or unnamedRecipient)
             rolls.tip = "No verified roll pool available."
             if not recipient then rolls.tip = rolls.tip .. "\n" .. recipientPrivacy end
             return
@@ -253,7 +259,7 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         return b
     end
     f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 42, makeReport, function(b, r)
-        b.author:SetText(r.author)
+        b.author:SetText(className(f.key, r.author))
         b.roll:SetText(r.value == 0 and "" or r.value)
         if r.value == 0 then
             b.result:SetText(win .. "Awarded|r  •  Gargul")
@@ -378,7 +384,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         b.player, b.tip = r.name, r.name .. "\n" .. report(r)
         b.glow:SetShown(r.name == view.selected)
         b.rank:SetText(r.rank and ("|c" .. (medals[r.rank] or "ffffffff") .. r.rank .. "|r") or "—")
-        b.name:SetText(r.isPlayer and "|cff88dd99" .. r.name .. " (you)|r" or r.name)
+        b.name:SetText(className(view.key, r.name) .. (r.isPlayer and " (you)" or ""))
         b.count:SetText(r.count)
         b.average:SetText(averageText(r.count > 0 and r.average))
         b.Need:SetText(averageText(rollAverage(r.Need)))
@@ -426,7 +432,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
             if row.name == self.selected then selected = row; break end
         end
         self.selected = selected.name
-        showDetails(selected)
+        showDetails(selected, key)
         self.scroll:render(rows)
         if db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
         elseif #rows == 1 then hint:SetText("No guildmate reports this period")

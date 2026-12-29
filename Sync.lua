@@ -282,15 +282,20 @@ function addon.refreshGuild()
     if RollGodDB.guildSyncTest then addon.guildSyncTestToken(key) end
     if not key then active = nil; return end
     local player = canonical(GetUnitName("player", true))
-    local roster, complete = {}, true
+    local roster, classes, complete = {}, {}, true
     for i = 1, GetNumGuildMembers() do
-        local name = canonical(GetGuildRosterInfo(i))
-        if name then roster[name] = true else complete = false end
+        local fullName, _, _, _, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
+        local name = canonical(fullName)
+        if name then
+            roster[name], classes[name] = true, classFile
+        else
+            complete = false
+        end
     end
     if not roster[player] then active = nil; return end
     if complete then addon.prunePeers(RollGodDB, key, roster, math.floor(GetServerTime())) end
     if active and active.key == key then
-        active.roster = roster
+        active.roster, active.classes = roster, classes
         if complete then
             for name in pairs(active.celebrations) do
                 if not roster[name] then active.celebrations[name] = nil end
@@ -298,7 +303,7 @@ function addon.refreshGuild()
         end
         return
     end
-    active = { key = key, player = player, roster = roster, hello = true, nextSend = 0,
+    active = { key = key, player = player, roster = roster, classes = classes, hello = true, nextSend = 0,
         epicQueue = {}, epicAnswered = {}, celebrations = {} }
     local now = math.floor(GetServerTime())
     addon.saveAccountStandings(now)
@@ -413,6 +418,10 @@ function addon.receive(channelPrefix, text, channel, sender)
     if changed then peers[name] = addon.packSnapshot(snapshot) end
     if hello then schedule(active, 1 + math.random() * 4) end
     return changed
+end
+
+function addon.guildClass(key, name)
+    if active and active.key == key then return active.classes[canonical(name)] end
 end
 
 function addon.guildRows(scope, now)
