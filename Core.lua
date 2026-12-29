@@ -14,7 +14,7 @@ function addon.identity()
     return "solo", "Unguilded"
 end
 
-local labels = { all = "All time", today = "Today (UTC)", week = "This week (Monday UTC)" }
+local labels = { all = "All time", today = "Today (UTC)", week = "This week (since weekly reset)" }
 local function showStats(scope)
     local key, label = addon.identity()
     local totals = addon.stats(RollGodDB, key, scope, now())
@@ -73,7 +73,6 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             return
         end
         addon.pruneVisitPlaceholders(RollGodDB)
-        addon.pruneEpicLoot(RollGodDB, now())
         SLASH_ROLLGOD1 = "/rollgod"
         SlashCmdList.ROLLGOD = addon.command
         self:RegisterEvent("CHAT_MSG_SYSTEM")
@@ -88,8 +87,19 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
         self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
         self:RegisterEvent("PLAYER_LOGOUT")
+        -- Wait for the server reset clock before expiring saved reports.
+        addon.pruneEpicLoot(RollGodDB, now())
+        local reset = addon.historySince("week", now())
         C_Timer.NewTicker(60, function()
-            if addon.currentRun(RollGodDB) then addon.invalidateWindow() end
+            local current = addon.historySince("week", now())
+            if current ~= reset then
+                reset = current
+                addon.pruneEpicLoot(RollGodDB, now())
+                addon.changed(addon.identity())
+                addon.invalidateWindow()
+            elseif addon.currentRun(RollGodDB) then
+                addon.invalidateWindow()
+            end
             addon.checkRun()
         end)
         addon.initRollOffs()

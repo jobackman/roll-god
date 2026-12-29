@@ -40,7 +40,7 @@ The window should look at home beside Professions, not like an overlay on it.
 Start with five content tabs and a separate Settings tab. Icon descriptions
 below are search targets, not verified asset names. Use shared native bottom
 period tabs on Overview, Guild and My Luck. Keep the same selection across
-Today, This Week and All Time. Explain UTC boundaries in a tooltip.
+Today, This Week and All Time. Explain UTC midnight and weekly reset boundaries in a tooltip.
 
 ### 1. Overview · crown
 

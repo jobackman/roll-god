@@ -1,6 +1,6 @@
 local addon = {isPlayer = function(name) return name == "Me" end}
 function issecretvalue() return false end
-for _, file in ipairs({"Storage", "RollOff", "Integrations/Gargul", "EpicLoot"}) do
+for _, file in ipairs({"Storage", "Stats", "RollOff", "Integrations/Gargul", "EpicLoot"}) do
     assert(loadfile(file .. ".lua"))("RollGod", addon)
 end
 
@@ -113,7 +113,8 @@ for field, wrong in pairs({signature = "R2981.1", item = 1, at = 9999, award = "
     assert(not view().result, field)
     report[field] = old
 end
-assert(not view(1200 + 8 * 86400).result)
+assert(view(1200 + 8 * 86400).result)
+assert(not view(1200 + 14 * 86400).result)
 roll.rollOff.winner = "Other"
 assert(view().result == "loss" and not view().sr)
 -- A private recap omits our own die rather than the winner's.

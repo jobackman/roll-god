@@ -86,7 +86,7 @@ function addon.acceptStories(peer, text, now)
         "^T([123]):(%d+):(%d+):(%d+):(%d+):(%d+):(%d+):(%d+)(.*)$")
     utc, rev, sent = tonumber(utc), tonumber(rev), tonumber(sent)
     if utc ~= math.floor(now / day) or utc ~= peer.day or rev ~= peer.revision
-        or math.floor(sent / day) ~= utc or sent > now + 60
+        or sent < addon.historySince("week", now) or math.floor(sent / day) ~= utc or sent > now + 60
         or (peer.stories and sent <= peer.storySent) then return end
     bits, crowd, wins, losses = tonumber(bits), tonumber(crowd), tonumber(wins), tonumber(losses)
     local need = addon.peerStats(peer.week).Need.count

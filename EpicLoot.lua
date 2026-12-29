@@ -1,5 +1,5 @@
 local _, addon = ...
-local lifetime, limit, maxDice, packetLimit = 7 * 86400, 100, 39, 220
+local limit, maxDice, packetLimit = 100, 39, 220
 local addObservation, mergeNames
 
 local function integer(n, low, high)
@@ -14,8 +14,8 @@ local function reportID(r)
     return r.author .. ":" .. r.at .. ":" .. r.serial
 end
 
-local function fresh(r, now)
-    return r.at > now - lifetime and r.at <= now + 60
+local function fresh(r, now, since)
+    return r.at >= (since or addon.epicSince(now)) and r.at <= now + 60
 end
 
 local function newer(a, b)
@@ -26,16 +26,24 @@ end
 
 function addon.epicRows(db, key, now)
     local rows = {}
+    local since, reset = addon.epicSince(now), addon.historySince("week", now)
     local cache = db.epicLoot and db.epicLoot[key]
     for id, report in pairs(cache or {}) do
-        if fresh(report, now) then rows[#rows + 1] = report else cache[id] = nil end
+        if fresh(report, now, since) then rows[#rows + 1] = report else cache[id] = nil end
     end
     table.sort(rows, newer)
-    for i = #rows, limit + 1, -1 do
-        cache[reportID(rows[i])] = nil
-        rows[i] = nil
+    -- A busy current lockout must not evict last week's reports.
+    local kept, counts = {}, {[true] = 0, [false] = 0}
+    for _, report in ipairs(rows) do
+        local current = report.at >= reset
+        if counts[current] < limit then
+            counts[current] = counts[current] + 1
+            kept[#kept + 1] = report
+        else
+            cache[reportID(report)] = nil
+        end
     end
-    return rows
+    return kept
 end
 
 function addon.pruneEpicLoot(db, now)
@@ -121,11 +129,12 @@ local function fingerprint(r)
 end
 
 function addon.epicContests(db, key, now)
-    local window = 10
+    local window, reset = 10, addon.historySince("week", now)
     local rows, buckets, matches = addon.epicRows(db, key, now), {}, {}
     for _, r in ipairs(rows) do
         local signature = fingerprint(r)
         if signature then
+            if r.at < reset then signature = "previous:" .. signature end
             local bucket = buckets[signature] or {}
             buckets[signature] = bucket
             bucket[#bucket + 1] = r
@@ -357,6 +366,7 @@ function addon.backfillEpicLoot(db, key, author, now, member)
     local record = db.records[key]
     if not record or db.sharing == false or db.shareEpicLoot == false then return {} end
     local runs, own, added, claimed = {}, {}, {}, {}
+    local since = addon.epicSince(now)
     for _, run in ipairs(db.runs or {}) do
         if run.key == key then runs[run.id] = run end
     end
@@ -368,14 +378,14 @@ function addon.backfillEpicLoot(db, key, author, now, member)
         local row = record.history[i]
         -- An award can arrive after the rolling window, including just
         -- after the retention cutoff for the original manual chat roll.
-        if row[1] <= now - lifetime - 3600 or #added >= limit then break end
+        if row[1] < since - 3600 or #added >= 2 * limit then break end
         local _, kind, _, outcome = addon.rollFields(row)
         local run = runs[row[6]]
         if run and row[1] >= run.started and row[1] <= now then
             local report
             if kind == "Manual" then
                 report = prepareRollOff(db, key, author, row, run, now)
-            elseif kind == "Need" and outcome and row[1] > now - lifetime then
+            elseif kind == "Need" and outcome and row[1] >= since then
                 report = prepareReport(db, key, author, addon.readRoll(record, row), run, member)
             end
             if report then
@@ -387,6 +397,14 @@ function addon.backfillEpicLoot(db, key, author, now, member)
                 if previous then
                     row.epicShared, previous.historyMarked, claimed[previous.id] = previous.id, true, true
                     if mergeNames(previous, report) then added[#added + 1] = previous end
+                elseif type(marker) == "string" then
+                    -- The old seven-day cache may have expired a report still
+                    -- in last week's history. Restore only its exact original ID.
+                    report.serial = tonumber(marker:match(":(%d+)$"))
+                    if report.serial and reportID(report) == marker then
+                        report.historyMarked = true
+                        if save(db, key, report, true, now) then added[#added + 1] = report end
+                    end
                 elseif not marker and publish(db, key, report, row, now) then
                     added[#added + 1] = report
                 end

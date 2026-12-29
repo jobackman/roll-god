@@ -279,7 +279,7 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
             local stats = {Need = {count = n, sum = n*avg}}
             if greedAvg then stats.Greed = {count = 4, sum = 4*greedAvg} end
             local record = {wins or 0, losses or 0}
-            peers[name] = {day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats,
+            peers[name] = {lockout = true, day = math.floor(now/86400), received = now, week = stats, today = stats, all = stats,
                 rareNeed = {week = record, today = record, all = record}}
         end
         seed("Zara", 20, 80, 2, 0)
@@ -360,6 +360,13 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
                     otherInstance and "Blackwing Lair" or "Molten Core"),
                 "GUILD", sender)
         end
+        -- First day of a lockout: only last week's loot is available.
+        at = at - 7 * 86400
+        report(6, "W")
+        f.guild.epicTab:Click()
+        assert(epic.entries[1].divider:IsShown() and not epic.entries[1].row)
+        assert(epic.entries[2].row and epic.reports[1].result:GetText():find("Won", 1, true))
+        at = at + 7 * 86400
         report(1, "W")
         assert(RollGodDB.epicLoot)
         report(2, "L")
@@ -401,7 +408,8 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         assert(RollGodDB.shareEpicLoot == false and f.list.settings.sharing:GetChecked())
         report(5, "W")
         f.tabs[2]:OnMouseUp("LeftButton", true)
-        assert(not epic.entries[6]:IsShown())
+        assert(epic.entries[6].divider:IsShown() and not epic.entries[6].itemRef)
+        assert(epic.entries[7].row and not epic.entries[7].divider:IsShown())
         f.guild.standingsTab:Click()
         assert(f.period:IsShown() and not epic:IsShown())
     end)

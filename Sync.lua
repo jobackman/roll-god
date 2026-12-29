@@ -1,7 +1,7 @@
 local _, addon = ...
 local prefix = "RollGod2"
 local active, registered
-local epicBackfillVersion = 3
+local epicBackfillVersion = 4
 
 local function guildKey()
     local key = addon.identity()
@@ -212,7 +212,7 @@ function addon.shareEpicHistory()
     end
     if not epicEnabled(active) then return "Guild sync isn't ready yet." end
     local count = queueEpicHistory(active)
-    if count == 0 then return "No unshared epic results from recorded visits in the last 7 days." end
+    if count == 0 then return "No unshared epic results from recorded visits this week or last week." end
     return ("Queued %d recent epic loot %s for guild sharing."):format(count, count == 1 and "result" or "results")
 end
 
@@ -408,7 +408,8 @@ function addon.receive(channelPrefix, text, channel, sender)
     RollGodDB.peers[active.key] = peers
     local old = peers[name]
     local changed = not old or snapshot.revision > old.revision
-        or (snapshot.revision == old.revision and snapshot.day > old.day)
+        or (snapshot.revision == old.revision and (snapshot.day > old.day
+            or not addon.currentLockout(old, addon.historySince("week", now))))
     if changed then peers[name] = addon.packSnapshot(snapshot) end
     if hello then schedule(active, 1 + math.random() * 4) end
     return changed

@@ -5,8 +5,17 @@ local kinds = { "Need", "Greed", "Manual" }
 local awardRules = addon.awardRules
 addon.lootRollIcons = awardRules.lootRollIcons
 
-local function week(day)
-    return day - (day + 3) % 7
+-- Validate from largest to smallest period without changing wire positions.
+-- Between reset and midnight UTC, Today contains This Week instead.
+local function validationScopes(now)
+    local resetToday = addon.historySince("week", now) > addon.historySince("today", now)
+    local order = resetToday and {1, 3, 2} or {1, 2, 3}
+    local position = 0
+    return function()
+        position = position + 1
+        local i = order[position]
+        if i then return i, scopes[i] end
+    end
 end
 
 -- RollGod2: H (hello + request) or S (snapshot), UTC day, revision,
@@ -62,8 +71,9 @@ local function decodePairs(text, now, keys, pattern)
     end
     if #numbers ~= 2 + 2*#scopes*#keys or numbers[1] ~= math.floor(now / 86400) then return end
     local snapshot = { day = numbers[1], revision = numbers[2], received = now }
-    local i, previous, total = 3, nil, 0
-    for _, scope in ipairs(scopes) do
+    local previous, total = nil, 0
+    for index, scope in validationScopes(now) do
+        local i = 3 + (index - 1) * 2 * #keys
         local stats = {}
         for _, kind in ipairs(keys) do
             local count, sum = numbers[i], numbers[i + 1]
@@ -86,6 +96,9 @@ end
 function addon.decode(text, now)
     local snapshot, total = decodePairs(text, now, kinds, "^[HS]:%d[%d:]*$")
     if not snapshot or total ~= snapshot.revision then return end
+    -- Saved Monday-based snapshots remain useful for Today and All Time,
+    -- but need a fresh report before they can compete in a lockout.
+    snapshot.lockout = true
     return snapshot, text:sub(1, 1) == "H"
 end
 
@@ -95,7 +108,7 @@ function addon.acceptQuality(peer, text, now)
     if not q or q.day ~= peer.day or q.revision ~= peer.revision then return end
     -- Unclassified loot must also be a possible set of rolls in each period.
     local packed, previous = {}
-    for _, scope in ipairs(scopes) do
+    for _, scope in validationScopes(now) do
         local base = addon.peerStats(peer[scope])
         local n, sum = base.Need.count + base.Greed.count, base.Need.sum + base.Greed.sum
         local fields = {}
@@ -134,7 +147,7 @@ function addon.acceptEpicLosses(peer, text, now)
     if not snapshot or snapshot.day ~= peer.day or snapshot.revision ~= peer.revision
         or snapshot.all.Need.count == 0 then return end
     local packed, previous, changed = {}, nil, not peer.epicLosses
-    for _, scope in ipairs(scopes) do
+    for _, scope in validationScopes(now) do
         local base, losses = addon.peerStats(peer[scope]).Need, snapshot[scope].Need
         local n, sum = base.count - losses.count, base.sum - losses.sum
         if n < 0 or sum < n or sum > n*100 then return end
@@ -189,7 +202,7 @@ function addon.acceptQualityWins(peer, text, now)
     local numbers = companionCounts(peer, text, now, "W")
     if not numbers or numbers[3] + numbers[4] == 0 then return end
     local wins, previous, remaining, changed = {}, nil, nil, not peer.qualityWins
-    for i, scope in ipairs(scopes) do
+    for i, scope in validationScopes(now) do
         local counts = {numbers[2*i+1], numbers[2*i+2]}
         local quality = peer.quality[scope]
         local rest = {quality[1] - counts[1], quality[3] - counts[2]}
@@ -213,7 +226,7 @@ function addon.acceptCrown(peer, text, now)
     if not numbers then return end
     local crown, changed = {}, not peer.rareNeed
     local previousWins, previousLosses, previousRolls
-    for i, scope in ipairs(scopes) do
+    for i, scope in validationScopes(now) do
         local wins, losses = numbers[2*i+1], numbers[2*i+2]
         local base = addon.peerStats(peer[scope])
         local rolls = base.Need.count
@@ -239,7 +252,7 @@ function addon.acceptCrownRollOffs(peer, text, now)
     if not numbers or not peer.rareNeed or numbers[3] == 0 then return end
     local wins, old = {}, peer.crownRollOffs
     local previous, previousRolls, changed
-    for i, scope in ipairs(scopes) do
+    for i, scope in validationScopes(now) do
         local count, rolls = numbers[i+2], addon.peerStats(peer[scope]).Manual.count
         if count > rolls or previous and (count > previous or previous-count > previousRolls-rolls) then return end
         if old and count < old[scope] then return end
@@ -354,8 +367,13 @@ function addon.featuredAwards(earned)
     return {first, second}
 end
 
+function addon.currentLockout(peer, reset)
+    return peer.lockout and peer.received >= reset
+end
+
 function addon.standings(db, key, player, roster, scope, now, alts)
     local rows, day = {}, math.floor(now / 86400)
+    local reset = addon.historySince("week", now)
     local crownMinimum = awardRules.minimum(crown, scope)
     local function add(name, stats, received, quality, crown, epicLosses, winsByQuality)
         local need, greed = stats.Need or {}, stats.Greed or {}
@@ -371,8 +389,9 @@ function addon.standings(db, key, player, roster, scope, now, alts)
     add(player, addon.stats(db, key, scope, now, true), nil, nil, addon.crownStats(record, now, scope),
         addon.epicLossStats(record, now, scope))
     local function addReport(name, peer)
-        if roster[name] and name ~= player and (scope == "all" or peer.day == day
-            or (scope == "week" and week(peer.day) == week(day))) then
+        if roster[name] and name ~= player and (scope == "all"
+            or (scope == "today" and peer.day == day)
+            or (scope == "week" and addon.currentLockout(peer, reset))) then
             add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
                 addon.peerCrown(peer, scope), peer.epicLosses and peer.epicLosses[scope],
                 peer.qualityWins and peer.qualityWins[scope])

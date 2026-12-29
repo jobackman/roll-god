@@ -23,8 +23,8 @@ local epicReports = {
     {1.5, 17103, 1, "Molten Core", "R409.9", 99, 99, true, 2, "9155"},
     {2, 18821, 4, "Molten Core", "R409.9", 68, 96, false, 4, "96857247"},
     {25, 13335, 7, "Stratholme", "D329.1", 92, 92, true, 0, ""},
-    {50, 19395, 5, "Blackwing Lair", "R469.9", 87, 100, false, 5, "0093715842", true},
-    {51, 19379, 6, "Blackwing Lair", "R469.9", 97, 97, true, 9, "929188807369644830"},
+    {194, 19395, 5, "Blackwing Lair", "R469.9", 87, 100, false, 5, "0093715842", true},
+    {195, 19379, 6, "Blackwing Lair", "R469.9", 97, 97, true, 9, "929188807369644830"},
     {74, 11726, 8, "Blackrock Depths", "D230.1", 79, 79, true, 1, "44"},
 }
 local active, menu
@@ -34,9 +34,8 @@ local function build(mode)
     local key = "demo:" .. mode
     local db = {demo = true, records = {}, peers = {[key] = {}}, runs = {}, epicLoot = {[key] = {}}}
     local roster = {}
-    -- Anchor the sample at the end of a completed UTC week, even on Monday morning.
-    local day = math.floor(GetServerTime()/86400) - 1
-    day = day - (day + 4) % 7
+    -- Use the last full UTC day before reset so Today has a full evening.
+    local day = math.floor(addon.historySince("week", GetServerTime()) / 86400) - 1
     local now = day * 86400 + 22*3600
     local data = {mode = mode, db = db, player = player, key = key, now = now, roster = roster}
     if mode == "empty" then return data end
@@ -45,7 +44,7 @@ local function build(mode)
     for i, name in ipairs(names) do
         if name ~= player and (not small or i <= 3) then
             roster[name] = true
-            local peer = {day = day, received = now - i*120, quality = {}, rareNeed = {}, qualityWins = {}}
+            local peer = {lockout = true, day = day, received = now - i*120, quality = {}, rareNeed = {}, qualityWins = {}}
             db.peers[key][name] = peer
             for j, period in ipairs({"today", "week", "all"}) do
                 local count = small and i*4 or (i == 15 and 19 or (17-i)*j+7)

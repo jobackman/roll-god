@@ -272,7 +272,7 @@ function addon.historyRollOffs(db, key, now)
     end
     for _, report in pairs(db.epicLoot and db.epicLoot[key] or {}) do
         if (report.award == "G" or report.award == "S") and not known[report.author]
-            and report.at > now - 7 * 86400 and report.winning > 0 then
+            and report.at >= addon.epicSince(now) and report.winning > 0 then
             for name, die in pairs(report.observed or {}) do
                 if addon.isPlayer(name) then
                     consider(die[1], {source = "Guild Epic Loot", at = report.at, id = report.item,

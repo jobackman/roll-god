@@ -1,11 +1,29 @@
 local _, addon = ...
 local day = 86400
 
--- Use one calendar across time zones: midnight UTC, weeks start Monday.
+local week = 7 * day
+
+-- The countdown is relative to live server time, not necessarily the
+-- timestamp being viewed (e.g. demo data or a historical roll).
+local function weeklyReset(now)
+    local anchor = 4 * day -- Monday UTC fallback for clients without the API
+    if C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and GetServerTime then
+        local server = GetServerTime()
+        local remaining = C_DateAndTime.GetSecondsUntilWeeklyReset()
+        if remaining and remaining >= 0 and remaining <= week then
+            anchor = math.floor(server + remaining)
+        end
+    end
+    return now - (now - anchor) % week
+end
+
+function addon.epicSince(now)
+    return weeklyReset(now) - week
+end
+
 local function cutoff(scope, now)
-    local today = math.floor(now / day)
-    if scope == "week" then today = today - (today + 3) % 7 end
-    return today * day
+    if scope == "week" then return weeklyReset(now) end
+    return math.floor(now / day) * day
 end
 
 function addon.historySince(scope, now)

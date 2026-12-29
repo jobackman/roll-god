@@ -147,8 +147,12 @@ c.addon.refreshGuild()
 assert(#c:rows() == 0)
 c.guild = nil
 c.addon.refreshGuild()
-wait(first.at + 7 * 86400 - now)
+local reset = b.addon.historySince("week", first.at)
+wait(reset + 14 * 86400 - 1 - now)
+assert(#b:rows() == 2)
+wait(1)
 assert(#b:rows() == 0 and #c:rows() == 0 and not c:receive(original, "Bryn"))
+wait(300)
 local recent = original:gsub(tostring(first.at), tostring(math.floor(now)), 1)
 assert(c:receive(recent, "Ana"))
 local winnerReport = recent:gsub("^J2:Ana:", "J2:Bryn:"):gsub(":L:75:95:3:956060:", ":W:95:95:3:756060:")
@@ -223,6 +227,11 @@ assert(backfiller.addon.shareEpicHistory():find("No unshared", 1, true))
 local own = 0
 for _, r in ipairs(backfiller:rows()) do if r.author == "Ana" then own = own + 1 end end
 assert(own == 3)
+-- Simulate the old cache expiring a report while its original ID is still retained.
+local originalID = marked.epicShared
+backfiller.db.epicLoot[guild][originalID] = nil
+local restored = backfiller.addon.backfillEpicLoot(backfiller.db, guild, "Ana", math.floor(now))
+assert(#restored == 1 and restored[1].id == originalID and backfiller.db.epicLoot[guild][originalID] == restored[1])
 print("Explicit epic backfill preserves dates, skips existing reports, and respects guild and retention limits")
 
 -- Simulate an existing character upgrading with only private roll history.

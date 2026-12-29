@@ -84,9 +84,9 @@ end
 function addon.gargulHistory(now, accept, personal)
     local history = Gargul and Gargul.DB and Gargul.DB.AwardHistory
     if type(history) ~= "table" then return end
-    local since = now - (personal and 30 or 7) * 86400
+    local since = personal and now - 30 * 86400 or addon.epicSince(now)
     for _, entry in pairs(history) do
-        if type(entry) == "table" and number(entry.timestamp) and entry.timestamp > since then
+        if type(entry) == "table" and number(entry.timestamp) and entry.timestamp >= since then
             local ok, result = pcall(observed, entry, personal)
             if ok and result then accept(result) end
         end

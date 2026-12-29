@@ -2,7 +2,7 @@ local _, addon = ...
 local window, page, scope = nil, 1, "week"
 local periods = {
     {"today", "Today", "Since midnight UTC."},
-    {"week", "This Week", "Since Monday at midnight UTC."},
+    {"week", "This Week", "Since the last WoW weekly reset."},
     {"all", "All Time", "Lifetime totals. Detailed highlights cover the last 30 days."},
 }
 local pages = {

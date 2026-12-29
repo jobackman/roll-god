@@ -208,13 +208,24 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     local list = panel(f, 14, 93, 419, 406)
     local detail = panel(f, 437, 93, 241, 406)
     label(list, "GameFontNormalLarge", 15, 14, 190):SetText("Reported epic loot")
-    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("Awards & rolls  •  Last 7 days  •  Select an item for details")
+    label(list, "GameFontHighlightSmall", 15, 40, 389):SetText("This week & last week  •  Select an item for details")
     divider(list, 60, 389)
     local empty = label(list, "GameFontDisable", 15, 97, 389, "CENTER")
     local status = label(list, "GameFontHighlightSmall", 15, 374, 389, "CENTER")
     local function makeRow(parent, width)
         local b = selectable(parent, 0, 0, width, 48)
         addon.itemButton(b, nil, function(self) f.selected = self.row; refresh() end)
+        b.divider = CreateFrame("Frame", nil, b)
+        b.divider:SetAllPoints()
+        local title = b.divider:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("CENTER")
+        title:SetText("Last Week")
+        local span = (width - title:GetStringWidth()) / 2 - 12
+        for _, side in ipairs({"LEFT", "RIGHT"}) do
+            local line = divider(b.divider, 0, span)
+            line:ClearAllPoints()
+            line:SetPoint(side)
+        end
         b.item = label(b, "GameFontHighlight", 4, 5, width - 172)
         b.reporters = label(b, "GameFontHighlight", width - 165, 6, 160, "RIGHT")
         b.context = label(b, "GameFontHighlightSmall", 4, 29, width - 10)
@@ -225,6 +236,18 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         return b
     end
     local function updateRow(b, group)
+        local divider = group.divider == true
+        b.divider:SetShown(divider)
+        b:EnableMouse(not divider)
+        if divider then
+            b.row, b.tip = nil, nil
+            addon.itemDisplay(b)
+            b.glow:Hide()
+            b.item:SetText("")
+            b.reporters:SetText("")
+            b.context:SetText("")
+            return
+        end
         local r = group.reports[1]
         b.row = group.id
         b.glow:SetShown(b.row == f.openGroup)
@@ -337,6 +360,13 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
             or db.sharing == false and "Guild sharing is off  •  Saved reports only"
             or db.shareEpicLoot == false and "Epic Loot sharing is off  •  Saved reports only"
             or "Sharing enabled  •  Manage in Settings")
+        local reset = addon.historySince("week", now)
+        for i, group in ipairs(groups) do
+            if group.reports[1].at < reset then
+                table.insert(groups, i, {divider = true})
+                break
+            end
+        end
         self.scroll:render(groups)
         if not chosen then return end
         local latest = chosen.reports[1]

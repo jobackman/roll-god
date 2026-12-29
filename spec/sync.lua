@@ -709,3 +709,43 @@ relay(":R:13368:4:2:1", "showdown", 1)
 rollOff(100, 100, false, {{rival, 100, true}})
 assert(roller.celebrations[6].kind == "loss" and #roller.sent == sent + 4 and #spectator.celebrations == 4)
 print("Roll-off celebration classification and winner-only guild showdowns passed")
+
+-- Wednesday 07:00 UTC: Today includes rolls from two lockouts.
+do
+    local reset = 21006 * 86400 + 7 * 3600
+    now = reset - 1
+    C_DateAndTime = {GetSecondsUntilWeeklyReset = function() return (reset - now) % (7 * 86400) end}
+    local source, viewer = client(1), client(2)
+    local addon, db, guild = source.addon, source.db, source.guild
+    local function need(value)
+        addon.record(db, guild, {at = now, handle = value, kind = "Need", value = value, outcome = "win",
+            item = "|cnIQ3:|Hitem:13368|h[Blue item]|h|r"})
+    end
+    local function sync()
+        local snapshot, revision = addon.encode(db, guild, now)
+        assert(deliver(viewer, snapshot, source.name))
+        local quality, wins = addon.encodeQuality(db, guild, now, revision)
+        assert(deliver(viewer, quality, source.name))
+        assert(deliver(viewer, wins, source.name))
+        assert(deliver(viewer, addon.encodeCrown(db, guild, now, revision), source.name))
+    end
+    need(72)
+    sync()
+    viewer.db.peers[guild][source.name].lockout = nil -- pre-upgrade Monday snapshot
+    assert(#viewer:rows("week") == 1 and #viewer:rows("today") == 2)
+    sync()
+    assert(#viewer:rows("week") == 2)
+    now = reset
+    assert(#viewer:rows("week") == 1 and #viewer:rows("today") == 2)
+    sync() -- Same revision and UTC day, new lockout.
+    assert(viewer:rows("week")[1].wins == 0 and viewer:rows("today")[1].wins == 1)
+    need(90)
+    sync()
+    assert(addon.stats(db, guild, "week", now).Need.sum == 90)
+    assert(addon.stats(db, guild, "today", now).Need.sum == 162)
+    assert(viewer:rows("week")[1].wins == 1 and viewer:rows("today")[1].wins == 2)
+    now = reset + 5 * 86400
+    assert(#viewer:rows("week") == 2 and addon.historySince("week", now) == reset)
+    C_DateAndTime = nil
+end
+print("Midday weekly reset, guild snapshot refresh and nested periods passed")

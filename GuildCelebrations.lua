@@ -94,9 +94,8 @@ end
 
 local function weeklyRivals(state, except, now)
     local best = except == state.player and {0, 0} or addon.crownStats(RollGodDB.records[state.key], now, "week")
-    local day = state.titleWeek / 86400
     for name, peer in pairs(RollGodDB.peers[state.key] or {}) do
-        if name ~= except and name ~= state.player and state.roster[name] and peer.day >= day then
+        if name ~= except and name ~= state.player and state.roster[name] and addon.currentLockout(peer, state.titleWeek) then
             local counts = addon.peerCrown(peer, "week")
             if counts then best[1], best[2] = math.max(best[1], counts[1]), math.max(best[2], counts[2]) end
         end
@@ -135,7 +134,7 @@ function addon.receiveWeeklyCelebration(state, sender, text, now)
     if at < now - lifetime or at > now + 3 or at < titleWeek(state, now) then return end
     local peer = (RollGodDB.peers[state.key] or {})[sender]
     local counts = addon.peerCrown(peer, "week")
-    if not counts or peer.revision ~= revision or peer.day ~= math.floor(now / 86400)
+    if not counts or not addon.currentLockout(peer, state.titleWeek) or peer.revision ~= revision or peer.day ~= math.floor(now / 86400)
         or counts[1] ~= tonumber(wins) or counts[2] ~= tonumber(losses) then return end
 
     local rivals = weeklyRivals(state, sender, now)

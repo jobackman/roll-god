@@ -15,7 +15,7 @@ Each launch links this checkout as `RollGod` in a temporary AddOns directory and
 
 ## Checking capture
 
-Run `/roll`, then `/rollgod session` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, Monday week start). Loot combines Need and Greed only. Streaks are consecutive results within each category.
+Run `/roll`, then `/rollgod session` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, WoW weekly reset). Loot combines Need and Greed only. Streaks are consecutive results within each category.
 
 Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Only confirmed guild records are shared. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
 
@@ -37,7 +37,7 @@ Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` 
 
 `spec/epic-loot.lua` runs three independent clients with controlled guild packet delivery, including a relay after the original reporter goes offline. `J?` asks guildmates with Epic Loot sharing enabled for their bounded recent cache; `J1` carries a basic report; `J2` adds the number of opposing Need rollers and their anonymous dice; `J3` uses that format for verified roll-offs. The base report fits one packet; optional paced `JN` supplements attach observed guildmate rolls to its existing author/time/serial. Send and receive filter names against the current guild roster, and no supplement is used without its base report. Each die uses two digits (`00` = 100). Older reports remain readable without opponent details. Catch-up is paced and cancels pending copies when another guildmate sends them. The original reporter, award time, and reporter-local serial identify a report across relays. The relay sender is a guild member, but the original reporter is a claim, not authenticated by the transport.
 
-`J4` is a witness report, not a roll by its author. Modes N/D are Blizzard Need/Greed; G/S are Gargul awards without/with an explicit SR flag. The anchor is the confirmed winner's die; zero means no usable Gargul dice, never a roll of zero. For Gargul only, the shared 20-digit checksum replaces the reporter and serial zero is reserved, so witnesses use the same cache and relay ID. JN W00 means a recipient without dice only for a zero-anchor report. Other W00 entries still represent a roll of 100. J4 uses the same roster filtering, pacing, opt-out and seven-day expiry as personal reports. Award IDs are claims, not authentication. Legacy clients ignore J4.
+`J4` is a witness report, not a roll by its author. Modes N/D are Blizzard Need/Greed; G/S are Gargul awards without/with an explicit SR flag. The anchor is the confirmed winner's die; zero means no usable Gargul dice, never a roll of zero. For Gargul only, the shared 20-digit checksum replaces the reporter and serial zero is reserved, so witnesses use the same cache and relay ID. JN W00 means a recipient without dice only for a zero-anchor report. Other W00 entries still represent a roll of 100. J4 uses the same roster filtering, pacing, opt-out and two-lockout retention as personal reports. Award IDs are claims, not authentication. Legacy clients ignore J4.
 
 The simulator cannot establish whether Blizzard gives different players the same `encounterID` and `lootListKey`. The Guild view groups likely matches using the contest type, item, instance signature, winning roll, full multiset of dice, and a ten-second window. Repeated reporters, multiple winners, incomplete dice, and time chains spanning more than ten seconds are not grouped. Matching is presentation-only; records and relay IDs are unchanged. To validate cross-client identity later, use the live trace above on two clients and compare both keys for the same drop and for two separate copies of the same item.
 
@@ -56,7 +56,7 @@ The table entries above are **field names**, e.g. `sink:start({item = link, dura
 
 `RollOff.lua` joins local accepted 1–100 dice to existing manual rows in either callback order until the next frame. Concurrent sources suppress attribution while overlapping. Without a contest ID, the award must match one unique ordered dice snapshot; the timestamps may differ by one consistent offset of at most one second. The tracker considers up to 64 contests per source for delayed awards, until one hour after each deadline or reload. The optional private `row.rollOff` stores source, item, first linked revision, accepted die index and confirmed winner if known. This is separate from Blizzard handles and outcomes. For a confirmed epic from a recorded visit, the first linked row can also store a recap of the accepted 1–100 dice for Epic Loot. The recap can name observed guildmates, but excludes non-guild names and other ranges. It is omitted if the awarded die cannot be identified uniquely. The first linked row of a verified win in an unambiguous 1–100 pool with at least one opponent stores `contestedWin`. On Rare or better loot, this adds one crown win without changing Need stats or Roll Peasant. Older rows lack proof of a contested pool and are not backfilled. See `spec/roll-off.lua` for two independent example sources.
 
-`historyRollOffs` builds a display-only lookup for Roll History. It can recover an association from a unique local Gargul 1–100 die within one second of a Manual row, or supplement an item-linked row from a named J4 Gargul observation in the same visit. The award must be within an hour of the roll. When no item-linked row matches, a named J4 die can also identify an unlinked Manual row within 120 seconds before the award in the same raid visit (one second of clock skew allowed). Both the die and award must match uniquely. These inferences are display-only and expire with the seven-day report cache. Local checksums suppress guild copies; live winners take precedence. The inspector uses local Gargul dice (including off-spec ranges) only in the transient view. For partial data it accounts for the different omitted dice in J4 (winner) and personal recaps (local player), preserving ties. No observation rewrites history, triggers a celebration or grants crown credit. See `spec/history-roll-offs.lua`.
+`historyRollOffs` builds a display-only lookup for Roll History. It can recover an association from a unique local Gargul 1–100 die within one second of a Manual row, or supplement an item-linked row from a named J4 Gargul observation in the same visit. The award must be within an hour of the roll. When no item-linked row matches, a named J4 die can also identify an unlinked Manual row within 120 seconds before the award in the same raid visit (one second of clock skew allowed). Both the die and award must match uniquely. These inferences are display-only and expire with the two-lockout report cache. Local checksums suppress guild copies; live winners take precedence. The inspector uses local Gargul dice (including off-spec ranges) only in the transient view. For partial data it accounts for the different omitted dice in J4 (winner) and personal recaps (local player), preserving ties. No observation rewrites history, triggers a celebration or grants crown credit. See `spec/history-roll-offs.lua`.
 
 ### Gargul simulator integration (optional)
 
@@ -131,7 +131,7 @@ the guild sender identity, require a fresh timestamp
 and matching day, revision, and weekly counts, and check sole first place in
 local standings before showing each title. Repeated claims at the same score
 are suppressed for that sender and title in the current week. The two-client
-sync spec covers acquisition, handoff, replay, reload and UTC week rollover.
+sync spec covers acquisition, handoff, replay, reload and weekly reset rollover.
 These are live, best-effort events, not a synchronized record of every guild
 leader change. Rebuild the title textures with `python scripts/title-art.py`
 (Pillow). The transparent crown and die source images are in `scripts/title-art/`;
@@ -212,7 +212,7 @@ count, or `/rollgod sync off` to stop sending and receiving. This does not erase
 data already shared. `/rollgod sync on` requests fresh snapshots.
 
 `/rollgod top` shows all-time standings; append `today` or `week` for the
-same UTC windows as personal stats. The crown goes to the most confirmed
+same time windows as personal stats. The crown goes to the most confirmed
 contested Need or verified roll-off wins on Rare or better loot; losses do not
 change rank and equal win totals share it. Roll Peasant still uses only
 contested Need losses on Rare or better loot (minimum three).
@@ -228,7 +228,9 @@ The RollGod2 standings packet sends only the local character's counts and sums
 for Need, Greed and manual rolls across all three scopes. An optional `A`
 packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
 scope order. Accept it only against a matching sender, UTC day and revision,
-with consistent counts and sums. A `C2` companion contains confirmed Rare-or-better
+with consistent counts and sums. Validate largest to smallest: between the
+weekly reset and midnight UTC, Today contains This Week, not vice versa.
+A `C2` companion contains confirmed Rare-or-better
 contested Need wins/losses by scope, bounded by the snapshot's Need rolls.
 It is not interchangeable with the older `C` report. An optional
 `C3:utcDay:revision:all:week:today` adds verified Rare-or-better contested
@@ -262,7 +264,7 @@ strings. `Competition.lua` ranks the resulting scores; `Stats.lua` and
 
 ### Weekly roll stories
 
-`StoryAwards.lua` computes five achievement flags and three ranked scores from the current UTC week's retained contested Need history. It uses guild-default exclusions and walks rows in original roll order; unknown Need results break a streak, while solo Need and other roll types are skipped. A delayed result can join streaks without advancing the numeric revision.
+`StoryAwards.lua` computes five achievement flags and three ranked scores from the current lockout's retained contested Need history. It uses guild-default exclusions and walks rows in original roll order; unknown Need results break a streak, while solo Need and other roll types are skipped. A delayed result can join streaks without advancing the numeric revision.
 
 The optional guild companion is `T3:utcDay:revision:sent:flags:opponents:winStreak:lossStreak:highLoss:highTie:lowestWin:chaseLosses:rematchWin`. T3 adds a contested win at 25 or lower, a completed chase after at least two Need losses on one item, and a win in the next contested Need roll against the player who beat you. The final five fields are example numbers (zero if unearned). T2 reports only the two loss achievements and their example dice; T1 omits even those examples. Item IDs and opponent names used to detect chases and rematches stay local. The other fields are the largest number of opponents on a win and the best streaks. The message holds only summaries; zeroes are a valid report, distinct from no companion. Keep the field meanings stable and version a changed layout. The receiver checks the base day/revision, rejects older report timestamps, and bounds the scores before replacing the cached results. Existing snapshots and older clients still work; no lifetime state or new SavedVariables migration is needed. The two-client spec covers reports, late outcomes, and week rollover.
 
@@ -302,8 +304,8 @@ dropdown works on every tab. Direct commands are also available:
 - `/rollgod demo empty`: no rolls or visits.
 - `/rollgod demo off`: restore the live window. Reloading also clears demo mode.
 
-The demo clock is fixed to a completed Sunday UTC so Today, This Week and
-All Time work even on a Monday. The fixtures live in a separate in-memory
+The demo clock is fixed to the last full UTC day before reset so Today, This Week and
+All Time work even on reset day. The fixtures live in a separate in-memory
 table. Real rolls, guild traffic, **Settings** and all non-demo slash commands
 remain live. Demo mode is a UI preview, not a way to test capture or sync.
 
