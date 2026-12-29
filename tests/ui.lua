@@ -120,17 +120,25 @@ test("Roll History finds linked manual dice by item, quality, result and roll-of
         assert(first.tip:find("Inferred", 1, true))
         local report = RollGodDB.epicLoot[key][1]
         report.observed.Friend = {55, false}
-        report.opponents, report.dice = 2, "5555"
+        report.opponents, report.dice = 10, "55554443332221111009"
         first:Click("LeftButton")
         local detail = f.list.detail
         assert(detail:IsShown() and not bar:IsShown())
-        assertEquals("Winner  •  You", detail.rows[1][4]:GetText())
-        assertEquals("Unknown", detail.rows[2][1]:GetText())
-        assertEquals("Friend", detail.rows[3][1]:GetText())
-        assertEquals("55", detail.rows[3][3]:GetText())
+        assertEquals("Winner  •  You", detail.rows[1].cells[4]:GetText())
+        assertEquals("Unknown", detail.rows[2].cells[1]:GetText())
+        assertEquals("Friend", detail.rows[3].cells[1]:GetText())
+        assertEquals("55", detail.rows[3].cells[3]:GetText())
+        assert(detail.scrollBar:IsVisible())
+        f.list:GetScript("OnMouseWheel")(f.list, -1)
+        assertEquals(29, detail.scroll:GetVerticalScroll())
+        assertEquals("Unknown", detail.rows[1].cells[1]:GetText())
+        detail.scroll:SetVerticalScroll(detail.scroll:GetVerticalScrollRange())
+        assertEquals("9", detail.rows[8].cells[3]:GetText())
+        assert(f.list.summary.row == row and f.list.summary:IsVisible())
         f.list.back:Click()
         assert(bar:IsShown() and first.row == row and not row.rollOff and not row[13])
         first:Click("LeftButton")
+        assertEquals(0, detail.scroll:GetVerticalScroll())
         RollGodDB.epicLoot = nil
         bar.reset:Click()
         assert(not detail:IsShown() and bar:IsShown())

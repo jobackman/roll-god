@@ -66,7 +66,7 @@ test("settings scroll independently of history and keep their position on refres
     list:GetScript("OnMouseWheel")(list, -1)
     local offset = scroll:GetVerticalScroll()
     assert(offset > first or offset == scroll:GetVerticalScrollRange())
-    assertEquals(0, list.offset)
+    assertEquals(0, list.scroll:GetVerticalScroll())
     SlashCmdList.ROLLGOD("settings")
     assertEquals(offset, scroll:GetVerticalScroll())
 

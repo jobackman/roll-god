@@ -542,7 +542,8 @@ local function build()
     f.guild = addon.buildGuild(f, panel, label, button, divider, refresh)
     local function openContest(b)
         GameTooltip:Hide()
-        f.list.origin, f.list.selected, f.list.first = page, b.row, 0
+        f.list.origin, f.list.selected = page, b.row
+        f.list.detail.scroll:SetVerticalScroll(0)
         refresh()
     end
     f.luck = addon.buildLuck(f, panel, label, divider, refresh, openContest)
@@ -552,7 +553,8 @@ local function build()
     local historyPeriods = {periods[1], periods[2], {"all", "Last 30 Days", "All retained roll details."}}
     f.list.scope = "all"
     f.historyPeriod = periodTabs(f, historyPeriods, f.list.scope, function(value)
-        f.list.scope, f.list.offset = value, 0
+        f.list.scope = value
+        f.list.scroll:SetVerticalScroll(0)
     end)
     f.tabs = {}
     for i, data in ipairs(pages) do
@@ -562,7 +564,11 @@ local function build()
         t.Icon:SetTexture(data[2])
         t.tooltipText = data[1]
         t:SetCustomOnMouseUpHandler(function(_, mouse, inside)
-            if mouse == "LeftButton" and inside then page = i; f.list.offset = 0; refresh() end
+            if mouse == "LeftButton" and inside then
+                page = i
+                if i == 5 then f.list.scroll:SetVerticalScroll(0) end
+                refresh()
+            end
         end)
         f.tabs[i] = t
     end
@@ -582,7 +588,7 @@ end
 
 function addon.showWindow()
     window = window or build()
-    window.list.offset = 0
+    window.list.scroll:SetVerticalScroll(0)
     if window:IsShown() then refresh() else window:Show() end
     return window
 end

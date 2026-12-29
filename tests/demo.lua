@@ -163,7 +163,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         local winning = loot.finally.row
         loot.finally:Click()
         assert(f.list.detail:IsVisible() and f.list.selected == winning)
-        f.list.entries[1]:Click()
+        f.list.summary:Click()
         assert(loot:IsVisible() and not f.list:IsShown())
         f.luck.distributionTab:Click()
         assert(not competition:IsShown() and f.luck.chart:IsVisible())
@@ -196,28 +196,44 @@ test("demo scenarios change only the window and real rolls still reach the live 
         a.summaryTab:Click()
         a.visits[1]:Click()
         tab(5)
-        assert(f.list.last > 10)
         local list, bar = f.list, f.list.bar
+        local historyScroll = list.scroll
+        assert(list.scrollBar:IsVisible() and historyScroll:GetVerticalScrollRange() > 0)
+        local second = list.entries[2].row
         list:GetScript("OnMouseWheel")(list, -1)
-        assertEquals(8, list.offset)
+        assertEquals(30, historyScroll:GetVerticalScroll())
+        assertEquals(second, list.entries[1].row)
         assert(f.historyPeriod:IsVisible() and f.historyPeriod:GetTabButton(3):IsSelected())
-        local allPages = list.last
+        local allRange = historyScroll:GetVerticalScrollRange()
         f.historyPeriod:GetTabButton(1):Click()
-        assert(list.offset == 0 and list.last < allPages)
-        local todayPages = list.last
+        assert(historyScroll:GetVerticalScroll() == 0 and historyScroll:GetVerticalScrollRange() < allRange)
+        local todayRange = historyScroll:GetVerticalScrollRange()
         f.historyPeriod:GetTabButton(2):Click()
-        assert(list.last > todayPages and list.last < allPages)
+        assert(historyScroll:GetVerticalScrollRange() > todayRange and historyScroll:GetVerticalScrollRange() < allRange)
         f.historyPeriod:GetTabButton(3):Click()
-        assert(list.last == allPages and f.period:GetTabButton(2):IsSelected())
+        assert(historyScroll:GetVerticalScrollRange() == allRange and f.period:GetTabButton(2):IsSelected())
+        historyScroll:SetVerticalScroll(60)
+        local entry
+        for _, b in ipairs(list.entries) do
+            if b.hasDetails then entry = b; break end
+        end
+        assert(entry)
+        local selected = entry.row
+        entry:Click()
+        assert(list.summary.row == selected and list.detail:IsVisible())
+        list.back:Click()
+        assertEquals(60, historyScroll:GetVerticalScroll())
+        assertEquals(selected, entry.row)
         local function search(text)
             bar.search:SetText(text)
             bar.search:GetScript("OnTextChanged")(bar.search, true)
         end
         search("bOnEsCrApEr")
-        assertEquals(0, list.offset)
+        assertEquals(0, historyScroll:GetVerticalScroll())
         assertEquals(13368, list.entries[1].id)
         bar:set("quality", 2)
-        assertEquals("No matching rolls.", list.entries[1].cells[1]:GetText())
+        assertEquals("No matching rolls.", list.empty:GetText())
+        assert(list.empty:IsVisible() and not list.scrollBar:IsShown())
         bar:set("quality", 3)
         bar:set("kind", "Greed")
         bar:set("result", "loss")
@@ -232,7 +248,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         bar.reset:Click()
         assert(not next(bar.filters))
         assertEquals("Manual", list.entries[1].cells[2]:GetText())
-        assert(not list.entries[9]:IsShown())
+        assert(list.scrollBar:IsVisible() and #list.entries == 9)
         tab(6)
         assert(f.list:IsShown() and RollGodDB.sharing == false)
         tab(1)
