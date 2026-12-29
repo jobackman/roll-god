@@ -13,6 +13,18 @@ test("Forever guild events populate the leaderboard without changing personal ro
         local text = "S:" .. day .. ":20" .. (":20:1300:0:0:0:0"):rep(3)
         A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", text, "GUILD", sender)
         assertEquals(20, RollGodDB.peers[key][sender].revision)
+        if not RollGodFrame or not RollGodFrame:IsShown() then SlashCmdList.ROLLGOD("") end
+        local activity = RollGodFrame.activity
+        assert(activity:IsShown())
+        assertEquals("Receiving guild updates", activity.text:GetText())
+        local clock, later = GetTime, GetTime() + 5
+        GetTime = function() return later end
+        activity:GetScript("OnUpdate")(activity, 0)
+        GetTime = clock
+        assert(not activity:IsShown())
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", text, "GUILD", sender)
+        assert(not activity:IsShown()) -- unchanged snapshot
+        RollGodFrame:Hide()
         SlashCmdList.ROLLGOD("top week")
         assert(table.concat(lines, "\n"):find(sender .. ": No crown report", 1, true))
         A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "C2:" .. day .. ":20" .. (":2:0"):rep(3), "GUILD", sender)

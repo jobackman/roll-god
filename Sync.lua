@@ -57,7 +57,9 @@ local function pumpEpic(state, delay)
         end
         if not sending then state.epicQueue = {}; return end
         local retried = sending.retry
-        if epicSend(text) or retried then
+        local sent = epicSend(text)
+        if sent and addon.syncActivity then addon.syncActivity("send") end
+        if sent or retried then
             if names then for name in pairs(names) do sending.sent[name] = true end
             else sending.base = false end
             sending.retry = nil
@@ -229,6 +231,7 @@ local function schedule(state, delay)
         local weekly
         local result = C_ChatInfo.SendAddonMessage(prefix, text, "GUILD")
         if result == Enum.SendAddonMessageResult.Success then
+            if addon.syncActivity then addon.syncActivity("send") end
             local packet = addon.runPacket(state.key, now, state.hello)
             state.hello = false
             if packet then

@@ -105,7 +105,10 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         addon.saveAccountStandings(now())
         return
     elseif event == "CHAT_MSG_ADDON" then
-        if addon.receive(message, ...) then addon.invalidateWindow() end
+        if addon.receive(message, ...) then
+            addon.syncActivity("receive")
+            addon.invalidateWindow()
+        end
         return
     elseif event == "PLAYER_GUILD_UPDATE" or event == "GUILD_ROSTER_UPDATE" then
         addon.refreshGuild()

@@ -407,6 +407,30 @@ function addon.windowData(period)
     return RollGodDB, key, guild, now, addon.guildRows(period, now)
 end
 
+-- Remember recent traffic even if the window hasn't been opened yet.
+local receivingUntil, sharingUntil = 0, 0
+local function updateActivity(indicator)
+    local now = GetTime()
+    if RollGodDB.sharing == false then receivingUntil, sharingUntil = 0, 0 end
+    local remaining = math.max(receivingUntil, sharingUntil) - now
+    if remaining <= 0 then indicator:Hide(); return end
+
+    local receiving = now < receivingUntil
+    if indicator.receiving ~= receiving then
+        indicator.receiving = receiving
+        indicator.text:SetText(receiving and "Receiving guild updates" or "Sharing guild updates")
+    end
+    indicator.dot:SetAlpha(.65 + .35 * math.sin(now * 5))
+    indicator:SetAlpha(math.min(1, remaining * 3))
+    indicator:Show()
+end
+
+function addon.syncActivity(direction)
+    local expires = GetTime() + 4
+    if direction == "receive" then receivingUntil = expires else sharingUntil = expires end
+    if window and window:IsShown() then updateActivity(window.activity) end
+end
+
 local function refresh()
     local f = window
     local db, key, guild, now, rows = addon.windowData(scope, page)
@@ -448,6 +472,7 @@ local function refresh()
     local status = #rows == 0 and (key == "solo" and "Personal rolls only" or "Waiting for guild reports") or ("%d reporting  •  %d guild loot rolls"):format(#rows, total)
     if db.sharing == false then status = status .. "  •  Sync off" end
     f.footer:SetText(page <= 2 and status or guild)
+    updateActivity(f.activity)
 end
 
 local function periodTabs(f, options, initial, selectPeriod)
@@ -494,6 +519,17 @@ local function build()
     table.insert(UISpecialFrames, f:GetName())
     f.heading = label(f, "GameFontNormalLarge", 46, 51, 435)
     f.footer = label(f, "GameFontHighlightSmall", 19, 528, 650, "CENTER")
+    local activity = CreateFrame("Frame", nil, f)
+    f.activity = activity
+    activity:SetSize(165, 18)
+    activity:SetPoint("TOPRIGHT", -22, -528)
+    activity.text = activity:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    activity.text:SetPoint("TOPRIGHT")
+    activity.dot = activity:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    activity.dot:SetText("•")
+    activity.dot:SetPoint("RIGHT", activity.text, "LEFT", -5, 0)
+    activity:SetScript("OnUpdate", updateActivity)
+    activity:Hide()
     f.overview = buildOverview(f, function()
         GameTooltip:Hide()
         page, f.guild.section = 2, "Awards"
