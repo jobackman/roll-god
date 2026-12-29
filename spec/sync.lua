@@ -463,6 +463,12 @@ assert(challenger:lastPacket("V2") == both, "unchanged standings were rebroadcas
 local repeated = both:gsub("^V2:%d+", "V2:" .. now)
 assert(not deliver(ruler, repeated, challenger.name), "duplicate title was shown again")
 C_DateAndTime = nil
+-- A fresh claim from an older client must not replay standings cached before reload.
+ruler = client(1, ruler.db)
+ruler:flush()
+receiveTitles(ruler, challenger)
+local peasant = both:gsub("^V2:%d+:(%d+):3:", "V2:" .. now .. ":%1:2:")
+assert(not deliver(ruler, peasant, challenger.name), "three losses celebrated again after reload")
 need(challenger, 6, "win")
 need(challenger, 7, "loss")
 challenger:flush()

@@ -92,6 +92,16 @@ function addon.seedWeeklyCelebrations(state, now)
     titleWeek(state, now)
     -- Login, guild changes and re-enabling sharing are not new outcomes.
     state.publishedTitles = addon.crownStats(RollGodDB.records[state.key], now, "week")
+    -- A reconnect loses the live deduplication cache. A fresh claim for a
+    -- score already in our saved standings isn't a new title handoff.
+    for name, peer in pairs(RollGodDB.peers[state.key] or {}) do
+        local counts = addon.currentLockout(peer, state.titleWeek) and addon.peerCrown(peer, "week")
+        if counts then
+            local seen = state.seenTitles[name] or {}
+            for i in ipairs(titleKinds) do seen[i] = math.max(seen[i] or 0, counts[i]) end
+            state.seenTitles[name] = seen
+        end
+    end
 end
 
 local function weeklyRivals(state, except, now)
