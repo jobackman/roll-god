@@ -13,8 +13,8 @@ local media = "Interface\\AddOns\\RollGod\\media\\"
 local feather = media .. "CelebrationFeather"
 local weeklyReveal = .76
 local weekly = {
-    rollGod = {texture = "WeeklyCrown", intro = "is crowned", action = "is crowned Roll God", result = "win", plural = "wins"},
-    rollPeasant = {texture = "WeeklyCurse", intro = "is now the", action = "becomes Roll Peasant", result = "loss", plural = "losses"},
+    rollGod = {texture = "WeeklyCrown", intro = "is crowned", announcement = "The crown belongs to %s.", result = "win", plural = "wins"},
+    rollPeasant = {texture = "WeeklyCurse", intro = "is now", announcement = "The curse has claimed %s.", result = "loss", plural = "losses"},
 }
 local needDice = "Interface\\Buttons\\UI-GroupLoot-Dice-Up"
 local styles = {
@@ -25,7 +25,7 @@ local styles = {
     loss = {"NOT GOOD ENOUGH", 1, .59, .54, "lost a tie at %d"},
     showdown = {nil, 1, .85, .45},
     rollGod = {"ROLL GOD", .94, .72, .36},
-    rollPeasant = {"ROLL PEASANT", .81, .60, .98},
+    rollPeasant = {"THE CURSED", .81, .60, .98},
 }
 local tieIntro = {nil, .91, .86, .77}
 local pressF = "PRESS F"
@@ -536,7 +536,8 @@ function addon.announceCelebration(data)
     local kind = data.kind
     local subject, summary, award = data.roller, nil, weekly[kind]
     if award then
-        summary = award.action .. " with " .. weeklyDetail(data, award) .. "!"
+        subject = award.announcement:format(data.roller)
+        summary = weeklyDetail(data, award)
     elseif kind == "one" or kind == "guildOne" or kind == "hundred" then
         if kind == "one" then subject = styles.one[1] .. " — " .. subject end
         if kind == "guildOne" then subject = pressF .. " for " .. subject .. " —" end

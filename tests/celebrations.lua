@@ -167,8 +167,8 @@ test("settings previews add local replays without recording or sharing", functio
         RollGodDB.records = records
         window:Show()
         RollGodDB.records = trap
-        for _, title in ipairs({{"rollGod", "ROLL GOD", "crowned Roll God", "7 wins", "WeeklyCrown", "Johan", "is crowned"},
-            {"rollPeasant", "ROLL PEASANT", "becomes Roll Peasant", "12 losses", "WeeklyCurse", "Mira Stormhand", "is now the"}}) do
+        for _, title in ipairs({{"rollGod", "ROLL GOD", "The crown belongs to Johan.", "7 wins", "WeeklyCrown", "Johan", "is crowned"},
+            {"rollPeasant", "THE CURSED", "The curse has claimed Mira Stormhand.", "12 losses", "WeeklyCurse", "Mira Stormhand", "is now"}}) do
             settings.previews[title[1]]:Click()
             assert(f:IsShown() and f.preview and f.emblem:IsShown())
             assertEquals(title[6], f.title:GetText())

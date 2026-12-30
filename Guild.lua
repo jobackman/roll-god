@@ -406,7 +406,7 @@ local function buildPlayerDetail(detail, panel, label, divider)
             part(3, "Losses", s and signed(-score.cost) or "—", s and
                 ("%d × −0.5   •   The Curse: |cffd3a6ff%s|r   •   Worst streak: %d"):format(score.losses, signed(-s.curse), s.drought) or "")
             status:SetText(not s and "Waiting for a streak-enabled weekly report."
-                or not score.ranked and "Roll God: positive with a contested win   •   Roll Peasant: negative with 5 contests"
+                or not score.ranked and "Roll God: positive with a contested win   •   The Cursed: negative with 5 contests"
                 or "Weekly preview only  •  Live titles and Hall of Fame are unchanged.")
             eligibility:SetText(s and ("Current streak: %s   •   Solo epics: %d raid × 2 and %d dungeon × 1.5   •   Only contests affect streaks."):format(streakText(v.streak), s.soloRaid or 0, s.soloDungeon or 0) or "")
         else

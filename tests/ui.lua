@@ -451,7 +451,7 @@ test("overview distinguishes vacant, earned and shared crowns", function()
         assert(crown.detail:GetText():find("Shared by 2", 1, true))
         report(2, 19, 2, 3)
         assertEquals(GetGuildRosterInfo(2), crown.name:GetText())
-        assertEquals("Roll Peasant", f.overview.featured[1].title:GetText())
+        assertEquals("The Cursed", f.overview.featured[1].title:GetText())
 
         RollGodDB = {records = {}, peers = {}}
         event(frame, "CHAT_MSG_LOOT", LOOT_ROLL_ROLLED_NEED:format(5103, 1, "[Sword]", YOU))

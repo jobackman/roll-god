@@ -41,7 +41,7 @@ catalog.titles = {
             local wins = row.wins or 0
             if row.crown then return wins, wins .. (wins == 1 and " confirmed win" or " confirmed wins") end
         end},
-    {id = "lootCursed", title = "Roll Peasant", icon = art .. "WeeklyCurse", minimum = 3,
+    {id = "lootCursed", title = "The Cursed", icon = art .. "WeeklyCurse", minimum = 3,
         description = "Most contested Need losses on Rare+ loot",
         requirement = "Lose at least %d confirmed contested Need rolls on Rare or better loot. Most losses wins; equal loss totals share it. Wins don't cancel losses.",
         measure = function(row)
