@@ -340,7 +340,9 @@ function addon.receive(channelPrefix, text, channel, sender)
             if answered and now - answered < 45 then return end
             active.epicAnswered[name] = now
             for _, r in ipairs(addon.epicRows(RollGodDB, active.key, now)) do
-                if r.serial == 0 or (r.author ~= name and active.roster[r.author]) then queueEpic(active, r.id) end
+                if addon.epicInvolvesGuild(r) and (r.serial == 0 or (r.author ~= name and active.roster[r.author])) then
+                    queueEpic(active, r.id)
+                end
             end
             pumpEpic(active, 2 + math.random() * 5)
             return

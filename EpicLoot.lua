@@ -1,5 +1,5 @@
 local _, addon = ...
-local limit, maxDice, packetLimit = 100, 39, 220
+local limit, maxDice, packetLimit = 250, 39, 220
 local addObservation, mergeNames
 
 local function integer(n, low, high)
@@ -137,9 +137,18 @@ local function fingerprint(r)
     return (r.rollOff and "R:" or r.award == "D" and "D:" or "N:") .. r.signature .. ":" .. r.item .. ":" .. r.winning .. ":" .. table.concat(dice)
 end
 
+-- A witness isn't a participant. Keep incoming base packets in the cache
+-- until the separate guild name packet can establish involvement.
+function addon.epicInvolvesGuild(r)
+    return not r.award or (r.observed and next(r.observed) ~= nil)
+end
+
 function addon.epicContests(db, key, now)
     local window, reset = 10, addon.historySince("week", now)
-    local rows, buckets, matches = addon.epicRows(db, key, now), {}, {}
+    local rows, buckets, matches = {}, {}, {}
+    for _, r in ipairs(addon.epicRows(db, key, now)) do
+        if addon.epicInvolvesGuild(r) then rows[#rows + 1] = r end
+    end
     for _, r in ipairs(rows) do
         local signature = fingerprint(r)
         if signature then
@@ -311,9 +320,9 @@ function addon.recordObservedAward(db, key, author, run, award, member, now)
         local name = member(die.player)
         if observedName(name) and name ~= recipient then observed[name] = {die.value, false} end
     end
-    if #values > 99 then return end
+    if not next(observed) or #values > 99 then return end
     r.opponents, r.dice = #values, packDice(values, #values)
-    r.observed = next(observed) and observed or nil
+    r.observed = observed
     if not checksum then return publish(db, key, r, nil, now) end
     r.serial = 0
     local old = cache and cache[reportID(r)]

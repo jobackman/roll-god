@@ -173,6 +173,21 @@ local function grouped(profiles)
     end
     return c.addon.epicContests({epicLoot = {[guild] = cache}}, guild, time)
 end
+-- Each lockout keeps its own newest 250 reports, even when both overflow.
+do
+    local reset = c.addon.historySince("week", math.floor(now))
+    local cache = {}
+    for _, at in ipairs({reset, reset - 1}) do
+        for serial = 1, 251 do
+            local id = "Ana:" .. at .. ":" .. serial
+            cache[id] = {id = id, author = "Ana", at = at, serial = serial}
+        end
+    end
+    local rows = c.addon.epicRows({epicLoot = {[guild] = cache}}, guild, math.floor(now))
+    assert(#rows == 500 and rows[250].at == reset and rows[251].at == reset - 1)
+    assert(rows[250].serial == 2 and rows[500].serial == 2)
+end
+
 local win = {"Ana", 0, true}
 local group, aliases = grouped({win, {"Bryn", 9, false, "738294"}})
 assert(#group == 1 and #group[1].reports == 2)
@@ -376,7 +391,7 @@ local contested = entry(2, start + 25, "Cleo")
 contested.Rolls = {{player = "Cleo", amount = 100, min = 1, max = 100},
     {player = "Bryn", amount = 72, min = 1, max = 100},
     {player = "Outside Guild", amount = 84, min = 1, max = 100}}
-local gl = {DB = {AwardHistory = {handout, contested, entry(3, start - 1, "Cleo"),
+local gl = {DB = {AwardHistory = {handout, contested, entry(6, start + 40, "Outside Guild"), entry(3, start - 1, "Cleo"),
     entry(4, start + 30, "Bryn", "|cnIQ3:|Hitem:13368|h[Blue]|h|r"), entry(5, start + 61, "Bryn")}},
     playerNamesMatch = function(_, x, y) return x == y end}
 for _, client in ipairs({witness, peer}) do
@@ -420,6 +435,10 @@ for _, client in ipairs({witness, peer}) do
     client.env.C_LootHistory = {GetSortedInfoForDrop = function() return drop end}
     local roll, result = client.addon.dropResult(1, 301)
     assert(not roll and result and result.winning == 95)
+    result.winner = "Outside Guild"
+    client.addon.shareObservedAward(result)
+    assert(#client:rows() == 2)
+    result.winner = "Cleo"
     client.addon.shareObservedAward(result)
     client.addon.shareObservedAward(result)
     assert(#client:rows() == 3 and not client.db.records[guild])
@@ -436,3 +455,15 @@ assert(#groups(witness) == 3)
 drop.winner = nil
 assert(not select(2, witness.addon.dropResult(1, 302)))
 print("Passive Blizzard capture, duplicate events, multiple witnesses, pass, Greed and opt-out passed")
+
+-- Witness reports from older clients can arrive without any guild names.
+local late = client("Ana")
+assert(late:receive(packet, "Bryn") and #groups(late) == 0)
+local base = late:rows()[1]
+assert(late:receive(("JN:%s:W00:Cleo"):format(base.id), "Bryn"))
+assert(#groups(late) == 1)
+
+peer.addon.shareObservedAward({handle = 303, item = link, winner = "Outside Guild", winning = 95,
+    others = {{player = "Ana", value = 84}}})
+assert(#groups(peer) == 4)
+assert(peer.addon.epicParticipants(groups(peer)[1].reports)[1].author == "Ana")
