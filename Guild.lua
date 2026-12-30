@@ -34,7 +34,6 @@ local function selectable(parent, x, y, width, height)
 end
 
 local function buildEpicLoot(view, panel, label, divider, refresh)
-    local win, loss = "|cff88dd99", "|cffff9288"
     local unnamedRecipient = "Not listed"
     local recipientPrivacy = "Non-guild names stay private. Guildmate names may arrive separately."
     local f = CreateFrame("Frame", nil, view)
@@ -154,30 +153,21 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     end
     divider(detail, 179, 215)
     local function makeReport(parent, width)
-        local b = selectable(parent, 0, 0, width, 41)
-        b.author = label(b, "GameFontNormal", 0, 3, width - 31)
-        b.roll = label(b, "GameFontHighlight", width - 29, 3, 29, "RIGHT")
-        b.result = label(b, "GameFontHighlightSmall", 0, 21, width)
-        divider(b, 38, width)
+        local b = selectable(parent, 0, 0, width, 26)
+        b.author = label(b, "GameFontNormal", 0, 5, width - 57)
+        b.spec = label(b, "GameFontHighlightSmall", width - 55, 6, 24)
+        b.roll = label(b, "GameFontHighlight", width - 29, 5, 29, "RIGHT")
+        divider(b, 25, width)
         return b
     end
-    f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 42, makeReport, function(b, r)
+    f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 27, makeReport, function(b, r)
         b.author:SetText(className(f.key, r.author))
         b.roll:SetText(r.value == 0 and "" or r.value)
         local spec = r.spec == "M" and "MS" or r.spec and "OS"
-        if r.value == 0 then
-            b.result:SetText(win .. "Awarded|r  •  Gargul")
-            b.tip = date("%b %d %H:%M", r.at)
-        elseif r.observedBy then
-            b.result:SetText((r.won and (win .. "Won|r") or (loss .. "Lost|r")) .. "  •  Observed"
-                .. (spec and "  •  " .. spec or ""))
-            b.tip = "Observed by " .. r.observedBy .. "\n" .. date("%b %d %H:%M", r.at)
-            if r.spec == "X" then b.tip = b.tip .. "\nOff-spec roll outside the winning pool." end
-        else
-            local result = r.won and (win .. "Won|r") or (loss .. "Lost|r  •  Winner rolled " .. r.winning)
-            b.result:SetText(result .. (spec and "  •  " .. spec or ""))
-            b.tip = date("%b %d %H:%M", r.at)
-        end
+        b.spec:SetText(spec or "")
+        b.tip = date("%b %d %H:%M", r.at)
+        if r.observedBy then b.tip = "Observed by " .. r.observedBy .. "\n" .. b.tip end
+        if r.spec == "X" then b.tip = b.tip .. "\nOff-spec roll outside the winning pool." end
     end)
     local coverage = label(detail, "GameFontHighlightSmall", 13, 362, 214)
     coverage:SetWordWrap(true)

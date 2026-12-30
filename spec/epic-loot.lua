@@ -424,7 +424,7 @@ end
 local selfReport = ("J3:Bryn:%d:37:18832:R409.9:L:72:100:2:0084:Molten Core"):format(contested.timestamp)
 assert(outsider:receive(selfReport, "Bryn") and #groups(outsider) == 2)
 local participants = outsider.addon.epicParticipants(groups(outsider)[1].reports)
-assert(#participants == 2 and participants[1].author == "Bryn" and participants[2].won)
+assert(#participants == 2 and participants[1].won and participants[2].author == "Bryn")
 print("Gargul visit backfill, SR handouts, shared identity, private dice and cross-version grouping passed")
 
 local winner = {playerName = "Cleo", isWinner = true, state = 0, isSelf = false, roll = 95}

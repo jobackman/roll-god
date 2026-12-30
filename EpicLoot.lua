@@ -610,7 +610,7 @@ end
 -- Self-reports take precedence. Show an opponent once when several
 -- observers know their roll; don't attach a name to conflicting dice.
 function addon.epicParticipants(reports)
-    local list, selfReported, observations, ordered = {}, {}, {}, {}
+    local list, selfReported, observations = {}, {}, {}
     local first, winnerSeen = reports[1], false
     local remaining
     if first and first.opponents and first.dice and #first.dice == first.opponents * 2 then
@@ -656,15 +656,14 @@ function addon.epicParticipants(reports)
     for _, r in pairs(observations) do
         if r and (not r.won or not winnerSeen and winners == 1)
             and (r.spec == "X" or not remaining or (remaining[r.value] or 0) >= claims[r.value]) then
-            ordered[#ordered + 1] = r
+            list[#list + 1] = r
         end
     end
-    table.sort(ordered, function(a, b)
+    table.sort(list, function(a, b)
         if a.won ~= b.won then return a.won end
         if a.value ~= b.value then return a.value > b.value end
         return a.author < b.author
     end)
-    for _, r in ipairs(ordered) do list[#list + 1] = r end
     return list
 end
 
