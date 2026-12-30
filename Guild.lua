@@ -33,6 +33,18 @@ local function selectable(parent, x, y, width, height)
     return b
 end
 
+local scoreSheen = "loottoast-sheen"
+local function scoreTexture(parent)
+    local t = parent:CreateTexture(nil, "BACKGROUND")
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(scoreSheen) then
+        t:SetAtlas(scoreSheen)
+    else
+        t:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+    end
+    t:SetBlendMode("ADD")
+    return t
+end
+
 local function buildEpicLoot(view, panel, label, divider, refresh)
     local unnamedRecipient = "Not listed"
     local recipientPrivacy = "Non-guild names stay private. Guildmate names may arrive separately."
@@ -154,13 +166,18 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     divider(detail, 179, 215)
     local function makeReport(parent, width)
         local b = selectable(parent, 0, 0, width, 26)
-        b.author = label(b, "GameFontNormal", 0, 5, width - 57)
-        b.spec = label(b, "GameFontHighlightSmall", width - 55, 6, 24)
-        b.roll = label(b, "GameFontHighlight", width - 29, 5, 29, "RIGHT")
+        b.tint = scoreTexture(b)
+        b.tint:SetSize(width, 27)
+        b.tint:SetPoint("CENTER", b, "CENTER", 28, -1)
+        b.tint:SetVertexColor(.29, .20, .08)
+        b.author = label(b, "GameFontNormal", 0, 7, width - 63)
+        b.spec = label(b, "GameFontHighlightSmall", width - 61, 8, 24)
+        b.roll = label(b, "GameFontHighlight", width - 35, 7, 29, "RIGHT")
         divider(b, 25, width)
         return b
     end
-    f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 27, makeReport, function(b, r)
+    f.reportScroll, f.reports = addon.scrollRows(detail, 13, 182, 195, 165, 27, makeReport, function(b, r)
+        b.tint:SetShown(r.won)
         b.author:SetText(className(f.key, r.author))
         b.roll:SetText(r.value == 0 and "" or r.value)
         local spec = r.spec == "M" and "MS" or r.spec and "OS"
@@ -287,24 +304,12 @@ local function values(entry)
     }
 end
 
-local scoreSheen = "loottoast-sheen"
 local function scoreGlow(entry, low, high)
     local score = entry.score
     if not score or not score.ranked or score.total == 0 then return end
     -- Normalize each side separately so the purple peak isn't washed out by
     -- a larger positive score. Strength follows score, not visible row.
     return score.total / (score.total > 0 and high or -low)
-end
-
-local function scoreTexture(parent)
-    local t = parent:CreateTexture(nil, "BACKGROUND")
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(scoreSheen) then
-        t:SetAtlas(scoreSheen)
-    else
-        t:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-    end
-    t:SetBlendMode("ADD")
-    return t
 end
 
 local function buildPlayerDetail(detail, panel, label, divider)
