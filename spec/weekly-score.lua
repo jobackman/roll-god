@@ -71,6 +71,14 @@ local rows, reports, low, high = addon.weeklyScoreRows({{scorePreview=s}, {score
 assert(reports == 3 and low == -21 and high == 132)
 assert(rows[1].crown and rows[2].peasant and rows[3].peasant and not rows[4].score)
 
+-- Preview isolates the current contribution; it doesn't charge for prior streak rolls.
+local example, parts = addon.weeklyExample(80, 4, 5, true, 3, 95)
+assert(example.total == 159 and parts.loot == 104 and parts.favor == 42 and example.dice == 13)
+example, parts = addon.weeklyExample(80, 4, 40, false, 10, 1)
+assert(example.total == -47 and parts.penalty == 8 and parts.curse == 24 and example.dice == -15)
+assert(addon.weeklyExample(80, 4, 1, false, 10, 1).total == 20)
+assert(addon.weeklyExample(80, 3, 1, true, 10, 100).total == 0)
+
 local packet = addon.encodeWeeklyScore(record, now, 10)
 local peer = {lockout=true, day=math.floor(now/86400), revision=10, week={6,345,0,0,4,200}}
 assert(addon.acceptWeeklyScore(peer, packet, now))

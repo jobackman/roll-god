@@ -271,14 +271,9 @@ local columns = {
     {473, 82, "sr", "SR", "average", "Loot avg"},
     {555, 79, "streak", "Streak", "wins", "Wins"},
 }
-local rules = addon.weeklyRules
+
 local tips = {
-    score = ("Item level × %g rare, × %g epic, × %g legendary. Solo epic+: %g%%.\n"
-        .. "Wins earn full value; losses cost %g%%. Each roller beyond two adds %g%% to the win multiplier (max ×%g) "
-        .. "and subtracts %g%% from the loss multiplier (min ×%g).\n"
-        .. "Click to reverse sorting. * = provisional. Positive scores need a contested win; negative scores need %d contests."):format(
-            rules.quality[3]/rules.divisor, rules.quality[4]/rules.divisor, rules.quality[5]/rules.divisor,
-            100*rules.solo, 100*rules.loss, 100*rules.winStep, rules.winCap, 100*rules.lossStep, rules.lossFloor, rules.cursedMinimum),
+    score = "Weekly points. * = provisional. Click to reverse sorting. See How to score for an example.",
     need = "Average of recorded Need dice, including rolls that don't count toward the score.",
     greed = "Average of recorded Greed dice. Greed does not affect the weekly score.",
     ms = "Average on verified contested Rare+ main-spec roll-offs in dungeons and raids.",
@@ -332,13 +327,13 @@ local function buildPlayerDetail(detail, body, panel, label, divider)
     detail.subtitle = subtitle
     local mathPanel = panel(body, 15, 5, 345, 221)
     local rolls = panel(body, 368, 5, 281, 221)
-    local heading = label(mathPanel, "GameFontNormal", 16, 14, 220)
+    local heading = mathPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", 16, -14)
     local unit = label(mathPanel, "GameFontNormal", 247, 14, 82, "RIGHT")
     divider(mathPanel, 35, 319)
-    local favorNote = label(mathPanel, "GameFontHighlightSmall", 17, 84, 312)
     local parts = {}
-    for i = 1, 3 do
-        local y = 49 + (i-1)*56
+    for i = 1, 6 do
+        local y = 49 + (i-1)*28
         parts[i] = {
             title = label(mathPanel, "GameFontHighlight", 17, y, 215),
             value = label(mathPanel, "GameFontNormalLarge", 239, y, 89, "RIGHT"),
@@ -372,11 +367,11 @@ local function buildPlayerDetail(detail, body, panel, label, divider)
 
     local function part(i, title, value, note)
         local p = parts[i]
-        p.title:SetText(title)
-        p.value:SetText(value)
+        p.title:SetText(title or "")
+        p.value:SetText(value or "")
         if tostring(value):sub(1, 1) == "-" then p.value:SetTextColor(.83, .65, 1)
         else p.value:SetTextColor(1, .82, 0) end
-        p.note:SetText(note)
+        p.note:SetText(note or "")
     end
     function detail:render(entry, key, weekly)
         local r, s, score, v = entry.row, entry.components, entry.score, entry.values
@@ -399,22 +394,23 @@ local function buildPlayerDetail(detail, body, panel, label, divider)
             or v.score and not score.ranked and "Provisional" or "Weekly score")
         heading:SetText(weekly and "Score breakdown" or "Loot rolls")
         unit:SetText(weekly and "Points" or "Rolls")
-        favorNote:SetText(score and ("Divine Favor: |cffffd159%s|r   •   Best win streak: %d"):format(signed(s.favor), s.bestWin) or "")
         if weekly then
-            part(1, "Loot won", s and signed(score.loot + score.bonus + s.favor) or "—", s and
-                ("%d wins incl. competition: %s   •   Solo: %s"):format(score.wins, signed(score.loot), signed(score.bonus)) or "")
-            part(2, "Eligible dice", s and signed(score.dice) or "—", not s and "" or s.count == 0
-                and "No eligible rolls" or ("%.1f avg over %d roll%s   •   ±%g per die"):format(s.sum/s.count, s.count, s.count == 1 and "" or "s", rules.diceMax))
-            part(3, "Losses", s and signed(-score.cost) or "—", s and
-                ("%d: %s   •   The Curse: |cffd3a6ff%s|r   •   Worst streak: %d"):format(score.losses, signed(-s.penalty), signed(-s.curse), s.drought) or "")
-            status:SetText(not s and "Waiting for a current weekly report."
-                or not score.ranked and ("Roll God: positive with a contested win   •   The Cursed: negative with %d contests"):format(rules.cursedMinimum)
-                or "Equal qualifying scores share a title.")
-            eligibility:SetText(s and ("Current streak: %s   •   Solo epics: %d   •   Only contests affect streaks."):format(streakText(v.streak), (s.soloRaid or 0)+(s.soloDungeon or 0)) or "")
+            part(1, "Contested wins", s and signed(score.loot) or "—")
+            part(2, "Solo awards", s and signed(score.bonus) or "—")
+            part(3, "Divine Favor", s and signed(s.favor) or "—")
+            part(4, "Contested losses", s and signed(-s.penalty) or "—")
+            part(5, "The Curse", s and signed(-s.curse) or "—")
+            part(6, "Dice", s and signed(score.dice) or "—")
+            status:SetText(s and ("Eligible rolls: %d   •   Average: %s   •   Solo awards: %d"):format(
+                s.count, averageText(avg(s.count, s.sum)), (s.soloRaid or 0)+(s.soloDungeon or 0))
+                or "Waiting for a current weekly report.")
+            eligibility:SetText(s and ("Current streak: %s   •   Best win streak: %d   •   Worst losing streak: %d"):format(
+                streakText(v.streak), s.bestWin, s.drought) or "")
         else
+            for i = 2, 6, 2 do part(i) end
             part(1, "Total", r.count, "Recorded loot rolls")
-            part(2, "Need", r.Need.count, "Includes rolls outside weekly scoring")
-            part(3, "Greed", r.Greed.count, "Does not affect weekly scoring")
+            part(3, "Need", r.Need.count, "Includes rolls outside weekly scoring")
+            part(5, "Greed", r.Greed.count, "Does not affect weekly scoring")
             status:SetText("Select This Week to see the weekly score breakdown.")
             eligibility:SetText("Verified MS and SR averages are available in weekly reports.")
         end
@@ -428,7 +424,7 @@ local function buildPlayerDetail(detail, body, panel, label, divider)
             or "Unranked for the live crown"
         legacy:SetText(rank .. "  •  " .. addon.crownStatus(r))
     end
-    return name, headline, legacy
+    return name, headline, legacy, heading
 end
 
 local specType = {M = "Main spec", O = "Off-spec", X = "Off-spec"}
@@ -536,12 +532,53 @@ local function buildStandings(view, panel, label, button, divider, refresh)
     local title = label(list, "GameFontNormalLarge", 16, 15, 285)
     local coverage = label(list, "GameFontHighlightSmall", 283, 19, 364, "RIGHT")
     divider(list, 69, 632)
-    local hint = label(list, "GameFontHighlightSmall", 16, 373, 632, "CENTER")
+    local hint = label(list, "GameFontHighlightSmall", 50, 373, 564, "CENTER")
 
     local detail = panel(f, 14, 93, 664, 406)
-    local back = button(detail, "Back", 547, 13, 98, function() f.selected = nil; refresh() end)
+    local back = button(detail, "Back", 557, 13, 88, function() f.selected = nil; refresh() end)
     local body = buildEpicActivity(view, detail, label, divider)
-    local name, headline, legacy = buildPlayerDetail(detail, body, panel, label, divider)
+    local name, headline, legacy, heading = buildPlayerDetail(detail, body, panel, label, divider)
+    f.guide = addon.buildScoreGuide(f, panel, label, button, divider, signed, function()
+        f.guide:Hide()
+        refresh()
+    end)
+    f.guide:Hide()
+    local function explain()
+        GameTooltip:Hide()
+        list:Hide()
+        detail:Hide()
+        f.guide:Show()
+    end
+    local function helpButton(parent)
+        local b = CreateFrame("Button", nil, parent)
+        b:SetSize(26, 26)
+        local ring = b:CreateTexture(nil, "BACKGROUND")
+        ring:SetPoint("CENTER")
+        ring:SetSize(30, 30) -- The reward border includes a transparent margin.
+        local border = "honorsystem-bar-rewardborder-circle"
+        ring:SetAtlas(border)
+        local mark = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        mark:SetPoint("CENTER", 0, 1)
+        mark:SetText("?")
+        local highlight = b:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints(ring)
+        highlight:SetAtlas(border)
+        highlight:SetBlendMode("ADD")
+        highlight:SetAlpha(.55)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("How to score")
+            GameTooltip:AddLine("Try a roll and see how weekly points add up.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnClick", explain)
+        return b
+    end
+    f.how = helpButton(list)
+    f.how:SetPoint("TOPLEFT", 620, -365)
+    detail.how = helpButton(heading:GetParent())
+    detail.how:SetPoint("LEFT", heading, "RIGHT", 6, 0)
 
     local headers, scroll = {}, nil
     local badgeSpace = 23
@@ -638,8 +675,12 @@ local function buildStandings(view, panel, label, button, divider, refresh)
         if self.key ~= key or self.scope ~= scope then
             self.key, self.scope, self.selected = key, scope, nil
             self.field, self.ascending = weekly and "score" or "rank", not weekly
+            self.guide:Hide()
+            self.how:SetShown(weekly)
+            detail.how:SetShown(weekly)
             scroll:SetVerticalScroll(0)
         end
+        if self.guide:IsShown() then return end
         local entries, reports, low, high
         if weekly then entries, reports, low, high = addon.weeklyScoreRows(rows)
         else
@@ -662,7 +703,7 @@ local function buildStandings(view, panel, label, button, divider, refresh)
         coverage:SetText(weekly and ("%d / %d score reports  •  %s"):format(reports, #rows,
             low and (signed(low) .. " to " .. signed(high) .. " ranked") or "No ranked scores") or #rows .. " reporting")
         hint:SetText(#rows == 0 and "Join a guild or wait for the guild roster."
-            or weekly and "Weekly score  •  * Provisional  •  Click a player for the math"
+            or weekly and "* Provisional score  •  Click a player for details"
             or "Weekly scores are under This Week  •  Click a player for details")
         if #rows > 0 and db.sharing == false then hint:SetText(hint:GetText() .. "  •  Sync off") end
         for i, c in ipairs(columns) do

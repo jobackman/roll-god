@@ -30,6 +30,7 @@ GuildCelebrations.lua
 Sync.lua
 Core.lua
 Launchers.lua
+ScoreGuide.lua
 Guild.lua
 Fame.lua
 Hall.lua

@@ -65,25 +65,35 @@ local function multiplier(curve, run)
     return curve[math.min(run, #curve)]
 end
 
+local function contestValue(base, win, field, run)
+    local extra = math.max(0, (field or 2)-2)
+    local crowd = win and math.min(rules.winCap, 1+rules.winStep*extra)
+        or math.max(rules.lossFloor, 1-rules.lossStep*extra)
+    local streak = multiplier(win and rules.favor or rules.curse, run)
+    local value = base * (win and 1 or rules.loss) * crowd
+    return value, value * (streak-1), crowd, streak
+end
+
+local function soloValue(base, quality)
+    if quality >= rules.minSoloQuality then return base*rules.solo end
+end
+
 -- Input is chronological. Keep full precision until each weekly component
 -- is complete; the displayed components then add up to the ranked total.
 function addon.weeklyStreaks(s, contests)
     local loot, penalty, gain, cost = 0, 0, 0, 0
     s.winRun, s.lossRun, s.bestWin, s.drought = 0, 0, 0, 0
     for _, c in ipairs(contests) do
-        local extra = math.max(0, (c.field or 2)-2)
+        local run = (c.win and s.winRun or s.lossRun) + 1
+        local value, effect = contestValue(c.base, c.win, c.field, run)
         if c.win then
-            s.winRun, s.lossRun = s.winRun+1, 0
-            s.bestWin = math.max(s.bestWin, s.winRun)
-            local value = c.base * math.min(rules.winCap, 1+rules.winStep*extra)
-            loot = loot + value
-            gain = gain + value * (multiplier(rules.favor, s.winRun)-1)
+            s.winRun, s.lossRun = run, 0
+            s.bestWin = math.max(s.bestWin, run)
+            loot, gain = loot + value, gain + effect
         else
-            s.lossRun, s.winRun = s.lossRun+1, 0
-            s.drought = math.max(s.drought, s.lossRun)
-            local value = c.base * rules.loss * math.max(rules.lossFloor, 1-rules.lossStep*extra)
-            penalty = penalty + value
-            cost = cost + value * (multiplier(rules.curse, s.lossRun)-1)
+            s.lossRun, s.winRun = run, 0
+            s.drought = math.max(s.drought, run)
+            penalty, cost = penalty + value, cost + effect
         end
     end
     s.loot, s.penalty = tenths(loot), tenths(penalty)
@@ -124,10 +134,11 @@ function addon.weeklyScoreComponents(record, now)
             if outcome == "solo" or outcome == "win" or outcome == "loss" then
                 local tier, base, quality = prize(record, row, link)
                 if tier and outcome == "solo" then
-                    if quality >= rules.minSoloQuality then
+                    local points = soloValue(base, quality)
+                    if points then
                         local key = tier == "raid" and "soloRaid" or "soloDungeon"
                         s[key] = s[key]+1
-                        solo = solo + base*rules.solo
+                        solo = solo + points
                     end
                 elseif tier then
                     contests[#contests+1] = {at=at, index=i, win=outcome == "win" and tier,
@@ -165,6 +176,27 @@ function addon.weeklyScore(s)
     local ranked = crown or peasant or (total == 0 and (wins > 0 or enough))
     return {wins=wins, loot=loot, bonus=bonus, dice=dice, losses=losses, cost=cost, total=total,
         ranked=ranked, crown=crown, peasant=peasant}
+end
+
+-- Price one hypothetical result, not the preceding rolls in its streak.
+-- Round each component as if it were the only contribution this week.
+function addon.weeklyExample(level, quality, field, win, run, die)
+    local base = addon.weeklyItemValue(level, quality)
+    local s = {raid=0, dungeon=0, blue=0, count=0, sum=0, loot=0, bonus=0, penalty=0, favor=0, curse=0}
+    local crowd, streak
+    if field == 1 then
+        s.bonus = tenths(soloValue(base, quality) or 0)
+    else
+        local value, effect
+        value, effect, crowd, streak = contestValue(base, win, field, run)
+        s.count, s.sum = 1, die
+        if win then
+            s.raid, s.loot, s.favor = 1, tenths(value), tenths(effect)
+        else
+            s.penalty, s.curse = tenths(value), tenths(effect)
+        end
+    end
+    return addon.weeklyScore(s), s, base, crowd, streak
 end
 
 function addon.scoreRecord(score)

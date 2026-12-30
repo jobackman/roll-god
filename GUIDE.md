@@ -1,6 +1,6 @@
 # Roll God player guide
 
-Open `/rollgod` → **Guild → Standings → This Week**. Click a name to see where the points came from. The race starts over at your region’s weekly reset.
+Open `/rollgod` → **Guild → Standings → This Week**. Click a name to see the breakdown, or click the round **?** button ([How to score](screenshots/scoring.png)) to try a roll without changing your standings. The race starts over at your region’s weekly reset.
 
 ## Who gets the crown?
 
