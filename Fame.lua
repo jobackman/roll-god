@@ -50,14 +50,14 @@ end
 -- A guild record needs a named roller, not a guess from an anonymous die.
 -- Duplicate witnesses cannot improve a high-water mark with an equal score.
 local function report(board, r, retained)
-    if not r.opponents or r.opponents < 1 or r.winning < 1 then return end
+    if r.award == "O" or not r.opponents or r.opponents < 1 or r.winning < 1 then return end
     local e = {field=r.opponents+1, at=r.at, place=r.place, item=r.item, winning=r.winning,
         kind=r.award == 'S' and 'SR' or r.rollOff and 'Roll-off' or r.award == 'D' and 'Greed' or 'Need',
         row=retained and r.id or nil}
     local dice = addon.epicDice(r)
     dice[#dice+1] = r.value
     for _, p in ipairs(addon.epicParticipants({r})) do
-        if p.value > 0 then
+        if p.value > 0 and p.spec ~= "X" then
             e.value, e.name = p.value, p.author
             result(board, e, p.won, dice)
         end

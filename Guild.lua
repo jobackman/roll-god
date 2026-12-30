@@ -102,7 +102,8 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
             local measure = b.reporters.GetUnboundedStringWidth or b.reporters.GetStringWidth
             if not measure or measure(b.reporters) <= b.reporters:GetWidth() then break end
         end
-        local kind = r.award == "S" and "SR" or r.value == 0 and "Awarded"
+        local kind = r.award == "S" and "SR" or r.award == "M" and "MS" or r.award == "O" and "OS"
+            or r.value == 0 and "Awarded"
             or r.rollOff and "Roll-off" or r.award == "D" and "Greed" or "Need"
         b.context:SetText(r.place .. "  •  " .. date("%b %d %H:%M", r.at) .. "  •  " .. kind)
         b.tip = "Click to see the contest details. Shift-click to link the item."
@@ -163,14 +164,18 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     f.reportScroll, f.reports = addon.scrollRows(detail, 13, 185, 195, 165, 42, makeReport, function(b, r)
         b.author:SetText(className(f.key, r.author))
         b.roll:SetText(r.value == 0 and "" or r.value)
+        local spec = r.spec == "M" and "MS" or r.spec and "OS"
         if r.value == 0 then
             b.result:SetText(win .. "Awarded|r  •  Gargul")
             b.tip = date("%b %d %H:%M", r.at)
         elseif r.observedBy then
-            b.result:SetText((r.won and (win .. "Won|r") or (loss .. "Lost|r")) .. "  •  Observed")
+            b.result:SetText((r.won and (win .. "Won|r") or (loss .. "Lost|r")) .. "  •  Observed"
+                .. (spec and "  •  " .. spec or ""))
             b.tip = "Observed by " .. r.observedBy .. "\n" .. date("%b %d %H:%M", r.at)
+            if r.spec == "X" then b.tip = b.tip .. "\nOff-spec roll outside the winning pool." end
         else
-            b.result:SetText(r.won and (win .. "Won|r") or (loss .. "Lost|r  •  Winner rolled " .. r.winning))
+            local result = r.won and (win .. "Won|r") or (loss .. "Lost|r  •  Winner rolled " .. r.winning)
+            b.result:SetText(result .. (spec and "  •  " .. spec or ""))
             b.tip = date("%b %d %H:%M", r.at)
         end
     end)
@@ -212,7 +217,8 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
         end
         if not chosen then return end
         local latest = chosen.reports[1]
-        heading:SetText(latest.award == "S" and "Soft reserve" or latest.award == "G" and "Gargul award"
+        heading:SetText(latest.award == "S" and "Soft reserve" or latest.award == "M" and "Main spec"
+            or latest.award == "O" and "Off spec" or latest.award == "G" and "Gargul award"
             or latest.award == "D" and "Greed award" or latest.rollOff and "Roll-off reports" or "Need reports")
         itemText:SetText(addon.itemDisplay(item, nil, latest.item, 18))
         local difficultyID = tonumber(latest.signature:match("%.(%d+)$"))

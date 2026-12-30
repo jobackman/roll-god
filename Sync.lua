@@ -1,7 +1,7 @@
 local _, addon = ...
 local prefix = "RollGod2"
 local active, registered
-local epicBackfillVersion = 4
+local epicBackfillVersion = 5
 
 local function guildKey()
     local key = addon.identity()

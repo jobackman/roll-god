@@ -467,3 +467,56 @@ peer.addon.shareObservedAward({handle = 303, item = link, winner = "Outside Guil
     others = {{player = "Ana", value = 84}}})
 assert(#groups(peer) == 4)
 assert(peer.addon.epicParticipants(groups(peer)[1].reports)[1].author == "Ana")
+
+-- An updated witness can classify an old award without duplicating it.
+online, pending, packets = {}, {}, {}
+local source, viewer = client("Ana"), client("Bryn")
+source.addon.visit(source.db, guild, start, zone)
+source.addon.visit(source.db, guild, start + 60, nil, "end")
+source.env.Gargul = gl
+setfenv(assert(loadfile("Integrations/Gargul.lua")), source.env)("RollGod", source.addon)
+local mixed = entry(11, start + 10, "Outside Guild")
+mixed.Rolls = {{player = "Outside Guild", amount = 90, min = 1, max = 100},
+    {player = "Ana", amount = 37, min = 1, max = 100}}
+gl.DB.AwardHistory = {mixed}
+wait(30)
+local unclassified = viewer:rows()[1]
+assert(unclassified.award == "G")
+local legacy = viewer.addon.encodeEpicLoot(unclassified)
+mixed.Rolls[1].classification, mixed.Rolls[2].classification = "MS", "MS"
+mixed.Rolls[3] = {player = "Cleo", amount = 98, min = 1, max = 99, classification = "OS"}
+local os = entry(12, start + 20, "Outside Guild")
+os.Rolls = {{player = "Outside Guild", amount = 81, min = 1, max = 99, classification = "OS"},
+    {player = "Ana", amount = 55, min = 1, max = 99, classification = "OS"}}
+local gift = entry(13, start + 30, "Bryn")
+gift.OS = true
+gl.DB.AwardHistory = {mixed, os, gift}
+-- Simulate logging in with the previous release's completed scan and cache.
+-- Only Ana has Gargul history; Bryn must upgrade the already shared copy.
+source.db.epicBackfilled[guild] = 4
+source = client("Ana", source.db)
+source.env.Gargul = gl
+setfenv(assert(loadfile("Integrations/Gargul.lua")), source.env)("RollGod", source.addon)
+wait(30)
+assert(source.db.epicBackfilled[guild] ~= 4)
+for _, who in ipairs({source, viewer}) do
+    local rows = who:rows()
+    assert(#rows == 3 and rows[1].award == "O" and rows[1].value == 0)
+    assert(rows[2].award == "O" and rows[2].value == 81 and rows[2].dice == "55")
+    assert(rows[2].observed.Ana[3] == "O")
+    assert(rows[3].award == "M" and rows[3].id == unclassified.id and rows[3].dice == "37")
+    local people = who.addon.epicParticipants({rows[3]})
+    assert(#people == 2 and people[1].spec == "X" and people[2].spec == "M")
+end
+viewer:receive(legacy, "Ana")
+assert(viewer:rows()[3].award == "M")
+-- A guildmate who only rolled OS still makes an MS award relevant.
+local fallback = entry(14, start + 40, "Outside Guild")
+fallback.Rolls = {mixed.Rolls[1], mixed.Rolls[3]}
+gl.DB.AwardHistory = {fallback}
+source.addon.shareEpicHistory()
+wait(12)
+local only = groups(viewer)[1].reports
+assert(only[1].award == "M" and only[1].opponents == 0)
+assert(viewer.addon.epicParticipants(only)[1].spec == "X")
+print("Gargul MS/OS backfill, mixed brackets, OS-only contests and relay upgrades passed")

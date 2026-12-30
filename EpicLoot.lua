@@ -61,17 +61,30 @@ function addon.pruneEpicLoot(db, now)
     end
 end
 
+-- A newer witness can classify an old generic Gargul award. Never
+-- downgrade a classified report when an older peer relays its copy.
+local function upgrade(old, r)
+    return old.award == "G" and (r.award == "M" or r.award == "O")
+        and old.item == r.item and old.signature == r.signature
+        and (old.winning == 0 or old.winning == r.winning)
+end
+
 local function save(db, key, r, direct, now)
     db.epicLoot = db.epicLoot or {}
     local cache = db.epicLoot[key] or {}
     db.epicLoot[key] = cache
     local id = reportID(r)
     local previous = cache[id]
-    if previous and (previous.direct or not direct) then return end
+    if previous and (previous.direct or not direct) then
+        if not upgrade(previous, r) then return end
+        if not direct and previous.winning ~= 0 and (previous.winning ~= r.winning or previous.dice ~= r.dice
+            or previous.opponents ~= r.opponents) then return end
+        direct = direct or previous.direct
+    end
     if previous and previous.item == r.item and previous.signature == r.signature and previous.rollOff == r.rollOff
         and previous.value == r.value and previous.won == r.won and previous.winning == r.winning
         and previous.opponents == r.opponents and previous.dice == r.dice then
-        r.observed = previous.observed
+        mergeNames(r, previous)
     end
     r.direct, r.id = direct, id
     cache[id] = r
@@ -134,6 +147,7 @@ local function fingerprint(r)
     end
     if not hasWinner or #dice ~= r.opponents + 1 then return end
     table.sort(dice)
+    if r.award == "O" then return end
     return (r.rollOff and "R:" or r.award == "D" and "D:" or "N:") .. r.signature .. ":" .. r.item .. ":" .. r.winning .. ":" .. table.concat(dice)
 end
 
@@ -309,7 +323,7 @@ function addon.recordObservedAward(db, key, author, run, award, member, now)
         end
         r.run, r.handle = run.id, award.handle
     end
-    r.award = checksum and (award.sr and "S" or "G") or (award.greed and "D" or "N")
+    r.award = checksum and (award.sr and "S" or award.spec or "G") or (award.greed and "D" or "N")
     r.rollOff = checksum and true or nil
     r.value, r.winning = award.winning or 0, award.winning or 0
     local values, observed = {}, {}
@@ -318,7 +332,16 @@ function addon.recordObservedAward(db, key, author, run, award, member, now)
     for _, die in ipairs(award.others or {}) do
         values[#values+1] = die.value
         local name = member(die.player)
-        if observedName(name) and name ~= recipient then observed[name] = {die.value, false} end
+        if observedName(name) and name ~= recipient then
+            local spec = checksum and (die.classification == "MS" and "M" or die.classification == "OS" and "O")
+            observed[name] = {die.value, false, spec or nil}
+        end
+    end
+    -- X is a named off-spec roll outside the winning pool. Never count
+    -- it as an opponent or compare its value to a main-spec die.
+    for _, die in ipairs(award.off or {}) do
+        local name = member(die.player)
+        if observedName(name) and not observed[name] then observed[name] = {die.value, false, "X"} end
     end
     if not next(observed) or #values > 99 then return end
     r.opponents, r.dice = #values, packDice(values, #values)
@@ -326,7 +349,7 @@ function addon.recordObservedAward(db, key, author, run, award, member, now)
     if not checksum then return publish(db, key, r, nil, now) end
     r.serial = 0
     local old = cache and cache[reportID(r)]
-    if old then
+    if old and not upgrade(old, r) then
         if old.item == r.item and old.signature == r.signature and old.winning == r.winning
             and old.dice == r.dice and mergeNames(old, r) then return old end
         return
@@ -374,7 +397,10 @@ end
 mergeNames = function(previous, report)
     local names, changed = previous.observed or {}, false
     for name, p in pairs(report.observed or {}) do
-        if addObservation(previous, names, name, p) then changed = true end
+        local old = names[name]
+        if old and not old[3] and p[3] and p[3] ~= "X" and old[1] == p[1] and old[2] == p[2] then
+            old[3], changed = p[3], true
+        elseif addObservation(previous, names, name, p) then changed = true end
     end
     if changed then previous.observed = names end
     return changed
@@ -451,12 +477,12 @@ end
 local function decode(text, now)
     if #text > packetLimit then return end
     local version, author, at, serial, item, signature, result, value, winning, place =
-        text:match("^J([1234]):([^:]+):(%d+):(%d+):(%d+):([RD]%d+%.[1-9]%d*):([WLGSDN]):(%d+):(%d+):(.+)$")
+        text:match("^J([1234]):([^:]+):(%d+):(%d+):(%d+):([RD]%d+%.[1-9]%d*):([WLGSDNMO]):(%d+):(%d+):(.+)$")
     local opponents, dice
     local award = version == "4" and result or nil
     local personal = result == "W" or result == "L"
     if not version or (award and personal) or (not award and not personal) then return end
-    local gargul = award == "G" or award == "S"
+    local gargul = award == "G" or award == "S" or award == "M" or award == "O"
     if gargul and (#author ~= 20 or not author:match("^%d+$") or serial ~= "0") then return end
     if version ~= "1" then
         opponents, dice, place = place:match("^(%d%d?):(%d*):(.+)$")
@@ -481,14 +507,21 @@ end
 addObservation = function(r, observed, name, p)
     if (not r.award and name == r.author) or observed[name] or not r.opponents
         or (p[2] and (r.won or p[1] ~= r.winning)) then return end
-    local count, equal = 0, 0
+    if p[3] and (r.serial ~= 0 or p[2]) then return end
+    local count, equal, outside = 0, 0, 0
     if r.award and not p[2] and r.value == 0 then return end
     for _, old in pairs(observed) do
         if p[2] and old[2] then return end
-        if not (r.award and old[2]) then
+        if old[3] == "X" then outside = outside + 1
+        elseif not (r.award and old[2]) then
             count = count + 1
             if old[1] == p[1] then equal = equal + 1 end
         end
+    end
+    if p[3] == "X" then
+        if r.award == "O" or outside >= 99 then return end
+        observed[name] = p
+        return true
     end
     if r.award and p[2] then observed[name] = p; return true end
     if count >= r.opponents then return end
@@ -513,7 +546,7 @@ function addon.epicNamePacket(r, roster, sent)
     for _, name in ipairs(names) do
         local p = r.observed[name]
         if addObservation(r, checked, name, p) and not sent[name] then
-            local entry = (p[2] and "W" or "L") .. ("%02d"):format(p[1] % 100) .. ":" .. name
+            local entry = (p[2] and "W" or "L") .. ("%02d"):format(p[1] % 100) .. (p[3] or "") .. ":" .. name
             local separator = next(entries) and "," or ""
             if #text + #separator + #entry > packetLimit then break end
             text = text .. separator .. entry
@@ -534,11 +567,13 @@ function addon.receiveEpicNames(db, session, text, now)
     if not r or not fresh(r, now) or not r.opponents then return end
     local entries, seen = {}, {}
     for entry in body:gmatch("[^,]+") do
-        local outcome, score, name = entry:match("^([WL])(%d%d):(.+)$")
+        local outcome, score, spec, name = entry:match("^([WL])(%d%d)([MOX]?):(.+)$")
+        if spec == "" then spec = nil end
+        if spec and (r.serial ~= 0 or outcome ~= "L") then return end
         if not observedName(name) or seen[name] or (not r.award and name == author) then return end
         seen[name] = true
         if session.roster[name] then
-            entries[#entries + 1] = {name, {score == "00" and (r.value == 0 and 0 or 100) or tonumber(score), outcome == "W"}}
+            entries[#entries + 1] = {name, {score == "00" and (r.value == 0 and 0 or 100) or tonumber(score), outcome == "W", spec}}
         end
     end
     local observed, heard, changed = r.observed or {}, {}, false
@@ -546,7 +581,10 @@ function addon.receiveEpicNames(db, session, text, now)
         local name, p = item[1], item[2]
         local previous = observed[name]
         if previous then
-            if previous[1] == p[1] and previous[2] == p[2] then heard[name] = true end
+            if previous[1] == p[1] and previous[2] == p[2] then
+                if not previous[3] and p[3] and p[3] ~= "X" then previous[3], changed = p[3], true end
+                if previous[3] == p[3] then heard[name] = true end
+            end
         elseif addObservation(r, observed, name, p) then
             changed, heard[name] = true, true
         end
@@ -584,7 +622,14 @@ function addon.epicParticipants(reports)
     end
     for _, r in ipairs(reports) do
         if not r.award then
-            list[#list + 1] = r
+            -- A matched Gargul witness can supply the bracket missing
+            -- from a personal report. Annotate the view, not the cache.
+            local p = first.observed and first.observed[r.author]
+            if first.serial == 0 and p and p[1] == r.value and p[3] and p[3] ~= "X" then
+                list[#list + 1] = setmetatable({spec = p[3]}, {__index = r})
+            else
+                list[#list + 1] = r
+            end
             selfReported[r.author], winnerSeen = true, winnerSeen or r.won
             if remaining then remaining[r.value] = (remaining[r.value] or 0) - 1 end
         end
@@ -594,7 +639,7 @@ function addon.epicParticipants(reports)
             if not selfReported[name] then
                 local previous = observations[name]
                 if previous == nil then
-                    observations[name] = {author = name, value = p[1], won = p[2], observedBy = r.serial == 0 and "Gargul" or r.author, at = r.at}
+                    observations[name] = {author = name, value = p[1], won = p[2], spec = p[3], observedBy = r.serial == 0 and "Gargul" or r.author, at = r.at}
                 elseif previous and (previous.value ~= p[1] or previous.won ~= p[2]) then
                     observations[name] = false
                 end
@@ -603,14 +648,14 @@ function addon.epicParticipants(reports)
     end
     local claims, winners = {}, 0
     for _, r in pairs(observations) do
-        if r then
+        if r and r.spec ~= "X" then
             claims[r.value] = (claims[r.value] or 0) + 1
             if r.won then winners = winners + 1 end
         end
     end
     for _, r in pairs(observations) do
         if r and (not r.won or not winnerSeen and winners == 1)
-            and (not remaining or (remaining[r.value] or 0) >= claims[r.value]) then
+            and (r.spec == "X" or not remaining or (remaining[r.value] or 0) >= claims[r.value]) then
             ordered[#ordered + 1] = r
         end
     end
@@ -629,5 +674,9 @@ function addon.receiveEpicLoot(db, session, from, text, now)
     -- current sender. Don't accept claims of authorship on our own behalf.
     if not r or (r.serial ~= 0 and (r.author == session.player or not session.roster[r.author])) then return end
     local id = reportID(r)
-    return save(db, session.key, r, r.author == from, now), id
+    local saved = save(db, session.key, r, r.author == from, now)
+    -- An overheard legacy copy must not suppress a queued upgrade.
+    local current = db.epicLoot[session.key][id]
+    if current and current.award ~= r.award then return saved end
+    return saved, id
 end

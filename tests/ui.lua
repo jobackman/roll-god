@@ -375,6 +375,17 @@ test("Guild Epic Loot shares by default and can be turned off independently", fu
         f.tabs[2]:OnMouseUp("LeftButton", true)
         assert(epic.entries[6].divider:IsShown() and not epic.entries[6].itemRef)
         assert(epic.entries[7].row and not epic.entries[7].divider:IsShown())
+        sharing:Click()
+        for i, mode in ipairs({"M", "O"}) do
+            local award = "1234567890123456789" .. i .. ":" .. (at + i) .. ":0"
+            A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2",
+                "J4:" .. award .. ":18832:R409.9:" .. mode .. ":90:90:1:37:Molten Core", "GUILD", sender)
+            A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", "JN:" .. award .. ":L37" .. mode .. ":" .. sender, "GUILD", sender)
+            f.guild.epicTab:Click()
+            epic.entries[1]:Click("LeftButton")
+            assert(epic.entries[1].context:GetText():find(mode .. "S", 1, true))
+            assert(epic.reports[1].result:GetText():find(mode .. "S", 1, true))
+        end
         f.guild.standingsTab:Click()
         assert(f.period:IsShown() and not epic:IsShown())
     end)

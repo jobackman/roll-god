@@ -319,10 +319,10 @@ function addon.historyRollOffs(db, key, now)
         end, true)
     end
     for _, report in pairs(db.epicLoot and db.epicLoot[key] or {}) do
-        if (report.award == "G" or report.award == "S") and not known[report.author]
+        if (report.award == "G" or report.award == "S" or report.award == "M") and not known[report.author]
             and report.at >= addon.epicSince(now) and report.winning > 0 then
             for name, die in pairs(report.observed or {}) do
-                if addon.isPlayer(name) then
+                if die[3] ~= "X" and addon.isPlayer(name) then
                     consider(die[1], {source = "Guild Epic Loot", at = report.at, id = report.item,
                         report = report, signature = report.signature, winner = addon.epicRecipient({report}),
                         sr = report.award == "S", result = die[2] and "win" or "loss"})
@@ -389,7 +389,7 @@ function addon.rollOffPlayers(row, info)
     local function consume(value) used[value] = (used[value] or 0) + 1 end
     if not won then consume(info.report and row[3] or report.winning) end
     for name, die in pairs(report.observed or {}) do
-        if not die[2] and not addon.isPlayer(name) then
+        if not die[2] and die[3] ~= "X" and not addon.isPlayer(name) then
             add(name, "Roll-off", die[1], false, false)
             consume(die[1])
         end

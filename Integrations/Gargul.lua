@@ -42,19 +42,38 @@ end
 
 -- Award history is separate from local roll attribution. Keep the award even
 -- when the winner didn't roll or the dice can't be interpreted unambiguously.
-local function awardPool(entry, winner, personal)
+local function awardPool(entry, result, personal)
+    local winner = result.winner
     if type(entry.Rolls) ~= "table" then return end
     local others, seen, winning, mine = {}, {}
-    -- Other ranges and classifications stay local to the history inspector.
-    local dice = personal and {} or nil
+    local dice, recipient = {}
     for _, raw in ipairs(entry.Rolls) do
         local die = snapshot(raw)
         if not die then return end
-        if dice then
-            die.classification = text(raw.classification)
-            dice[#dice+1] = die
+        dice[#dice+1] = die
+        if not personal and Gargul:playerNamesMatch(winner, die.player) then
+            if recipient then return end
+            recipient = die
         end
-        if die.low == 1 and die.high == 100 then
+    end
+    -- History matches Manual 1–100 rolls only. For Epic Loot, use the
+    -- recipient's actual bracket, never infer a spec from the range alone.
+    local spec, high, off = nil, 100, {}
+    if recipient then
+        local class = recipient.classification
+        if result.spec == "O" or class == "OS" then spec = "O"
+        elseif class == "MS" then spec = "M" end
+        if spec == "O" and not result.sr then high = recipient.high end
+        if recipient.low ~= 1 or high > 100 or high < 1 then return end
+    end
+    for _, die in ipairs(dice) do
+        local outside = not personal and spec ~= "O" and die ~= recipient and die.classification == "OS"
+        if outside and die.low == 1 and die.high <= 100 and die.value == math.floor(die.value) then
+            if seen[die.player] or #off >= 99 then return end
+            seen[die.player] = true
+            off[#off+1] = die
+        elseif die.low == 1 and die.high == high and not outside
+            and not (spec == "O" and die ~= recipient and die.classification == "MS") then
             if seen[die.player] or die.value ~= math.floor(die.value) then return end
             seen[die.player] = true
             if personal and addon.isPlayer(die.player) then
@@ -63,23 +82,27 @@ local function awardPool(entry, winner, personal)
             end
             if Gargul:playerNamesMatch(winner, die.player) then
                 if winning then return end
-                if dice then die.won = true end
+                die.won = true
                 winning = die.value
             else
                 others[#others+1] = die
             end
         end
     end
-    if winning then return winning, others, mine, dice end
+    if not winning then return end
+    result.winning, result.others = winning, others
+    if personal then result.mine, result.dice = mine, dice
+    else result.spec, result.off = spec, off end
 end
 
 local function observed(entry, personal)
     local winner, item = text(entry.awardedTo), text(entry.itemLink)
     local checksum, at = text(entry.checksum), number(entry.timestamp)
     if not winner or not item or not checksum or not at then return end
-    local winning, others, mine, dice = awardPool(entry, winner, personal)
-    return {winner = winner, item = item, checksum = checksum, at = math.floor(at),
-        sr = entry.SR == true, winning = winning, others = others, mine = mine, dice = dice}
+    local result = {winner = winner, item = item, checksum = checksum, at = math.floor(at),
+        sr = entry.SR == true, spec = entry.OS == true and "O" or nil}
+    awardPool(entry, result, personal)
+    return result
 end
 
 function addon.gargulHistory(now, accept, personal)

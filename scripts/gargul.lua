@@ -121,7 +121,7 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     assert(not later.contestedWin)
     local win = assert(epic(28789))
     assert(win.rollOff and win.won and win.value == 100 and win.winning == 100 and win.opponents == 0)
-    banner("NOT EVEN CLOSE"):Hide()
+    hidden() -- confirmed solo 100s don't trigger live celebrations
 
     local function awardDrop(item, mine, bob, winner)
         link = item
@@ -150,8 +150,9 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     hidden() -- duplicate award does not replay the banner
     awardDrop("|cffa335ee|Hitem:28802::::::::60:::::::::|h[Bloodmaw Magus-Blade]|h|r", 1, 73, "Bob")
     banner("YOU DIED"):Hide()
-    awardDrop("|cffa335ee|Hitem:28795::::::::60:::::::::|h[Bladespire Warbands]|h|r", 82, 70, me)
+    awardDrop("|cffa335ee|Hitem:28795::::::::60:::::::::|h[Bladespire Warbands]|h|r", 100, 70, me)
     assert(record.history[#record.history].rollOff.contestedWin)
+    banner("NOT EVEN CLOSE"):Hide()
     roll(me, 100) -- raw, unassociated /roll
     hidden()
     assertEquals(6, record.totals.Manual.count)
@@ -170,7 +171,7 @@ test("Gargul awards reach the SR trace, Guild Epic Loot and roll celebrations", 
     end
     link = "|cffa335ee|Hitem:28804::::::::60:::::::::|h[Collar of Cho'gall]|h|r"
     local remote = {checksum = "11111111112222222222", timestamp = math.floor(GetServerTime()),
-        itemLink = gl:dehydrateItemLink(link), awardedTo = "Bob", SR = true}
+        itemLink = gl:dehydrateItemLink(link), awardedTo = me, SR = true}
     gl.AwardedLoot:receiveAwardedItem(remote, {fqn = "Master", isSelf = false})
     local passive = assert(awards()[remote.checksum], "missing remote award")
     assert(passive.item == 28804 and passive.value == 0 and passive.award == "S")
