@@ -24,7 +24,6 @@ local styles = {
     win = {"NO SWEAT", 1, .85, .45, "won a tie at %d"},
     loss = {"NOT GOOD ENOUGH", 1, .59, .54, "lost a tie at %d"},
     showdown = {nil, 1, .85, .45},
-    syncTest = {"GUILD SYNC TEST", .55, .82, 1, "test received"},
     rollGod = {"ROLL GOD", .94, .72, .36},
     rollPeasant = {"ROLL PEASANT", .81, .60, .98},
 }
@@ -480,7 +479,7 @@ show = function(data)
     f.badge:ClearAllPoints()
     if award then f.badge:SetPoint("BOTTOM", 0, -7) else f.badge:SetPoint("TOP", 0, -8) end
     f.badge:SetShown(not award or data.preview)
-    f.badge:SetText(award and "WEEKLY TITLE  /  PREVIEW" or kind == "syncTest" and "ROLL GOD  /  DEVELOPMENT" or
+    f.badge:SetText(award and "WEEKLY TITLE  /  PREVIEW" or
         data.rollOff and "ROLL GOD  /  ROLL-OFF" or not data.preview and "ROLL GOD" or
         ((guildOne or showdown) and "ROLL GOD  /  GUILD PREVIEW" or "ROLL GOD  /  PREVIEW"))
     if tied then
@@ -538,8 +537,6 @@ function addon.announceCelebration(data)
     local subject, summary, award = data.roller, nil, weekly[kind]
     if award then
         summary = award.action .. " with " .. weeklyDetail(data, award) .. "!"
-    elseif kind == "syncTest" then
-        summary = "sent a live Need test for "
     elseif kind == "one" or kind == "guildOne" or kind == "hundred" then
         if kind == "one" then subject = styles.one[1] .. " — " .. subject end
         if kind == "guildOne" then subject = pressF .. " for " .. subject .. " —" end
@@ -554,7 +551,7 @@ function addon.announceCelebration(data)
     replayID = replayID + 1
     replays[replayID] = data
     replays[replayID - replayLimit] = nil
-    local tag = kind == "syncTest" and "Roll God Sync Test" or data.preview and "Roll God Preview" or "Roll God"
+    local tag = data.preview and "Roll God Preview" or "Roll God"
     DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100[%s]|r %s %s%s  |cff66bbff|H%s%d|h[Replay]|h|r")
         :format(tag, subject, summary, data.item or "", replayPrefix, replayID))
     addon.showCelebration(data)

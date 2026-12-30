@@ -717,12 +717,15 @@ do
     assert(not awardByID(awards, "storyRobbed") and not awardByID(awards, "storyOne"))
 end
 
--- A packaged client has no development receive hook. The valid test packet
--- must not even resolve an item or try to render a celebration on that build.
-local packaged = client(2)
-packaged.addon.announceCelebration = function() error("packaged build displayed a sync test") end
-assert(not deliver(packaged, ("V1:%d:1:D:13368:0:0"):format(now), names[1]))
-assert(not next(packaged.db.peers))
+-- Legacy diagnostic packets must not display or consume a live event's serial.
+do
+    local viewer = client(2)
+    deliver(viewer, ("V1:%d:1:D:13368:0:0"):format(now), names[1])
+    deliver(viewer, ("V1:%d:1:D:13368:4:0"):format(now), names[1])
+    assert(#viewer.celebrations == 0)
+    deliver(viewer, ("V1:%d:1:H:13368:4:0"):format(now), names[1])
+    assert(#viewer.celebrations == 1 and viewer.celebrations[1].kind == "hundred")
+end
 
 -- Awarded roll-offs have a distinct wire event. Only a tied winner sends the
 -- showdown; standalone 1s and 100s do not depend on winning the award.

@@ -21,11 +21,9 @@ test("minimap and AddOns launch the same window and settings", function()
     frame:Hide()
 end)
 
-test("settings control the live minimap and sharing and forget only one cached report", function()
+test("settings control the live minimap and sharing", function()
     local saved = RollGodDB
-    local key = GetRealmName() .. ":" .. GetGuildInfo("player")
-    local peers = {["Test Player"] = {received = 1}, ["Other Player"] = {received = 2}}
-    RollGodDB = {records = {}, peers = {[key] = peers}, runs = {}}
+    RollGodDB = {records = {}, peers = {}, runs = {}}
     local ok, err = pcall(function()
         SlashCmdList.ROLLGOD("settings")
         local f = RollGodFrame.list.settings
@@ -41,12 +39,6 @@ test("settings control the live minimap and sharing and forget only one cached r
         assert(RollGodDB.sharing == false and not f.epicSharing:IsEnabled() and not f.backfill:IsEnabled())
         f.sharing:Click()
         assert(RollGodDB.sharing and f.epicSharing:IsEnabled())
-        assert(not f.forget:IsEnabled())
-        f.name:SetText(" test player ")
-        f.name:GetScript("OnTextChanged")(f.name, true)
-        f.forget:Click()
-        assert(not peers["Test Player"] and peers["Other Player"])
-        assertEquals("", f.name:GetText())
     end)
     RollGodFrame:Hide()
     RollGodDB = saved

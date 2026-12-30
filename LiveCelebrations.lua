@@ -126,9 +126,7 @@ end
 
 function addon.onCelebrationRoll(key, roll, recorded)
     if roll.kind ~= "Need" then return end
-    local live = RollGodDB.celebrations ~= false or RollGodDB.sharing ~= false
-    local test = recorded == "new" and addon.guildSyncTestToken(key)
-    if not live and not test then return end
+    if RollGodDB.celebrations == false and RollGodDB.sharing == false then return end
     local id = addon.itemID(roll.item)
     if not id or id <= 0 then return end
     if recorded == "updated" then
@@ -154,7 +152,6 @@ function addon.onCelebrationRoll(key, roll, recorded)
             resolve(entry)
         end
     elseif recorded == "new" then
-        if test then addon.shareGuildSyncTest(key, test, id) end
-        if live then start(key, roll, id) end
+        start(key, roll, id)
     end
 end

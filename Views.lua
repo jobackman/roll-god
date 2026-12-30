@@ -178,59 +178,24 @@ local function buildSettings(list, label, button, divider, refresh)
     note(338, "Your ignored items never change guild standings or shared recaps.")
     divider(content, 365, 598)
 
-    title(383, "Cached guild reports")
-    local name = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-    name:SetSize(213, 24)
-    name:SetPoint("TOPLEFT", 242, -412)
-    name:SetAutoFocus(false)
-    name:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    label(content, "GameFontNormal", 25, 418, 206):SetText("Guildmate’s full name")
-    local help = "Forget one cached guild report on this character. Future reports can replace it."
-    local feedback = note(449, help)
-    f.forget = button(content, "Forget report", 470, 412, 147, function()
-        local player = name:GetText():match("^%s*(.-)%s*$")
-        if player == "" then return end
-        local message = addon.syncCommand("forget " .. player:lower())
-        name:SetText("")
-        name:ClearFocus()
-        feedback:SetText(message)
-        refresh()
-    end)
-    f.name = name
-    f.forget:Disable()
-    name:SetScript("OnTextChanged", function(self)
-        f.forget:SetEnabled(self:GetText():find("%S") ~= nil)
-        feedback:SetText(help)
-    end)
     f:SetScript("OnHide", function()
-        name:ClearFocus()
-        name:SetText("")
-        feedback:SetText(help)
         f.epicFeedback = nil
     end)
-    divider(content, 476, 598)
-    title(494, "Roll celebrations")
-    f.personalCelebrations = check(520, "Show my roll celebrations", function(value)
+
+    title(383, "Roll celebrations")
+    f.personalCelebrations = check(409, "Show my roll celebrations", function(value)
         addon.setCelebrationDisplay(value == "on")
     end)
-    f.personalSounds = check(554, "My celebration sounds", function(value)
+    f.personalSounds = check(443, "My celebration sounds", function(value)
         RollGodDB.celebrationSounds = value == "on"
     end)
-    f.guildCelebrations = check(588, "Show guildmate roll celebrations", function(value)
+    f.guildCelebrations = check(477, "Show guildmate roll celebrations", function(value)
         addon.setCelebrationDisplay(value == "on", true)
     end)
-    f.guildSounds = check(622, "Guild celebration sounds", function(value)
+    f.guildSounds = check(511, "Guild celebration sounds", function(value)
         RollGodDB.guildCelebrationSounds = value == "on"
     end)
-    divider(content, 662, 598)
-    title(680, "Guild sync test")
-    note(708, "Send the item ID of your next Need roll to your guild, regardless of rarity.")
-    f.syncTestStatus = note(735, "")
-    f.syncTest = button(content, "Help test guild sync", 427, 729, 190, function()
-        f.syncTestFeedback = addon.toggleGuildSyncTest()
-        refresh()
-    end)
-    local height = 771
+    local height = 551
     if addon.buildCelebrationPreviews then
         height = addon.buildCelebrationPreviews(f, content, label, button, divider, height)
     end
@@ -246,11 +211,6 @@ local function buildSettings(list, label, button, divider, refresh)
         self.status:SetText(self.epicFeedback or addon.syncCommand(""))
         self.guildCelebrations:SetChecked(RollGodDB.guildCelebrations ~= false)
         self.guildSounds:SetChecked(RollGodDB.guildCelebrationSounds ~= false)
-        local armed = addon.guildSyncTestToken()
-        self.syncTest:SetEnabled(RollGodDB.sharing ~= false)
-        self.syncTest:SetText(armed and "Cancel test" or "Help test guild sync")
-        self.syncTestStatus:SetText(armed and "Armed for one roll, for up to 24 hours."
-            or self.syncTestFeedback or "Optional, one-time test. No die value is sent.")
     end
     return f
 end

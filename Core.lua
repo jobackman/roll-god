@@ -72,6 +72,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
             print(prefix .. "Newer saved data detected. Update Roll God to continue.")
             return
         end
+        RollGodDB.guildSyncTest = nil -- Clear the retired celebration delivery pilot.
         addon.pruneVisitPlaceholders(RollGodDB)
         SLASH_ROLLGOD1 = "/rollgod"
         SlashCmdList.ROLLGOD = addon.command
