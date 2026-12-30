@@ -11,6 +11,7 @@ render() {
     "$root/scripts/simulate.sh" --exec-lua="
         $(<"$root/scripts/demo-items.lua")
         SlashCmdList.ROLLGOD('demo full')
+        $(<"$root/scripts/screenshot-frame.lua")
         local f = RollGodFrame
         f.tabs[$tab]:OnMouseUp('LeftButton', true)
         $extra
