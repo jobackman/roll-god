@@ -22,9 +22,11 @@ local epicReports = {
     {1.2, 17063, 3, "Molten Core", "R409.9", 81, 93, false, 3, "937652"},
     {1.5, 17103, 1, "Molten Core", "R409.9", 99, 99, true, 2, "9855"},
     {2, 18821, 4, "Molten Core", "R409.9", 68, 96, false, 4, "96857247"},
+    {23, 13505, 11, "Stratholme", "D329.1", 87, 87, true, 2, "7961"},
     {25, 13335, 7, "Stratholme", "D329.1", 92, 92, true, 0, ""},
     {194, 19395, 5, "Blackwing Lair", "R469.9", 99, 100, false, 5, "0093715842", true},
     {195, 19379, 6, "Blackwing Lair", "R469.9", 97, 97, true, 9, "929188807369644830"},
+    {210, 13505, 11, "Stratholme", "D329.1", 95, 95, true, 1, "61", true},
     {76, 17063, 9, "Molten Core", "R409.9", 88, 88, true, 3, "888831"},
     {74, 11726, 8, "Blackrock Depths", "D230.1", 7, 7, true, 1, "04"},
 }
@@ -116,7 +118,7 @@ local function build(mode)
                 opponents = opponents, dice = dice, rollOff = rollOff}
             if item == 17063 then
                 local observed = {}
-                for _, p in ipairs({{2, 93, true}, {1, 76, false}, {4, 52, false}}) do
+                for _, p in ipairs({{2, 93, true}, {1, 76, false}, {11, 52, false}}) do
                     local name = names[p[1]]
                     if roster[name] then observed[name] = {p[2], p[3]} end
                 end

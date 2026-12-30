@@ -77,10 +77,10 @@ end
 
 function addon.scrollRows(parent, x, y, width, height, step, makeRow, updateRow)
     local scroll, child, bar = addon.scrollRegion(parent, x, y, width, height, step)
-    local slots, items, previous = {}, {}
+    local slots, items, previous, inset = {}, {}, nil, 0
     for i = 1, math.ceil(height/step)+1 do slots[i] = makeRow(child, width) end
     local function draw(offset, force)
-        local first = math.floor(offset/step)+1
+        local first = math.max(0, math.floor((offset-inset)/step))+1
         if not force and first == previous then return end
         previous = first
         for i, slot in ipairs(slots) do
@@ -89,18 +89,19 @@ function addon.scrollRows(parent, x, y, width, height, step, makeRow, updateRow)
             if not force and GameTooltip:IsOwned(slot) then GameTooltip:Hide() end
             slot:SetShown(item ~= nil)
             if item then
-                slot:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(index-1)*step)
+                slot:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -inset-(index-1)*step)
                 updateRow(slot, item)
             end
         end
     end
     scroll:HookScript("OnVerticalScroll", function(_, offset) draw(offset) end)
-    function scroll:render(list)
-        items = list
-        self:setContentHeight(#items*step)
+    -- An inset reserves space for content that scrolls above the recycled rows.
+    function scroll:render(list, topInset)
+        items, inset = list, topInset or 0
+        self:setContentHeight(inset+#items*step)
         draw(self:GetVerticalScroll(), true)
     end
-    return scroll, slots, bar
+    return scroll, slots, bar, child
 end
 
 local function tooltip(self)
@@ -565,12 +566,8 @@ local function build()
     end
     f.luck = addon.buildLuck(f, panel, label, divider, refresh, openContest)
     local function openEpic(b)
-        GameTooltip:Hide()
-        page, f.guild.section = 2, "Epic Loot"
-        local epic = f.guild.epic
-        epic.key, epic.selected, epic.focus = f.hall.key, b.row, true
-        epic.scroll:SetVerticalScroll(0)
-        refresh()
+        page = 2
+        f.guild:openEpic(f.hall.key, b.row)
     end
     f.hall = addon.buildHall(f, panel, label, button, divider, refresh, openContest, openEpic)
     f.list = addon.buildList(f, panel, label, button, divider, function() return page end, refresh)

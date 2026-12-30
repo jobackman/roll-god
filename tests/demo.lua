@@ -50,6 +50,11 @@ test("demo scenarios change only the window and real rolls still reach the live 
         preview.entries[1]:Click()
         assert(preview.detail:IsVisible() and preview.headline:GetText():find("-14.8 weekly points", 1, true))
         assert(preview.detail.subtitle:GetText():find("The Cursed", 1, true))
+        local detail = preview.detail
+        detail.scroll:SetVerticalScroll(detail.scroll:GetVerticalScrollRange())
+        assert(detail.epicRows[1].empty:IsShown())
+        assert(detail.epicRows[2].section:GetText():find("^Last week"))
+        assertEquals("97", detail.epicRows[3].roll:GetText())
         preview.back:Click()
         assert(not preview.detail:IsVisible())
         preview.headers[7]:Click()
@@ -144,6 +149,52 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("Thorin", epic.reports[2].author:GetText())
         assert(not live.epicLoot)
         f.guild.standingsTab:Click()
+        preview.scoreHeader:Click()
+        local pippin
+        for _, row in ipairs(preview.entries) do
+            if row:IsShown() and row.cells[1]:GetText():find("Pippin", 1, true) then pippin = row; break end
+        end
+        assert(pippin, "Pippin should be near the top of the weekly standings")
+        pippin:Click()
+        assert(detail:IsVisible() and detail.scroll:GetVerticalScroll() == 0)
+        local bottom = detail.scroll:GetVerticalScrollRange()
+        assert(bottom > 0)
+        detail.scroll:SetVerticalScroll(bottom)
+        local rows = detail.epicRows
+        local loss, win, previousWin = rows[1], rows[2], rows[4]
+        assertEquals("Lost", loss.result:GetText())
+        assert(loss.kind:GetText():match("^|T.*:18:18|t$"))
+        assert(loss.tip:find("Roll type: Need", 1, true))
+        assertEquals("52", loss.roll:GetText())
+        assert(win.result:GetText():find("Won", 1, true))
+        assertEquals("87", win.roll:GetText())
+        assert(rows[3].section:GetText():find("^Last week"))
+        assertEquals("95", previousWin.roll:GetText())
+        assertEquals("Roll-off", previousWin.kind:GetText())
+        assert(win.itemRef == previousWin.itemRef and win.row ~= previousWin.row)
+        assert(not rows[5]:IsShown())
+        local lossID = loss.row
+        loss:Click("LeftButton")
+        assert(epic:IsVisible() and epic.openGroup == lossID)
+        assertEquals("Mira Goldleaf", epic.reports[1].author:GetText())
+        assertEquals("93", epic.reports[1].roll:GetText())
+        assertEquals("Pippin", epic.reports[4].author:GetText())
+        assertEquals("52", epic.reports[4].roll:GetText())
+        f.guild.standingsTab:Click()
+        assert(detail:IsVisible())
+        assertEquals(bottom, detail.scroll:GetVerticalScroll())
+        local winID = win.row
+        win:Click("LeftButton")
+        assert(epic:IsVisible() and epic.openGroup == winID)
+        assertEquals("Pippin", epic.reports[1].author:GetText())
+        assertEquals("87", epic.reports[1].roll:GetText())
+        f.guild.standingsTab:Click()
+        local previousID = previousWin.row
+        previousWin:Click("LeftButton")
+        assert(epic:IsVisible() and epic.openGroup == previousID)
+        assertEquals("95", epic.reports[1].roll:GetText())
+        f.guild.standingsTab:Click()
+        preview.back:Click()
         tab(4)
         assert(f.luck.chart.bins[1].total > 20)
         local odds = f.luck.odds

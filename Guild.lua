@@ -312,7 +312,7 @@ local function scoreGlow(entry, low, high)
     return score.total / (score.total > 0 and high or -low)
 end
 
-local function buildPlayerDetail(detail, panel, label, divider)
+local function buildPlayerDetail(detail, body, panel, label, divider)
     local name = label(detail, "GameFontNormalLarge", 20, 19, 255)
     local source = label(detail, "GameFontHighlightSmall", 20, 44, 255)
     local sheen = scoreTexture(detail)
@@ -323,8 +323,8 @@ local function buildPlayerDetail(detail, panel, label, divider)
     local headline = label(detail, "GameFontNormalLarge", 267, 16, 262, "CENTER")
     local subtitle = label(detail, "GameFontHighlight", 267, 43, 262, "CENTER")
     detail.subtitle = subtitle
-    local mathPanel = panel(detail, 15, 77, 345, 221)
-    local rolls = panel(detail, 368, 77, 281, 221)
+    local mathPanel = panel(body, 15, 5, 345, 221)
+    local rolls = panel(body, 368, 5, 281, 221)
     local heading = label(mathPanel, "GameFontNormal", 16, 14, 220)
     local unit = label(mathPanel, "GameFontNormal", 247, 14, 82, "RIGHT")
     divider(mathPanel, 35, 319)
@@ -358,10 +358,10 @@ local function buildPlayerDetail(detail, panel, label, divider)
         row.count = label(row, "GameFontHighlight", 190, 12, 64, "RIGHT")
         dice[i] = row
     end
-    local status = label(detail, "GameFontNormal", 19, 312, 626, "CENTER")
-    local eligibility = label(detail, "GameFontHighlightSmall", 19, 335, 626, "CENTER")
-    divider(detail, 355, 622)
-    local legacy = label(detail, "GameFontHighlight", 19, 372, 626, "CENTER")
+    local status = label(body, "GameFontNormal", 19, 240, 626, "CENTER")
+    local eligibility = label(body, "GameFontHighlightSmall", 19, 263, 626, "CENTER")
+    divider(body, 283, 622)
+    local legacy = label(body, "GameFontHighlight", 19, 296, 626, "CENTER")
 
     local function part(i, title, value, note)
         local p = parts[i]
@@ -424,6 +424,104 @@ local function buildPlayerDetail(detail, panel, label, divider)
     return name, headline, legacy
 end
 
+local specType = {M = "Main spec", O = "Off-spec", X = "Off-spec"}
+local shortRollType = {["Main spec"] = "MS", ["Off-spec"] = "OS", ["Soft reserve"] = "SR"}
+local function activityRollType(drop, player)
+    if player.value == 0 then return "—" end
+    if player.spec == "X" then return specType.X end
+    if drop.award == "S" then return "Soft reserve" end
+    return specType[player.spec] or specType[drop.award] or (drop.award == "D" and "Greed")
+        or (drop.rollOff and "Roll-off" or "Need")
+end
+
+local function buildEpicActivity(view, detail, label, divider)
+    local function makeRow(parent, width)
+        local b = selectable(parent, 0, 0, width, 42)
+        addon.itemButton(b, nil, function(self) view:openEpic(detail.activityKey, self.row) end)
+        b.item = label(b, "GameFontHighlight", 19, 3, 362)
+        b.context = label(b, "GameFontHighlightSmall", 19, 24, 362)
+        b.kind = label(b, "GameFontHighlight", 392, 11, 103, "CENTER")
+        b.result = label(b, "GameFontHighlight", 501, 11, 65)
+        b.roll = label(b, "GameFontHighlight", 564, 11, 54, "RIGHT")
+        b.section = label(b, "GameFontNormal", 19, 12, 610)
+        b.empty = label(b, "GameFontDisable", 19, 12, 610)
+        divider(b, 41, width - 26)
+        return b
+    end
+    local function updateRow(b, entry)
+        local isDrop = entry.group ~= nil
+        b:EnableMouse(isDrop)
+        b.item:SetShown(isDrop)
+        b.context:SetShown(isDrop)
+        b.kind:SetShown(isDrop)
+        b.result:SetShown(isDrop)
+        b.roll:SetShown(isDrop)
+        b.section:SetShown(entry.section ~= nil)
+        b.empty:SetShown(entry.empty == true)
+        if not isDrop then
+            b.row, b.tip = nil, nil
+            addon.itemDisplay(b)
+            b.section:SetText(entry.section or "")
+            b.empty:SetText("No epic loot activity reported for this player.")
+            return
+        end
+        local drop, player = entry.group.reports[1], entry.player
+        b.row = entry.group.id
+        b.item:SetText(addon.itemDisplay(b, nil, drop.item, 18))
+        b.context:SetText(drop.place .. "  •  " .. date("%b %d %H:%M", drop.at))
+        local kind = activityRollType(drop, player)
+        local icon = addon.lootRollIcons[kind]
+        b.kind:SetText(icon and ("|T%s:18:18|t"):format(icon) or shortRollType[kind] or kind)
+        b.result:SetText(player.spec == "X" and "Not in pool" or player.value == 0 and "Awarded"
+            or player.won and "|cffffd159Won|r" or "Lost")
+        b.roll:SetText(player.value > 0 and player.value or "—")
+        b.tip = "Click to see who won and who rolled. Shift-click to link the item."
+        if kind ~= "—" then b.tip = "Roll type: " .. kind .. "\n" .. b.tip end
+        if player.spec == "X" then b.tip = b.tip .. "\nOff-spec roll outside the winning pool." end
+    end
+    local scroll, rows, _, body = addon.scrollRows(detail, 0, 72, 651, 330, 43, makeRow, updateRow)
+    local heading = CreateFrame("Frame", nil, body)
+    heading:SetAllPoints()
+    divider(heading, 331, 622)
+    label(heading, "GameFontNormalLarge", 19, 341, 362):SetText("Epic loot this week")
+    label(heading, "GameFontNormal", 392, 344, 103, "CENTER"):SetText("Roll type")
+    label(heading, "GameFontNormal", 501, 344, 65):SetText("Result")
+    label(heading, "GameFontNormal", 564, 344, 54, "RIGHT"):SetText("Roll")
+    label(heading, "GameFontHighlightSmall", 19, 367, 615):SetText(
+        "Reported drops only  •  Not every roll counts toward the score")
+    divider(heading, 385, 622)
+
+    detail.scroll, detail.epicRows = scroll, rows
+    function detail:renderActivity(db, key, now, name, weekly)
+        local reset = addon.historySince("week", now)
+        if key ~= self.activityKey or name ~= self.activityPlayer or reset ~= self.activityReset or not weekly then
+            scroll:SetVerticalScroll(0)
+        end
+        self.activityKey, self.activityPlayer, self.activityReset = key, name, reset
+        heading:SetShown(weekly)
+        if not weekly then return scroll:render({}) end
+        local weeks = {{}, {section="Last week • Does not affect this week's standings"}}
+        local groups = addon.epicContests(db, key, now)
+        for _, group in ipairs(groups) do
+            for _, player in ipairs(addon.epicParticipants(group.reports)) do
+                if player.author == name then
+                    local week = weeks[group.reports[1].at >= reset and 1 or 2]
+                    week[#week+1] = {group=group, player=player}
+                    break
+                end
+            end
+        end
+        local entries = {}
+        for _, week in ipairs(weeks) do
+            if week.section then entries[#entries+1] = {section=week.section} end
+            if #week == 0 then entries[#entries+1] = {empty=true} end
+            for _, entry in ipairs(week) do entries[#entries+1] = entry end
+        end
+        scroll:render(entries, 388)
+    end
+    return body
+end
+
 local function buildStandings(view, panel, label, button, divider, refresh)
     local f = CreateFrame("Frame", nil, view)
     f:SetAllPoints()
@@ -435,7 +533,8 @@ local function buildStandings(view, panel, label, button, divider, refresh)
 
     local detail = panel(f, 14, 93, 664, 406)
     local back = button(detail, "Back", 547, 13, 98, function() f.selected = nil; refresh() end)
-    local name, headline, legacy = buildPlayerDetail(detail, panel, label, divider)
+    local body = buildEpicActivity(view, detail, label, divider)
+    local name, headline, legacy = buildPlayerDetail(detail, body, panel, label, divider)
 
     local headers, scroll = {}, nil
     local badgeSpace = 23
@@ -527,7 +626,7 @@ local function buildStandings(view, panel, label, button, divider, refresh)
     end
 
     scroll, f.entries, f.scrollBar = addon.scrollRows(list, 13, 76, 634, 279, 31, makeRow, updateRow)
-    function f:render(rows, key, guild, scope, sharing)
+    function f:render(rows, key, guild, scope, db, now)
         local weekly = scope == "week"
         if self.key ~= key or self.scope ~= scope then
             self.key, self.scope, self.selected = key, scope, nil
@@ -545,17 +644,20 @@ local function buildStandings(view, panel, label, button, divider, refresh)
             entry.values = values(entry)
             if entry.row.name == self.selected then selected = entry end
         end
-        if not selected then self.selected = nil end
+        if not selected then self.selected, detail.activityPlayer = nil, nil end
         detail:SetShown(selected ~= nil)
         list:SetShown(not selected)
-        if selected then return detail:render(selected, key, weekly) end
+        if selected then
+            detail:renderActivity(db, key, now, selected.row.name, weekly)
+            return detail:render(selected, key, weekly)
+        end
         title:SetText(guild)
         coverage:SetText(weekly and ("%d / %d score reports  •  %s"):format(reports, #rows,
             low and (signed(low) .. " to " .. signed(high) .. " ranked") or "No ranked scores") or #rows .. " reporting")
         hint:SetText(#rows == 0 and "Join a guild or wait for the guild roster."
             or weekly and "Weekly score  •  * Provisional  •  Click a player for the math"
             or "Weekly scores are under This Week  •  Click a player for details")
-        if #rows > 0 and not sharing then hint:SetText(hint:GetText() .. "  •  Sync off") end
+        if #rows > 0 and db.sharing == false then hint:SetText(hint:GetText() .. "  •  Sync off") end
         for i, c in ipairs(columns) do
             local b, field, labelText = headers[i], c[3], c[4]
             if not weekly and c[5] then field, labelText = c[5], c[6] end
@@ -594,6 +696,13 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     view.epicTab = tab("Epic Loot", 215, 91)
     view.epic = buildEpicLoot(view, panel, label, divider, refresh)
     view.standings = buildStandings(view, panel, label, button, divider, refresh)
+    function view:openEpic(key, id)
+        GameTooltip:Hide()
+        self.section = "Epic Loot"
+        self.epic.key, self.epic.selected, self.epic.focus = key, id, true
+        self.epic.scroll:SetVerticalScroll(0)
+        refresh()
+    end
     function view:render(rows, key, guild, scope, db, now)
         self.standingsTab:update()
         self.epicTab:update()
@@ -601,7 +710,7 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
         self.epic:SetShown(epic)
         self.standings:SetShown(not epic)
         if epic then return self.epic:render(db, key, now) end
-        self.standings:render(rows, key, guild, scope, db.sharing ~= false)
+        self.standings:render(rows, key, guild, scope, db, now)
     end
     return view
 end
