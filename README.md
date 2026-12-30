@@ -1,84 +1,60 @@
 # Roll God
 
-A **WoW Forever** addon that tracks your Need, Greed and standard 1–100 `/roll` results. See who won a loot roll, revisit a dungeon or raid, and find out who’s winning the loot they want in your guild.
+Every weekly reset, you make the same promise in guild chat: **this is the week I ascend to Roll God.**
 
-[Download the latest release](https://github.com/jobackman/roll-god/releases/latest) · [Report a bug](https://github.com/jobackman/roll-god/issues)
+Then you roll a 95. Fenn rolls a 96. And suddenly you’re defending your title as **The Cursed**. Again.
 
-![Weekly Overview with the guild crown, two Spotlight awards, and personal loot stats](screenshots/overview.png)
+**Roll God is a weekly loot competition for your WoW Forever guild.** Get your guildmates in on it, run dungeons and raids, and watch the crown change hands. Every reset gives everyone a fresh shot at glory.
 
-*Roll God’s weekly Overview, shown here with sample data.*
+[Download the latest release](https://github.com/jobackman/roll-god/releases/latest) · [Weekly scoring guide](GUIDE.md) · [Report a bug](https://github.com/jobackman/roll-god/issues)
 
-## Getting started
+![Weekly overview: Uther holds the crown, Bramble is The Cursed, and two players lost a tie](screenshots/overview.png)
 
-Extract the `RollGod` folder from the release ZIP into `_forever_/Interface/AddOns/`. Tracking starts automatically. Click the **minimap die** or type `/rollgod` to open the window. Roll God works solo; guildmates need their own copy to appear in shared standings.
+## Who’s winning this week?
 
-**Experimental Gargul support:** If you have Gargul loaded, `/rollgod session` can show the item for your latest accepted 1–100 roll and the recipient when an award matches. Eligible epic awards can also appear in Guild → Epic Loot when sharing is enabled. The die still counts as Manual, not as Need or Greed.
+Beat half the raid to a shiny new sword? That’s worth more points than beating one guildmate. String a few wins together and you’ll climb even faster. Losing streaks work the other way. [Here’s how scoring works](GUIDE.md#who-gets-the-crown).
 
-**Raid chat fallback:** Without a native roll-off, `/rollgod session` can label your manual 1–100 with an item from the raid leader or master looter. Recognized English requests include Gargul’s timed MS/OS announcement, `Roll for [Item]` and `[Item] SR roll now`. The `Raid chat` label is a private inference, not proof of eligibility or a win. Bare links alone don’t count.
+| Guild standings | Epic Loot |
+| --- | --- |
+| [![Weekly scores, roll averages and streaks](screenshots/guild.png)](screenshots/guild.png) | [![Brutality Blade went to Mitra Goldleaf with a 94](screenshots/epic-loot.png)](screenshots/epic-loot.png) |
+| Follow the race for the crown. Click a name to see how the points add up. | Pick a reported epic to see who took it home and the rolls that decided it. |
 
-## Who gets the crown?
+## About that 95…
 
-Use the bottom tabs to switch between **Today**, **This Week**, and **All Time**. Today starts at midnight UTC; This Week starts at WoW’s weekly reset for your region. Guildmates should update Roll God so their weekly reports use the same cutoff. The **Overview** opens on This Week, with the crown and up to two clickable guild awards. Spare slots show personal highlights: rolling both a natural 1 and a natural 100 earns **Dice Whiplash**, while **Cold Snap** highlights a streak below 25. Your loot average and best roll are the fallbacks.
+Fenn leads 24–17. Pick a rival to see your head-to-head record, closest defeat and recent encounters. If you both lost to someone else, it doesn’t count.
 
-**This Week:** **Roll God** goes to the highest positive score with a contested win. **The Cursed** goes to the lowest negative score with at least five eligible contests. Equal qualifying scores share a title. These rules also determine weekly awards and new Champions snapshots. Earlier weeks stay as recorded.
+![Rivalries: Fenn beat you 96 to 95 for Shadowcraft Pants](screenshots/hall-rivalries.png)
 
-When a player takes the sole lead, the celebration and chat replay show their signed score and contested win/loss record. A title can change hands because the previous holder’s score changed. Guildmates need current score reports and sharing enabled to see live handoffs.
+*All screenshots use demo data. Click any image for a closer look.*
 
-**Today and All Time:** **Roll God** goes to the player with the most confirmed, contested **Need or roll-off wins** on **Rare (blue) or better** loot in the selected period. A Gargul roll-off (including SR) counts once the award confirms a win against at least one other accepted 1–100 roller. Greed, solo rolls, ordinary `/roll`s, and awards without verified dice don’t count. Losses don’t affect rank, and equal win totals share the crown. Roll-offs still count as Manual in your dice stats and don’t affect The Cursed. Past roll-offs are not backfilled; guildmates need the updated addon to see roll-off wins in standings.
+## Bad luck or a crowded raid?
 
-**The Cursed** goes to the most confirmed contested Need losses on Rare+ loot, with at least three losses to earn the spotlight. Equal loss totals share it, and wins don’t cancel losses.
+| My Luck | Odds |
+| --- | --- |
+| [![Distribution of 115 rolls from 1 to 100](screenshots/my-luck.png)](screenshots/my-luck.png) | [![43 wins against an expected 29.3](screenshots/competition.png)](screenshots/competition.png) |
+| See where your dice land and how your average compares with random rolls. | Compare your wins with what you’d expect given how many people rolled. |
+| **Loot** | **Roll History** |
+| [![Win rates by item quality and roll type](screenshots/loot.png)](screenshots/loot.png) | [![Searchable history of Need, Greed, manual and item roll-offs](screenshots/roll-history.png)](screenshots/roll-history.png) |
+| Do you save your best rolls for greens? Break down your results by quality and roll type. | Search up to 30 days of rolls. Click a gold result to see the dice. |
 
-**Guild → Standings → This Week** compares weekly scores alongside Need, verified main-spec (MS), verified soft-reserve (SR), and Greed averages. Crown and curse icons mark the title holders, and row tints deepen toward each end of the score range. All dungeons and raids count, including leveling dungeons. World loot, Greed, off-spec and ordinary /rolls are excluded.
+## Hall of Fame
 
-- **Item value:** item level ÷ 10. Halve it for rares and multiply by 1.5 for legendaries.
-- **Contests:** a win earns the item value; a loss costs 20%. Each roller beyond two in the same bracket adds 10% to the win multiplier and subtracts 5% from the loss multiplier, capped at ×2 and ×0.5 respectively.
-- **Streaks:** consecutive wins multiply that win by up to ×2 (Divine Favor). Consecutive losses multiply that loss by up to ×4 (The Curse). Only the current contest gets the multiplier.
-- **Dice:** each contested die adds −1.5 to +1.5 points, centered on 50.5. Streaks and competition don't multiply dice points.
-- **Solo:** verified uncontested main-spec or SR epics and legendaries earn 25% of item value without affecting dice, streaks or contest counts.
+| Awards | Champions |
+| --- | --- |
+| [![Guild titles including King of Greens and Epic Curse](screenshots/hall-awards.png)](screenshots/hall-awards.png) | [![Weekly title holders and the longest reign](screenshots/hall-champions.png)](screenshots/hall-champions.png) |
+| No crown? You might still be **King of Greens**. | Look back at past champions and see whose reign lasted longest. |
+| **Guild records** | **Personal bests** |
+| [![Guild epic loot records including a win with a 7](screenshots/hall-records.png)](screenshots/hall-records.png) | [![Personal records including an 84 that beat 11 rivals](screenshots/hall-records-personal.png)](screenshots/hall-records-personal.png) |
+| Someone won Savage Gladiator Chain with a **7**. The guild deserves to know. | Relive the time you beat 11 rivals, or the time you lost with a 95. |
 
-For example, winning an item-level 80 epic against four others earns 8 × 1.3 = 10.4 points before streaks and dice. Losing costs 8 × 20% × 0.85 = 1.36 points before weekly rounding. Older clients still share averages but need to update to participate in weekly scoring.
+## Get your guild rolling
 
-See the [weekly scoring guide](features/weekly-scoring.md) for multiplier tables, worked examples and simulation results.
+**To play:** Extract the `RollGod` folder into `_forever_/Interface/AddOns/`. Tracking starts automatically. Click the minimap die or type `/rollgod` to look around.
 
-Streak shows the current run of wins (W) or losses (L). Click a character for the breakdown. A `*` marks a provisional score: positive crown candidates need a contested win; negative scores need at least five qualifying contests, even if they won some of them. Today and All Time show standings without the weekly score.
+Have each guildmate install Roll God to join the standings.
 
-**All Time** counts eligible results still in your history and preserves them going forward as history expires. Older archived totals can’t be filtered by rarity, so they don’t carry over. Guildmates on older versions can still share luck stats, but need to update to report results for either award.
-
-## Your rolls and your guild
-
-- **Guild:** Scroll and sort the [standings](screenshots/guild.png), then select a player to see their Need and Greed averages, crown record, and report status.
-- **Hall of Fame → [Awards](screenshots/hall-awards.png):** Shows only earned titles. Click a Guild Spotlight card on Overview to jump here. **Two Hats** rewards equal Need and Greed counts. **King of Greens** counts Uncommon items won, including uncontested wins. **Blue Ribbon** counts only contested Rare wins. Both require at least two confirmed Need or Greed wins. **Epic Curse** goes to the most confirmed losses on Epic Need rolls (at least two); the average losing roll is shown for context and doesn't break ties. Some awards have lower roll minimums for Today.
-- **Guild → Epic Loot:** Browse this lockout’s epic awards, then scroll past **Last week** for the previous lockout. Reports come from recorded dungeon and raid visits, including runs with outside groups. You can report an item even if you passed or never rolled. Roll God uses confirmed Blizzard Need and Greed winners, plus Gargul awards recorded or received by your client. The list shows the guild recipient when known. Select an item to see available dice and guildmate rolls. **SR** means Gargul flagged the recipient as having reserved the item. **MS** and **OS** identify main- and off-spec awards from Gargul's winner classification or explicit off-spec flag. An unclassified contest stays **Roll-off**. Guildmates' explicitly classified off-spec rolls outside the winning pool appear separately in the details and don't count toward that pool. **Awarded** without dice is a confirmed award, not evidence of an uncontested roll. Observed awards can label an existing roll in Roll History, but never create rolls or change stats or standings.
-- Several clients can witness the same award. Roll God uses Gargul's shared award ID to avoid duplicates. It groups likely matching roll reports by type, item, instance, winning roll and complete dice within ten seconds. Ambiguous matches stay separate. This isn't a boss drop log: unawarded items and awards no sharing client can see may be missing.
-- **My Luck:** [Distribution](screenshots/my-luck.png) compares your average with random sets of the same size. **All** counts each die once. **Roll-off** is the item-linked subset of **Manual**, including raid chat labels but not matches inferred later in History. [Odds](screenshots/competition.png) compares actual wins with the sum of your chances (1 in N for N eligible rollers). Filter the whole page by Need, Greed or Roll-off. Solo, unknown and priority results don’t count. Roll-offs need a confirmed top-die award, one comparable die per player and no SR flag. [Loot](screenshots/loot.png) shows rolls and confirmed contested results by quality and type. Click a row to browse its rolls. **All Time** preserves new aggregates as details expire; older saves may lack field sizes, per-type outcomes or combined streaks. Highlights and drill-downs use the last 30 days.
-- **Hall of Fame → [Records](screenshots/hall-records.png):** Scroll from guild Epic Loot records to [personal bests](screenshots/hall-records-personal.png), or jump directly to either section. Each tracks the largest field beaten, lowest winning roll, highest losing roll, biggest winning margin, most rivals beaten in a one-point win, largest winning tie, highest minimum roll in a field of three or more, and most rivals beaten on a 25 or lower. Margins, ties and minimums require a complete pool with a top-die winner. The first result keeps a tied record. Hover for the previous record and age; click a retained result for contest details.
-- **[Rivalries](screenshots/hall-rivalries.png):** Select an opponent to see your score, streak, closest defeat, biggest victory and up to five recent encounters. Your nemesis has the biggest lead over you. Only a win by one of you counts, not two losses to someone else. Personal results use the same Need or Greed tier or a confirmed 1–100 roll-off, including SR. They track who received the item, not who rolled higher. Chat guesses and anonymous dice never create rivals.
-- **[Champions](screenshots/hall-champions.png):** Weekly holders of the Roll God and The Cursed titles from your last observed guild standings, not an official guild-wide archive. Everyone tied for first gets credit. Only completed weeks count for most crowns and longest reign; a missing week breaks a streak.
-
-- **Roll History:** Use its independent **Today**, **This Week**, and **Last 30 Days** tabs. [Search by item name or ID](screenshots/roll-history.png), or filter by choice, quality, and result. Choose **Roll-off** to find item-linked manual rolls. They also remain under **Manual**. Roll God checks Gargul’s local award history for your exact die and roll time in the same visit. Without Gargul or a raid announcement, a cached guild award can identify your roll if it names you and your exact die within two minutes of the roll in the same raid visit. The tooltip marks these matches as inferred. Ambiguous rolls stay unassigned. **SR** on your row means Gargul marked you as the reserved recipient. Hover for the source and known winner. Click a gold result to inspect the rolls. Local Gargul awards show recorded participants and MS/OS choices when available. Guild reports show partial data: named guildmates, anonymous dice and the winner when known. **SR** refers to the recipient, not every participant. Greed blocked by Need is recorded without a numeric roll, so it doesn’t lower your average.
-
-Hall of Fame archives are local to this character and guild. They start with available evidence, not reconstructed history. Records and head-to-head scores use the default exclusions, not personal overrides. Record snapshots, weekly names and totals for the 200 most recently encountered archived rivals survive detail expiry. These archives add no new guild messages.
-
-### Weekly roll stories
-
-Missed a celebration? Check **Hall of Fame → Awards → This Week** after the roller’s next guild sync. **Natural 1**, **Natural 100**, and **Showdown Winner** go to everyone who rolls a 1, rolls a 100, or wins a tie on Rare or better loot. Blizzard Need rolls and verified Gargul 1–100 roll-offs count. Losing a tie in a Rare or better roll-off also earns **Same Die, Different Fate**. A tie at 1 or 100 earns both awards. These weekly awards work even with banners off; both players need an updated addon and guild sharing to see each other’s results.
-
-**Robbed** and **Same Die, Different Fate** go to everyone who loses a contested Need roll with a 95+ or matches the winning die and loses, respectively. **Against the Crowd** goes to the biggest field beaten, while **On a Heater** and **The Dice Owe You** go to the longest confirmed Need win and loss streaks. **That'll Do** is for winning with a 25 or lower, **It's About Time** for winning an item after at least two Need losses on it, and **Revenge Roll** for winning your next contested Need roll against the person who just beat you. An unresolved Need roll breaks a streak until its result is known; solo Need rolls don't count.
-
-Your client computes the results from recent local history and shares only earned flags, scores, and example numbers (a qualifying die or a chase length). No item or opponent details are sent. The **Roll stories** count shows how many players reported these awards; an older client can still report ordinary guild standings.
-
-## Settings and privacy
-
-Right-click the minimap die or type `/rollgod settings` to open **Settings**.
-
-- **Ignored items:** Right-click a loot row in **Roll History** to ignore it. To include it again, enable **Show ignored** and right-click it again, or use **Settings → Ignored items**. Frayed Abomination Stitching and Corruptor’s Scourgestone are excluded by default. Personal overrides never affect guild standings or shared visit recaps.
-- **Guild sharing** is on by default and uses in-game guild messages. It shares roll summaries and visit summaries, not individual roll records, item links, or contest participant lists. Only guildmates in your group who report a matching visit contribute to your shared recap.
-- **Epic Loot sharing** is on by default with guild sharing. Uncheck **Share Epic Loot reports** under **Settings → Guild sharing** to stop sending, receiving and relaying reports without affecting standings or visit summaries. Reports include item ID, instance, time, result, available counts and dice from the winning Need/Greed tier or accepted Gargul roll bracket, and guildmate names for known recipients and rolls. Gargul awards also include their shared ID and any SR flag. Epic Loot only lists contests where a guildmate rolled or received the item. Witnessing a drop or passing isn't enough. Non-guild players stay anonymous. Opting out doesn't recall earlier reports or stop a guildmate reporting a roll they saw.
-- **Recent awards:** On first login after upgrading with sharing enabled, Roll God scans recorded visits from this lockout and the previous one. With Gargul loaded, this includes saved Gargul awards whose timestamps fall inside a single recorded visit for this character and guild, even if you never rolled. Use **Settings → Guild sharing → Share recent epic results** to retry. Missing Gargul history and unrecorded Blizzard passes can't be reconstructed. Each character caches up to 250 reports per guild per lockout for the current and previous lockouts. Guildmates with sharing enabled can relay cached reports. Update Roll God to see the new observed awards.
-- **Roll celebrations:** Natural 1s, natural 100s, and confirmed ties at any number on Rare or better loot leave a banner and a clickable **[Replay]** in local chat. This covers Blizzard Need rolls and verified Gargul 1–100 roll-offs. Known solo rolls skip the banner and recap. Need rolls still celebrate after 1.25 seconds if the outcome is unknown. Roll-off celebrations wait for the award; ordinary `/roll`s don’t qualify. A tie shows the actual roll and whether you won or lost. With guild sharing enabled, only the winner shares the showdown with online guildmates on a compatible version. The live event shares the item ID, quality and result, not links or opponent names. Turn off **Show guildmate roll celebrations** or mute **Guild celebration sounds** under **Settings → Roll celebrations**. Replays never send another guild message.
-- **Same-guild alts:** Log into each character once after updating. Logging out or reloading saves a standings summary locally for your other characters on this account, even with guild sharing off. Roll history and settings stay character-specific.
-- Standings reflect the latest reports you’ve received. Turning sharing off stops sending and receiving without deleting summaries others already received. If a guildmate loses their saved data and their standings stop updating, use `/rollgod sync forget Full Name` to clear their old report on this character, then have them sync again.
+Flying solo? You can still track your Need, Greed and 1–100 `/roll` results, check your luck and keep tabs on Fenn.
 
 ## Development
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for simulator setup, tests and releases, and [DESIGN.md](DESIGN.md) for the UI guidelines.
+See the [development guide](DEVELOPMENT.md) for setup, tests and screenshot generation.

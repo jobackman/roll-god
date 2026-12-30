@@ -5,10 +5,8 @@ Opening Roll God after a raid should feel like reliving the night's best and
 worst rolls with friends. The first thing you notice should be a story worth
 telling, not a table you have to interpret.
 
-Use this guide when building or reviewing a screen. [PLAN.md](PLAN.md) owns
-scoring, scope and data rules. The visual principles below are shared across
-views. Layouts, award names and charts are proposals to test in the simulator,
-not a promise that every feature or asset is available.
+Use the [gallery](README.md) as the current visual reference and the
+[development guide](DEVELOPMENT.md) to reproduce screens with demo data.
 
 ## The visual reference: Forever Professions
 
@@ -20,7 +18,7 @@ illustrations fade into the brown background behind the useful information.
 | Element | Roll God treatment |
 | --- | --- |
 | Window | Native gold-trimmed frame, dark textured brown interior, centered gold title, red close button. Keep dimensions and position stable across tabs. |
-| Portrait | Circular upper-left medallion. Try a native dice, crown or treasure icon. Keep it legible at actual UI scale. |
+| Portrait | Keep the die legible inside the upper-left medallion at normal UI scale. |
 | Navigation | Vertical icon tabs attached to the right edge. Use native borders, selected glow, distinct hover feedback and named tooltips. Anchor Settings separately at the bottom. |
 | Panels | Inset borders and shared edges. Give the main story the largest area. Use a faint, thematic illustration in spare space, never behind text at full strength. |
 | Type | Native Blizzard font objects. Gold for headings, light text for names and results, muted text for context. Use spacing and alignment before adding another font size. |
@@ -37,12 +35,12 @@ The window should look at home beside Professions, not like an overlay on it.
 
 ## Navigation and layout
 
-Start with five content tabs and a separate Settings tab. Icon descriptions
-below are search targets, not verified asset names. Use shared native bottom
-period tabs on Overview, Guild standings, Hall of Fame awards and My Luck. Keep the same selection across
-Today, This Week and All Time. Explain UTC midnight and weekly reset boundaries in a tooltip.
+Keep the five content tabs on the right, with Settings anchored separately below.
+Overview, Guild standings, Hall of Fame awards and My Luck share a period:
+Today, This Week or All Time. Explain UTC midnight and regional weekly reset
+in tooltips. Roll History has its own period and filters.
 
-### 1. Overview · crown
+### Overview
 
 Keep the crown first, followed by two spotlight cards for the selected period.
 Prefer earned feats over average-based champions. For the second card, prefer
@@ -51,53 +49,24 @@ contest, or champion). Clicking a guild award opens Hall of Fame → Awards. Fil
 slots with personal loot stories such as hitting both natural extremes or a cold
 streak, falling back to basic loot stats; do not show unearned guild awards.
 
-Follow the spotlight with **Your Roll Story**: the newest standout contest
-among the last 20 eligible loot rolls in the selected period (a one-point
-margin or a win after three contested losses), or an active hot streak if
-there's no standout contest. Show up to five rolls oldest to newest, each
-paired with the native Need dice or Greed coin, or a quiet empty state. All Time uses the last 30 days of retained detail. Link to the
-All rolls in My Luck without changing the selected period.
-
-```text
- (portrait)                 Roll God                         [X]
- ┌──────────────────────────────────────────────────────────┐
- │ THE ROLL GOD                                             │  [Crown]
- │ [portrait]  Player name                    faded crown   │  [Banner]
- │             Confirmed wins · No losses                  │  [Dice]
- └──────────────────────────────────────────────────────────┘  [Dungeon]
- ┌────────────────────────────┬─────────────────────────────┐  [Scroll]
- │ Guild or personal spotlight                             │
- │ Featured award             │ Featured award              │
- └────────────────────────────┴─────────────────────────────┘
- Your Roll Story                                   [My Luck]
- ┌──────────────────────────────────────────────────────────┐
- │ So Close!                                                │
- │ Rolled 96 (Need) and lost by 1 on [Item].                 │
- │ Latest loot rolls  •  [die] 18  [coin] 42  [die] 81        │
- └──────────────────────────────────────────────────────────┘
- Reporting guildmates · Loot rolls · Last update               [Cog]
- [Today] [This Week] [All Time]
-```
+Keep **Your Roll Story** personal. Pair each recent die with the Need or Greed
+icon and preserve the period when opening My Luck.
 
 Each award needs a recipient, the actual feat and enough
 context to judge it: **“4 natural 100s in 47 loot rolls.”** Put eligibility and
 a short joke in the tooltip. For example, *The Cursed: “Have you considered a
 different set of dice?”* Aim the joke at the dice, never at someone's worth
-as a player. Try a skull, coins or a crown as subdued background art.
+as a player.
 
-### 2. Guild · banner
+### Guild
 
-Borrow the guild roster's selectable rows and the PvP scoreboard's aligned
-columns. On the left: rank, player, loot roll count, raw average and crown
-record, with sortable headers, subtle medal accents and a mark for your own
-character. On the right: the selected player's Need/Greed split, raw average
-and crown status. Keep the selected row distinct from your own row.
+- **Standings:** Align sortable columns, distinguish the selected player from
+  the current character and explain provisional scores. Show the selected
+  player's breakdown and report age. Don't confuse raw averages with points.
+- **Epic Loot:** Pair the selected award with its reported dice. Distinguish
+  missing dice from an uncontested award. Keep the lockout boundary visible.
 
-Separate players with an eligible win from those who don't qualify.
-Show the latest known standings, including cached contributors, with
-freshness available per player. Raw averages don't determine the crown.
-
-### 3. Hall of Fame · crown
+### Hall of Fame
 
 Keep period-based Awards separate from persistent Records, Rivalries and
 Champions. Records link to retained evidence in Epic Loot or the personal
@@ -105,7 +74,7 @@ contest inspector. Rivalries compare actual awards, never two losing dice.
 Champions preserves the last observed weekly titles including shared crowns.
 Keep these archives local and never imply coverage of unobserved weeks.
 
-### 4. My Luck · dice
+### My Luck
 
 - **Distribution:** All counts each die once. Need, Greed, Roll-off and Manual
   are filters; Roll-off is a subset of Manual. Compare the selected average
@@ -119,31 +88,22 @@ Keep these archives local and never imply coverage of unobserved weeks.
   and then individual contests without changing History filters.
 - On All Time, highlights and drill-downs use the last 30 days. Archived
   results never infer missing competitor counts, winners or streak order.
-- **Luck timeline:** rolling average against 50.5. Label the window size and
-  restrict the chart to available history. Missing observations are not zeroes.
 
-### 5. Roll History · scroll
+### Roll History
 
 Use a compact native loot-history list: item icon and link when known, roll
 type, value, instance and timestamp. Support filtering and search. Manual rolls
 and missing item links must still make sense as rows. Explain that individual
 history is local and retained for 30 days, unlike lifetime totals.
 
-### Settings · cog
+### Settings
 
 Keep preferences out of the storytelling panels. Make guild sharing, sync
 status and what is shared easy to find. Explain that turning sharing off
 doesn't remove summaries already cached by other players.
 
-## Design for the data we actually have
+## Review checklist
 
-- **This Week:** Highest positive score with a contested win earns Roll God.
-  Lowest negative score after five eligible contests earns The Cursed. Ties share titles.
-- **Today and All Time — Crown:** Most confirmed contested Need or verified roll-off wins on Rare or
-  better loot. One win qualifies; equal win totals share the crown, and losses
-  don't affect rank.
-- **Today and All Time — The Cursed:** Most confirmed contested Rare+ Need losses (at least three).
-  Equal loss totals share the spotlight.
 - **Small or empty guild:** show personal highlights and distinguish no guild,
   sync off, no crown report, and no confirmed contests. Use “—” for unknown values.
 - **Evidence:** guild standings share numeric summaries and confirmed outcome
@@ -154,20 +114,10 @@ doesn't remove summaries already cached by other players.
   panels rather than shrinking text. Keep essential context visible on hover.
 - **Scope:** keep manual rolls separate from loot luck. Match every heading,
   denominator, filter and tooltip to the same period and population.
-
-## Build and review loop
-
-1. Build the frame, portrait, tabs and one Overview before the other views.
-   Start with the guild-first sketch. Do not lock dimensions until reviewed
-   at normal game scale.
-2. Seed a deterministic **simulator-only** guild. Include long names, ties,
-   a player just below eligibility, an offline player, an empty guild and
-   repeated dungeon runs. Keep fixture data out of live saves and sync.
-3. Compare screenshots against Forever Professions. Check the populated,
-   sparse and empty layouts, tab selection, hover states, text clipping,
-   tooltips and scroll behaviour. Verify assets again in the live client.
-4. Review screenshots together before expanding the UI. Record settled
-   decisions here so later views use the same visual language.
+- **In the simulator:** check full, tied, unqualified and empty demo states.
+  Test scrolling, hover, selection and clipping at normal scale.
+- **In Forever:** compare the frame against Professions and verify textures,
+  fonts and tooltips in the client.
 
 **Review test:** Can you tell whose moment it was, what happened and how many
 rolls it took at a glance? Does it still look like Forever with the numbers

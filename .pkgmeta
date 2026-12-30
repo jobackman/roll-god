@@ -6,10 +6,10 @@ ignore:
   - Demo.lua
   - Trace.lua
   - README.md
+  - GUIDE.md
   - DEVELOPMENT.md
   - DESIGN.md
-  - PLAN.md
-  - features
+  - docs
   - AGENTS.md
   - scripts
   - spec

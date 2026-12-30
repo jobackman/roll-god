@@ -20,6 +20,7 @@ render() {
 
 render overview 1
 render guild 2
+render epic-loot 2 'f.guild.epicTab:Click()'
 render hall-awards 3 'f.hall.awardsTab:Click()'
 render hall-records 3 'f.hall.recordsTab:Click()'
 render hall-records-personal 3 'f.hall.recordsTab:Click(); f.hall.records.personal:Click()'

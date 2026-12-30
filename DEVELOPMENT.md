@@ -9,45 +9,83 @@ From the repository root:
 ./scripts/simulate.sh   # Interactive session; try /rollgod in chat
 ```
 
-Each launch links this checkout as `RollGod` in a temporary AddOns directory and uses a disposable WTF directory. Simulator SavedVariables loading is disabled. The standalone Lua test serializes and reloads a fixture to verify history and lifetime totals independently of client disk writes. The launcher permits mismatches with the simulator's pinned UI; the smoke test explicitly checks Forever interface 16001.
+Each launch links this checkout into temporary AddOns and WTF directories with
+saved-variable loading disabled. Keep tests outside `RollGod.toc`. Load runtime
+files in dependency order; `Core.lua` initializes storage on `ADDON_LOADED`.
 
-`RollGod.toc` lists runtime files in load order. Keep simulator tests out of the TOC. `Core.lua` initializes the per-character `RollGodDB` on `ADDON_LOADED` and registers the status command. See [PLAN.md](PLAN.md) for upcoming features.
+## Window and simulator previews
+
+Use the [visual guide](DESIGN.md) when changing a view. Open `/rollgod demo`
+in a checkout and switch scenarios from any tab:
+
+| Command suffix | Scenario |
+| --- | --- |
+| `full` | Populated guild, repeat visits and paged history |
+| `tie` | Shared first place |
+| `close` | No qualifying winner |
+| `empty` | No rolls or visits |
+| `off` | Return to live data |
+
+The demo uses a fixed clock before reset and separate in-memory data. **Real
+rolls, settings and guild traffic stay live.** Reloading clears demo mode.
+
+Run `./scripts/screenshot.sh` to generate `screenshots/preview.png` with
+a simulator-only guild and rolls. To inspect another tab (1–6):
+
+```sh
+ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/screenshot.sh
+```
+
+Run `./scripts/readme-screenshots.sh` to refresh the cropped README gallery
+in `screenshots/` using the checkout-only full demo. This does not replace the
+CurseForge logo (`screenshots/RollGod.png`). Use `ONLY=hall ./scripts/readme-screenshots.sh` for the Hall of Fame panels. The screenshot launcher supplies a simulator-only item cache.
+
+### Celebrations
+
+In a checkout, use **/rollgod settings → Celebration previews** to test all
+eight banners. Previews use personal sound settings and send no guild event.
+Check hover, right-click dismissal and chat replay. Replay must not add another
+chat line or send a guild message.
+
+Rebuild the title textures from `scripts/title-art/` with
+`python scripts/title-art.py` (Pillow). The script also draws the shared seal.
 
 ## Checking capture
 
-Run `/roll`, then `/rollgod session` to see the session count and latest result. `/roll 1-99` should not increment it. A reload clears the session counter, not the saved statistics. Compare `/rollgod stats` before and after a client reload. Use `/rollgod stats today` or `/rollgod stats week` for shorter periods (UTC midnight, WoW weekly reset). Loot combines Need and Greed only. Streaks are consecutive results within each category.
+Run `/roll`, then `/rollgod session`. A `/roll 1-99` must not increment the
+count. Reloading clears the session, not `/rollgod stats`. Check numeric Need
+and Greed losses as well as wins. Choices and loot receipts aren't dice.
 
-Each character has separate records per realm/guild, plus a private unguilded bucket. Unresolved guild identities are kept separate. Only confirmed guild records are shared. Individual results are retained for 30 days, pruned on load and on the first roll of a new day. Aggregates survive pruning. Instance IDs identify maps, not unique runs.
+### Live traces (development checkout only)
 
-`tests/capture.lua` feeds synthetic Forever messages directly to the registered listener. In a group, compare the count with your own numeric Need/Greed results, especially losses. Choices and winner-only notifications are deliberately ignored. If results are missing, note the exact chat text, locale and whether detailed loot messages were enabled. The simulator cannot confirm which messages the server delivers.
+1. Save any previous trace before running `/rollgod trace clear`. In a real
+   group, use `/rollgod trace on` for Blizzard loot (400 entries) **or**
+   `/rollgod trace sr` for roll-offs (2,000 entries). Check `/rollgod trace status`.
+2. Note the item, eligible players, accepted dice and outcome. Include ties,
+   duplicate drops, delayed awards, solo loot and Greed blocked by Need.
+3. Run `/rollgod trace off`, then `/reload`. Copy only `RollGodTraceDB` from
+   the character's `SavedVariables/RollGod.lua`. Traces contain names, links
+   and raw chat. Redact consistently before sharing. Clear after saving.
 
-### Live loot trace (development checkout only)
+**Blizzard:** Compare the encounter/drop key with the chat link ID, roll ID
+and completion handle. Don't assume every ID is interchangeable. The
+Stratholme trace matched drop keys to chat link IDs. Replay the anonymized
+drops with `lua5.1 spec/contests.lua`. Either source can arrive first;
+`Contests.lua` allows ten minutes for enrichment. Priority losses carry zero
+and never enter numeric statistics.
 
-1. `/reload` to load the checkout, then `/rollgod trace clear` and `/rollgod trace on` before the first drop. Use real group loot, not demo data. No other addon users are needed.
-2. Note the item and observed outcome for a contested win and loss, an uncontested roll, and Greed beaten by Need. Two copies of the same item, passes and ties are also useful. `/rollgod trace status` reports the number retained and discarded.
-3. `/rollgod trace off`, then `/reload` to flush `RollGodTraceDB` to the character's `SavedVariables/RollGod.lua`. Recording stops on reload. `on` appends to existing evidence; `clear` stops and deletes it on the next save. Keep a copy before clearing.
+**Soft reserve:** Compare organizer and member traces, including a member
+without the organizer's addon. Look for actual `GL.*` events, not just listener
+registrations. SR mode observes already-delivered traffic; absent messages
+don't prove ineligibility.
 
-By default the trace retains the latest 400 entries, including raw `CHAT_MSG_LOOT` text, names and item links. It never sends them. Keep it private or redact names consistently before sharing. Only the trace table is needed, not `RollGodDB`. Protected values are marked, never treated as readable results. The debug TOC and `.pkgmeta` exclude the recorder and its SavedVariables declaration from packages.
+Run `lua5.1 scripts/replay-sr.lua /path/to/SavedVariables/RollGod.lua` only
+on a **trusted** SR recording (loaded as Lua). In the first Gargul trace,
+timed announcements identified 26/26 pools but only 25 awards. Simulated
+bare links matched just 14 pools exactly. Neither a link nor the highest
+die proves who received an item.
 
-Forever's `LootHistoryDocumentation.lua` and `Blizzard_FrameXML/Mainline/LootHistory.lua` use `LOOT_HISTORY_UPDATE_DROP` with `C_LootHistory.GetSortedInfoForDrop(encounterID, lootListKey)` and `LOOT_HISTORY_UPDATE_ENCOUNTER` with `GetSortedDropsForEncounter`. The former `LOOT_HISTORY_ROLL_COMPLETE` and `LOOT_HISTORY_ROLL_CHANGED` names are not in these docs. A drop can expose `winner`, `currentLeader`, `isTied`, `allPassed` and `rollInfos` (0 main-spec Need, 1 off-spec Need, 2 transmog, 3 Greed, 4 no roll, 5 pass). The trace samples up to 10 drops per encounter update and 40 participants per drop. `GroupLootFrame.lua` reads quality from the fourth result of `GetLootRollItemInfo`.
-
-Check actual server delivery first: compare the history pair, `START_LOOT_ROLL` roll ID and loot handle, chat history links and `LOOT_ROLLS_COMPLETE` handle. Do not assume IDs are interchangeable or join by item alone. A leader, missing winner, cancellation, receipt or absent message does not establish a loss. The trace does not alter production capture, standings or sync.
-
-### Guild epic-loot sync
-
-`spec/epic-loot.lua` runs three independent clients with controlled guild packet delivery, including a relay after the original reporter goes offline. `J?` asks guildmates with Epic Loot sharing enabled for their bounded recent cache; `J1` carries a basic report; `J2` adds the number of opposing Need rollers and their anonymous dice; `J3` uses that format for verified roll-offs. The base report fits one packet; optional paced `JN` supplements attach observed guildmate rolls to its existing author/time/serial. Send and receive filter names against the current guild roster, and no supplement is used without its base report. Each die uses two digits (`00` = 100). Older reports remain readable without opponent details. Catch-up is paced and cancels pending copies when another guildmate sends them. The original reporter, award time, and reporter-local serial identify a report across relays. The relay sender is a guild member, but the original reporter is a claim, not authenticated by the transport.
-
-`J4` is a witness report, not a roll by its author. Modes N/D are Blizzard Need/Greed; G/S are generic Gargul awards and explicit SR awards; M/O are classified main/off-spec awards. A matching M/O can upgrade a cached G. For Gargul losses JN optionally appends M or O after the two-digit score for an explicit classification, or X for an off-spec guildmate outside the winning pool. X never consumes a die, contributes a record or identifies a history row. Older clients ignore unknown modes and name chunks. The anchor is the confirmed winner's die; zero means no usable Gargul dice, never a roll of zero. For Gargul only, the shared 20-digit checksum replaces the reporter and serial zero is reserved, so witnesses use the same cache and relay ID. JN W00 means a recipient without dice only for a zero-anchor report. Other W00 entries still represent a roll of 100. J4 uses the same roster filtering, pacing, opt-out and two-lockout retention as personal reports. Award IDs are claims, not authentication. Legacy clients ignore J4.
-
-The simulator cannot establish whether Blizzard gives different players the same `encounterID` and `lootListKey`. The Guild view groups likely matches using the contest type, item, instance signature, winning roll, full multiset of dice, and a ten-second window. Repeated reporters, multiple winners, incomplete dice, and time chains spanning more than ten seconds are not grouped. Matching is presentation-only; records and relay IDs are unchanged. To validate cross-client identity later, use the live trace above on two clients and compare both keys for the same drop and for two separate copies of the same item.
-
-### My Luck
-
-`LuckStats.lua` keeps personal analysis separate from guild payloads. Distribution uses the exact probability of a strictly lower sum through 16 dice, then a continuity-corrected normal approximation. Odds sums 1/N across eligible contests, not across individual dice. For Blizzard rolls, N is the size of the winning tier, including the player. A verified roll-off stores `field` and `best` (highest opposing die) only for one 1–100 die per player, no other ranges, no SR flag and a highest-roll award. The broader Loot table can count verified contested outcomes even when no odds are assigned. Raid chat labels never establish results.
-
-Before pruning, `record.luckArchive` retains aggregate histograms, streaks and per-item outcome/field-size counts, not opponent names. Legacy saves cannot recover missing fields; combined streaks may be unavailable when filters change. Run `lua5.1 spec/luck.lua` for percentile, archive, filtering and denominator checks.
-
-### Roll-off adapter API
+## Roll-off adapter API
 
 Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Register a connector at file load with `addon.registerRollOffSource("Name", function(sink) ... end)`. At player login the connector subscribes to its addon's notifications and returns true if connected. Missing addons should return without subscribing. Each connector gets its own sink. No external globals are exported.
 
@@ -60,9 +98,15 @@ Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Reg
 
 The table entries above are **field names**, e.g. `sink:start({item = link, duration = 20})`. An optional ID must identify a contest, not an item or award. Pass it consistently or omit it throughout. Adapters validate source fields, reject protected values and suppress duplicate notifications. Never emit an acceptance from an unverified candidate or infer a winner from a receipt.
 
-`RollOff.lua` joins local accepted 1–100 dice to existing manual rows in either callback order until the next frame. Concurrent sources suppress attribution while overlapping. Without a contest ID, the award must match one unique ordered dice snapshot; the timestamps may differ by one consistent offset of at most one second. The tracker considers up to 64 contests per source for delayed awards, until one hour after each deadline or reload. The optional private `row.rollOff` stores source, item, first linked revision, accepted die index and confirmed winner if known. This is separate from Blizzard handles and outcomes. For a confirmed epic from a recorded visit, the first linked row can also store a recap of the accepted 1–100 dice for Epic Loot. The recap can name observed guildmates, but excludes non-guild names and other ranges. It is omitted if the awarded die cannot be identified uniquely. The first linked row of a verified win in an unambiguous 1–100 pool with at least one opponent stores `contestedWin`. On Rare or better loot, this adds one Today/All Time crown win without changing Need stats or those periods’ loss totals. Weekly scores use the stricter MS/SR rules below. Older rows lack proof of a contested pool and are not backfilled. See `spec/roll-off.lua` for two independent example sources.
-
-`historyRollOffs` builds a display-only lookup for Roll History. It can recover an association from a unique local Gargul 1–100 die within one second of a Manual row, or supplement an item-linked row from a named J4 Gargul observation in the same visit. The award must be within an hour of the roll. When no item-linked row matches, a named J4 die can also identify an unlinked Manual row within 120 seconds before the award in the same raid visit (one second of clock skew allowed). Both the die and award must match uniquely. These inferences are display-only and expire with the two-lockout report cache. Local checksums suppress guild copies; live winners take precedence. The inspector uses local Gargul dice (including off-spec ranges) only in the transient view. For partial data it accounts for the different omitted dice in J4 (winner) and personal recaps (local player), preserving ties. No observation rewrites history, triggers a celebration or grants crown credit. See `spec/history-roll-offs.lua`.
+- Join accepted local 1–100 dice to existing Manual rows in either callback
+  order, by the next frame. Overlapping sources suppress attribution.
+- Without an ID, require one unique ordered dice snapshot, allowing a single
+  consistent timestamp offset of at most one second. Delayed awards can
+  match up to 64 contests per source until an hour after deadline or reload.
+- Only the first linked row gets contested win credit. Raid chat labels and
+  inferred history matches are display-only: never rewrite totals, grant
+  awards or trigger celebrations. See `spec/roll-off.lua` and
+  `spec/history-roll-offs.lua`.
 
 ### Gargul simulator integration (optional)
 
@@ -73,193 +117,49 @@ Run either command from the repo root (requires Python 3.9+):
 ./scripts/test-gargul.sh /path/to/Gargul   # use a local folder containing Gargul.toc
 ```
 
-The launcher stages a disposable copy alongside Roll God. It adjusts multiline Lua syntax, guards the missing `IsMasterLooter` API and normalizes numeric capture replacements for the Forever simulator's `gsub`. Neither the source addon nor your real SavedVariables are edited.
+The launcher patches only a disposable copy for simulator compatibility.
+Gargul processes synthetic rolls, rejects an outsider and records an award.
+Before adding another source, test simultaneous requests, identical items,
+rerolls and missing or delayed awards with sanitized member-side fixtures.
+Keep reserve eligibility unknown unless the source confirms it.
 
-`scripts/gargul.lua` supplies item data, a roster, a decoded start request and synthetic system chat to the two listeners. Gargul itself processes the rolls, rejects an outsider, stops the roll-off and records a local award. The test also passes a decoded remote SR award without rolls through Gargul's receiver. The test checks trace rows, local history association, Epic Loot reports, and award-triggered roll-off celebrations with tracing off. It doesn't verify live server delivery or SR eligibility rules. Run this separately from `scripts/test.sh`; normal tests don't download addons.
+## Storage and migration
 
-### Soft reserve trace (development checkout only)
+- `RollGodDB` schema 3 separates character records by realm and guild.
+  Keep unresolved guilds separate. Back up before downgrading. Migration
+  indexes identifiable legacy items before pruning; expired results and
+  missing winners cannot be reconstructed.
+- Use `addon.readRoll(record, row)` for display and `addon.rollFields(row)`
+  for aggregation. Pruning after 30 days rebuilds item and place dictionaries
+  independently of the 30-visit journal. Never retain row references.
+- Guild and shared visit stats always exclude items 12735 and 12843.
+  Personal overrides may make archived streak order unknowable. Show a
+  dash instead of guessing.
+- With tracing stopped, `/rollgod trace recover` can enrich legacy numeric
+  rows in completed visits with a unique item variant, choice and roll.
+  Never create rolls or import SR attempts. Back up before recovery.
+- `Fame.lua` combines archived records and rivals with retained history.
+  `EpicLoot.lua` folds expired reports into guild records. Require strict
+  improvement so extra witnesses can't inflate a record. Champions snapshots
+  are local observations, not a synchronized archive.
+- Missing members and previous guilds require a complete roster to start
+  a 30-day absence timer and another to confirm removal. Preserve personal
+  totals and recaps.
 
-1. Save any previous evidence before clearing. After joining the group and loading loot addons, run `/rollgod trace clear` and `/rollgod trace sr`. Check `/rollgod trace status`. This replaces ordinary loot tracing and expands the shared buffer to 2,000 entries until cleared.
-2. Observe a roll-off. Note the loot addon, whether you're the organizer or a member, the eligible players, the rolls actually accepted and the award. Try a reroll or delayed handout. A member without the organizer's addon is a useful comparison.
-3. Run `/rollgod trace off`, then `/reload`. Copy only `RollGodTraceDB` as described above. Review it privately and consistently redact names and sensitive text before sharing. Clear the trace after saving.
+Run `lua5.1 scripts/storage.lua` to serialize and reload a synthetic database
+and compare packets.
 
-SR mode records visible localized system rolls (all players and bounds), loot chat, bare item links from the raid leader or master looter, and group messages matching English loot keywords, countdowns or roll warnings. These filters can miss announcements or include unrelated text. The start row samples addon versions, group roles and Gargul listener registrations where available. Registration alone doesn't prove an event fires. Look for actual `GL.*` rows.
+### My Luck
 
-Only already-delivered group addon messages are observed: GargulComm2 metadata and LootReserve opcodes 12–14 (including short uncompressed bodies). No new prefixes are registered, so clients without the loot addon may see nothing on that channel. No whispers or compressed payloads are saved. This is diagnostic only: SR rows aren't converted to contest results by `trace recover`.
-
-## Window and simulator previews
-
-`/rollgod` or a left-click on the minimap die toggles the movable window.
-Escape closes it. Right-click the die, use `/rollgod settings`, or choose
-Options → AddOns → Roll God → Open Settings to open the same Settings tab.
-Drag the die to move it. Position and visibility are saved per character.
-Use `/rollgod minimap [on, off, reset]` to restore, hide or reposition it. See [DESIGN.md](DESIGN.md)
-for visual guidance. The Overview opens on This Week. The Guild Spotlight features earned awards
-independent of crown qualification. If none are available, it shows personal
-loot highlights instead. Natural 100s, 1s and the streak are personal loot statistics.
-
-Run `./scripts/screenshot.sh` to generate `screenshots/preview.png` with
-a simulator-only guild and rolls. To inspect another tab (1–6):
-
-```sh
-ROLLGOD_LUA='RollGodFrame.tabs[2]:OnMouseUp("LeftButton", true)' ./scripts/screenshot.sh
-```
-
-Run `./scripts/readme-screenshots.sh` to refresh the eleven cropped README images
-in `screenshots/` using the checkout-only full demo. This does not replace the
-CurseForge logo (`screenshots/RollGod.png`). Use `ONLY=hall ./scripts/readme-screenshots.sh` for the Hall of Fame panels. The screenshot launcher supplies a simulator-only item cache.
-
-### Hall of Fame
-
-`Hall.lua` renders all four sections. `Fame.lua` folds retained history over archived personal records and rival aggregates. `Storage.lua` archives rows only when pruning; no row references survive. The first confirmed roll-off link retains the private 1–100 opponents and award die, including for SR. Only roster-filtered Epic Loot data goes on the wire. `EpicLoot.lua` folds expired or evicted reports into guild records. Record scores must strictly improve, so repeated witnesses cannot inflate them.
-Weekly title snapshots reuse the existing award thresholds, sampled on the minute ticker, when viewing Champions and at logout. They are per-character observations, not synced archives. Visit tracking remains available to slash commands, Epic Loot and roll-off matching. See `spec/fame.lua`.
-
-### Celebration previews (development checkout only)
-
-Packaged releases include the live celebrations but not the eight fixture buttons.
-Each celebration also leaves a local chat recap with a **[Replay]** link.
-The link replays the banner without another chat line or guild message.
-With guild sharing enabled on both clients, online guildmates running the new
-version receive a live banner and their own local recap. In `/rollgod settings`
-→ **Roll celebrations**, you can hide personal and guildmate banners and recaps,
-or mute their sounds independently. In a checkout, scroll further to
-**Celebration previews** to try all eight styles, including the gold Roll God
-crowning and purple reveal for The Cursed. At the reveal, Roll God uses Adventure
-Success, The Cursed uses Human Male Cry, and the natural 1 banners use
-Human Male Main Death A. Previews use the personal sound setting. Each adds a
-**[Roll God Preview]** chat line with the real **[Replay]** link, without
-recording a roll or sending a guild message.
-`tests/guild-celebrations.lua` exercises the wire path and the recipient's chat
-and replay. Actual delivery and timing still need a two-client Forever check.
-
-Weekly celebrations use `V3:sent:revision:senderTotal:crownTotal:curseTotal`
-after a successful P5 report. Scores are in signed tenths; zero means no
-handoff for that title. The player whose score changed publishes, even when
-another player inherits the title. Receivers require a fresh matching score
-change and revision, compare the same roster before and after that change,
-and check the new sole leader's total locally. No names travel in V3. Ties,
-ongoing leads, login catch-up and duplicate claims are silent. Count-based
-V2 claims are ignored. The two-client
-sync spec covers acquisition, handoff, replay, reload and weekly reset rollover.
-These are live, best-effort events, not a synchronized record of every guild
-leader change. Rebuild the title textures with `python scripts/title-art.py`
-(Pillow). The transparent crown and die source images are in `scripts/title-art/`;
-the script also draws the shared seal.
-
-The two natural-1 banners share the human male `/cry`; **Tie win** and
-**Showdown** share the victory cue; **Tie loss** uses the quest-abandon cue.
-Both switches default to on. The cues play at the reveal, use WoW’s **Sound Effects**
-volume, and need no extra downloads.
-Right-click a banner to dismiss it and stop its cue. Hover to keep the completed
-reveal on screen; hover or click the **Bonescraper** subtitle to inspect the
-fixture item. Move away to resume the countdown.
-
-## SavedVariables and migration
-
-Schema 3 indexes identifiable items from v1/v2 history before pruning.
-Original numeric totals and settings are retained. Already expired legacy
-rolls cannot be reclassified, and old results with no winner remain unknown.
-Old guild snapshots cannot be filtered, so they are cleared on upgrade and
-repopulated by RollGod2 clients. Old clients cannot exchange reports with
-this version. Previous builds cannot read schema 3: back up before downgrading.
-
-`Contests.lua` reads resolved LOOT_HISTORY_UPDATE_DROP events. The live
-Stratholme trace confirmed the drop key matches the numeric loot chat link ID.
-Either source may arrive first. A 10-minute matching window lets a second
-source enrich an existing row. Priority losses are stored with value 0 and
-excluded from all numeric stats. The local item ledger distinguishes wins,
-losses, uncontested wins and priority losses. Neither competitor names nor
-their individual rolls are shared. Replay the 23 anonymized drops with
-`lua5.1 spec/contests.lua`.
-
-Personal overrides are per character. The guild rules always exclude items
-12735 and 12843. Run participant comparisons use those same fixed rules;
-personal highlights apply overrides. Lifetime per-item histograms survive
-pruning. When roll order is no longer available, an exact custom-filter
-streak may be unavailable (shown as a dash). Default streaks are tracked
-separately. The trace is never imported automatically. In a checkout, stop tracing and
-use `/rollgod trace recover` to fill missing outcomes on legacy numeric rows
-in completed visits. This requires a unique exact item variant, choice and
-roll in that visit. It never adds rolls or imports priority-only attempts.
-Repeat runs can fill missing participant lists by drop key without recounting outcomes. Reload to save the results.
-
-- History rows: timestamp, kind (1 Need, 2 Greed, 3 Manual), value, place
-  reference, item reference, optional visit ID. Zero means no reference.
-  Optional suffix: drop key, outcome code, winning roll, competing numeric
-  count, tied-high flag, runner-up roll and optional participant list.
-  Each participant stores name, choice, numeric value (0 for none) and flags
-  (1 self, 2 winner). These details expire with the row and are never synced.
-  Use `addon.readRoll(record, row)` for display and `addon.rollFields(row)`
-  for aggregation. Place and exact item-link dictionaries are per record;
-  pruning expired rolls rebuilds them independently of the 30-visit journal.
-- Guild snapshots keep count/sum pairs in Need, Greed, Manual order per
-  scope. Run reports store the 13 numeric fields in run-packet order.
-- A complete roster containing the player starts a 30-day absence timer
-  for missing members and previous guilds. A later complete roster confirms
-  removal or clears the timer. Personal totals and recaps are not affected.
-
-Run `lua5.1 scripts/storage.lua` for a synthetic before/after comparison
-(5,000 rolls, 500 distinct links, 1,000 snapshots and 30 raids). The script
-models Forever's SavedVariables formatting, then reloads the serialized
-data and checks packet equality. Real sizes depend on link reuse and length.
+`LuckStats.lua` keeps personal analysis separate from guild payloads. Distribution uses the exact probability of a strictly lower sum through 16 dice, then a continuity-corrected normal approximation. Odds sums 1/N across eligible contests, not across individual dice. For Blizzard rolls, N is the size of the winning tier, including the player. A verified roll-off stores `field` and `best` (highest opposing die) only for one 1–100 die per player, no other ranges, no SR flag and a highest-roll award. The broader Loot table can count verified contested outcomes even when no odds are assigned. Raid chat labels never establish results.
 
 ## Guild competition
 
-Guild sync defaults to on. Use `/rollgod sync` for status and the cached guildmate
-count, or `/rollgod sync off` to stop sending and receiving. This does not erase
-data already shared. `/rollgod sync on` requests fresh snapshots.
-
-`/rollgod top` shows all-time standings; append `today` or `week` for the
-same time windows as personal stats. For Today and All Time the crown goes to the most confirmed
-contested Need or verified roll-off wins on Rare or better loot; losses do not
-change rank and equal win totals share it. The Cursed still uses only
-contested Need losses on Rare or better loot (minimum three).
-Results are dated by the roll rather than the award. Offline members can
-appear from cache; players who never overlap online do not exchange data.
-
-For a live check, have two guildmates enable sync and wait 15 seconds.
-Each should see the other in `/rollgod top`. Try an ordinary `/roll` and check
-that it doesn't affect the crown. Confirm that an eligible contested Need or
-Gargul roll-off win changes standings only once resolved.
-
-**Weekly titles:** `WeeklyScore.lua` recalculates the current lockout from retained roll history. All party and raid instances count. Eligible outcomes are contested Rare, Epic or Legendary Need (not off-spec) and verified same-bracket MS/SR roll-offs with a confirmed top-die award. Solo epics and legendaries require explicit main-spec Need or verified solo MS/SR evidence. World loot, unclassified locations and unverified roll-offs don't count. `C_Item.GetItemInfo` supplies item level; resolved levels persist on the history row or roll-off award. Missing data is skipped until available; GET_ITEM_INFO_RECEIVED schedules a refresh.
-
-Tune the rules table at the top of `WeeklyScore.lua`. Item value is level ÷ 10 times 0.5/1/1.5 by quality. Solo earns 25% without changing streaks. Contested wins start at full value; losses cost 20%. Each roller beyond two adds 0.1 to the win multiplier or subtracts 0.05 from the loss multiplier (caps 2 and 0.5). Need uses the same-tier count; MS/SR uses scoreField, never the whole field. Missing counts use neutral multipliers. Favor multiplies wins by 1/1.2/1.4/1.7/2, Curse multiplies losses by 1/1/1.2/1.4/1.7/2/2.5/3/3.5/4. The last multiplier repeats. Each contested die contributes (roll − 50.5) / 33 independently. Round each weekly component once to tenths. Roll God needs a positive score and a contested win; The Cursed needs a negative score and five contests.
-
-`P5` extends the P4 aggregate fields (win categories, dice count/sum, drought, MS/SR splits, solo counts, win and current streaks, Favor and Curse) with competition-adjusted winnings, loss cost and solo points in tenths. No links or player lists are sent. Reports bind to UTC day, revision and weekly reset minute (±1). P1–P4 retain available averages but cannot rank or trigger title claims. Bump the protocol when changing scoring weights so incompatible totals don't compete. Use `/rollgod demo full` → Guild → Standings → This Week for a synthetic spread.
-
-**Balance simulation:** see the [weekly scoring guide](features/weekly-scoring.md) for the baseline, open questions and balance history. Run `lua5.1 scripts/simulate-scores.lua [weeks] [seed] [loss-percent]` from the repo root. Defaults: 10000 weeks, seed 42, production loss percentage. Compare `10000 42 10` with `10000 42 20` to replay the same rolls. Each week pits one independent player per scenario against the others for titles. Opponent rolls determine each contest, with random tie breaks; solo awards are additional to the roll count. P10/P50/P90 are score percentiles, Neg% is the share below zero, God% and Cursed% are title frequencies including ties. These are controlled comparisons, not predictions of real guild behavior.
-
-The RollGod2 standings packet sends only the local character's counts and sums
-for Need, Greed and manual rolls across all three scopes. An optional `A`
-packet contains count/sum pairs for Uncommon, Rare and Epic loot in the same
-scope order. Accept it only against a matching sender, UTC day and revision,
-with consistent counts and sums. Validate largest to smallest: between the
-weekly reset and midnight UTC, Today contains This Week, not vice versa.
-A `C2` companion contains confirmed Rare-or-better
-contested Need wins/losses by scope, bounded by the snapshot's Need rolls.
-It is not interchangeable with the older `C` report. An optional
-`C3:utcDay:revision:all:week:today` adds verified Rare-or-better contested
-roll-off wins, bounded by the matching snapshot's Manual rolls. It follows
-`C2`, which remains Need-only for older clients. Lifetime counts use separate
-archives for eligible Need outcomes and roll-off wins when history is pruned.
-An `E` companion contains count/sum pairs by scope for confirmed
-Epic Need losses, bounded by the snapshot's Need rolls. A `W` companion
-adds Uncommon items won (including solo wins) and contested Rare wins,
-bounded by the matching `A` report's counts. Outcome companions are bound to
-the same day and revision and can update when a delayed outcome arrives.
-A newer numeric snapshot replaces the companions. Clients without support
-for a companion still exchange numeric reports. Epic Curse uses retained
-history plus aggregate losses saved when history is pruned; losses already
-pruned before this feature cannot be recovered. No items, individual roll
-records or third-party records are sent. A login hello includes a snapshot and
-requests one reply. Updates coalesce with a 10-second minimum send interval.
-Snapshots replace older revisions, never add to them. If a member loses their
-save, use `/rollgod sync forget Full Name` on each receiving client to clear
-their stale revision, then have the member request sync again. Data is
-self-reported, not cheat-proof.
-
-### Guild award rules
+See the [weekly rules](GUIDE.md) and [balance simulations](docs/balance.md).
+`WeeklyScore.lua` recalculates the lockout from retained history. Date results
+by the roll, not the award. Today and All Time rank contested Rare+ Need and
+verified roll-off wins; The Cursed counts only contested Rare+ Need losses
+(minimum three). Tied leaders share titles.
 
 `AwardRules.lua` is the standalone Lua catalog for guild titles, regular awards,
 and weekly roll stories. Run `lua5.1 scripts/award-requirements.lua` from the
@@ -268,69 +168,74 @@ uses in its tooltips. Update thresholds in the catalog rather than in tooltip
 strings. `Competition.lua` ranks the resulting scores; `Stats.lua` and
 `StoryAwards.lua` turn recorded outcomes into the inputs those rules consume.
 
-### Weekly roll stories
+### Standings protocol
 
-`StoryAwards.lua` computes eight achievement flags and three ranked scores from the current lockout's retained history. Natural 1s, natural 100s and tie wins require Rare+ Need rolls or verified 1–100 roll-offs. At award time the first verified roll-off link stores optional `extreme` and `tie` markers; history-only associations never qualify. Roll-off tie losses join the Need tie-loss award without affecting Need streaks or Robbed. It uses guild-default exclusions and walks rows in original roll order; unknown Need results break a streak, while solo Need and other roll types are skipped. A delayed result can join streaks without advancing the numeric revision.
+RollGod2 snapshots replace earlier revisions; never add them. Login requests
+one reply. Updates coalesce with a ten-second minimum interval. Bind companions
+to sender, UTC day and revision. A newer snapshot replaces its companions.
+Validate counts and sums against the parent. Between weekly reset and midnight
+UTC, Today can contain This Week instead of the reverse.
 
-When these results are present, T4 extends T3 with flags 32 (tie win), 64 (natural 1), and 128 (natural 100) and appends `:highestTieWin:highestRollOffTieLoss` (zero if absent). The original highTie field remains Need-only. Older clients ignore T4. Without those results we still send T3.
+| Packet | Meaning |
+| --- | --- |
+| Base | Local Need, Greed and Manual counts and sums by scope |
+| A | Uncommon, Rare and Epic counts and sums |
+| C2 / C3 | Rare+ contested Need wins/losses / verified roll-off wins, bounded by Need / Manual counts |
+| E / W | Epic Need loss counts and sums / Uncommon wins and contested Rare wins |
+| T3 / T4 | Weekly story flags, scores and examples. T4 adds tie wins, natural extremes and roll-off tie losses. Reject older timestamps; zero differs from no report. |
+| P5 | Weekly score components in tenths, bound to weekly reset minute (±1). Earlier versions can show averages but cannot compete. |
 
-The optional guild companion is `T3:utcDay:revision:sent:flags:opponents:winStreak:lossStreak:highLoss:highTie:lowestWin:chaseLosses:rematchWin`. T3 adds a contested win at 25 or lower, a completed chase after at least two Need losses on one item, and a win in the next contested Need roll against the player who beat you. The final five fields are example numbers (zero if unearned). T2 reports only the two loss achievements and their example dice; T1 omits even those examples. Item IDs and opponent names used to detect chases and rematches stay local. The other fields are the largest number of opponents on a win and the best streaks. The message holds only summaries; zeroes are a valid report, distinct from no companion. Keep the field meanings stable and version a changed layout. The receiver checks the base day/revision, rejects older report timestamps, and bounds the scores before replacing the cached results. Existing snapshots and older clients still work; no lifetime state or new SavedVariables migration is needed. The two-client spec covers reports, late outcomes, and week rollover.
+Version incompatible scoring weights or packet layouts. Keep story item IDs
+and rival names local. See `spec/sync.lua` for late outcomes and rollover.
 
-## Dungeon and raid recaps
+**Title handoffs:** After a successful P5 report, the player whose score
+changed sends `V3:sent:revision:senderTotal:crownTotal:curseTotal` in signed
+tenths. Zero means no handoff for that title. Require a fresh matching revision
+and score change. Compare the same roster before and after; verify the new
+sole leader locally. Ignore ties, continuing leads, login catch-up, duplicates
+and V2 claims.
 
-- `/rollgod run` shows the current or most recent visit. `/rollgod runs`
-  lists recent visits, newest first. Use `/rollgod run 2` for the previous one.
-- `/rollgod run end` stops recording this visit until you leave or restart.
-  `/rollgod run start` starts fresh inside a dungeon or raid. Both are local:
-  ask guildmates to start fresh too if a reset went undetected.
-- The last 30 visits per character retain summaries and personal best/worst
-  loot items. Tracking starts after portal entry once the map and difficulty
-  are known. A reload resumes the visit. Absences of 10 minutes for dungeons
-  or 30 minutes for raids close it. A matching dungeon reset success message
-  ends it sooner. Times in the list use the client's local clock.
-- With sync enabled, grouped players also send a compact run packet to the
-  guild channel with map, difficulty, visit ID, timestamps, Need/Greed totals,
-  extremes, streaks and counts of 1s/100s. No item links are sent. Only current
-  group members on the guild roster in matching visits are counted. The sender's
-  visit ID is bound to one local visit, even across consecutive runs. Late
-  joiners can receive earlier totals for the same visit.
-- The participant list is based on received summaries, not the entire roster.
-  Results are last known, not guaranteed final: a disconnect or leaving before
-  a scheduled update can miss the last roll. Map IDs are not unique instance
-  identifiers. Verify reset messages and matching with two live guildmates.
-  If Forever doesn't emit a reset, re-entering the same dungeon during grace
-  resumes it. Use the manual controls to split it.
+### Epic Loot
 
-## In-game demo (development checkout only)
+- `J?` requests cached reports from the current and previous lockouts.
+  Pace replies and cancel duplicates. Personal reports use author, award time
+  and serial across relays. J1 is basic, J2 adds anonymous opposing Need dice
+  and J3 covers verified roll-offs.
+- J4 records a witnessed award, **not** a roll by its author. N/D identify
+  Need/Greed; G/S identify Gargul/soft reserve; M/O classify main/off-spec.
+  Gargul witnesses share a 20-digit checksum and serial zero. Relay IDs and
+  award IDs are claims, not authentication.
+- JN supplements require the base report and roster-filtered names. Dice use
+  two digits: 00 means 100, except W00 on a zero-anchor J4 report means a
+  recipient without dice. X marks an off-spec observer outside the winning
+  pool; never count it as a die, record or history match.
+- Group likely duplicates for display only. Require matching contest type,
+  item, instance signature, winning die and complete dice within ten seconds.
+  Keep ambiguous groups separate. See `spec/epic-loot.lua` for relay tests.
 
-Type `/rollgod demo` to open the demo or return to live data. The scenario
-dropdown works on every tab. Direct commands are also available:
+### Live checks with two Forever clients
 
-- `/rollgod demo full`: populated guild, raid, repeat visits, all roll types and paged history.
-- `/rollgod demo tie`: two players share first place.
-- `/rollgod demo close`: everyone has a loss; the crown is vacant.
-- `/rollgod demo empty`: no rolls or visits.
-- `/rollgod demo off`: restore the live window. Reloading also clears demo mode.
-
-The demo clock is fixed to the last full UTC day before reset so Today, This Week and
-All Time work even on reset day. The fixtures live in a separate in-memory
-table. Real rolls, guild traffic, **Settings** and all non-demo slash commands
-remain live. Demo mode is a UI preview, not a way to test capture or sync.
-
-BigWigs removes the `#@debug@` block from the TOC, and `.pkgmeta` excludes
-`Demo.lua` itself. Check both the packaged file list and the TOC after a
-local packager run with `-d -z -g forever` (no upload, no ZIP).
+- Enable `/rollgod sync on` on both clients. After 15 seconds check
+  `/rollgod top week`. An ordinary roll shouldn't change rank. Confirm a
+  contested win updates once. After a lost save, clear the stale revision
+  with `/rollgod sync forget Full Name` on each receiver before resyncing.
+- Compare encounter and drop keys for one drop and two copies of the same
+  item. The simulator can't establish cross-client identity.
+- Verify delivery and timing of natural extremes, ties and title handoffs.
+  Check for duplicate banners when both guildmates witness a tie. Repeat
+  with only one player sharing. Verify replay stays local.
+- Check `/rollgod runs` and `/rollgod run 2` across reloads and consecutive
+  visits. Bind each sender's visit ID to one local visit. Only grouped
+  guildmates in matching visits contribute. Absence closes a dungeon after
+  ten minutes or a raid after thirty. If a reset goes undetected, have
+  both clients use `/rollgod run end` then `/rollgod run start`.
 
 ## Releases
 
-Run `./scripts/test.sh` locally before tagging. With a GitHub remote named
-`origin` configured, push the release commit and a new version tag, for example:
-
-```sh
-git push origin main
-git tag -a v0.1.0 -m "Initial release"
-git push origin v0.1.0
-```
+Run `./scripts/test.sh` before tagging. For a local BigWigs packaging check,
+use `-d -z -g forever` (no upload or ZIP). Inspect the file list and packaged
+TOC: exclude docs, tests, scripts, screenshots and the debug-only demo,
+trace and celebration previews.
 
 Only tags matching `vMAJOR.MINOR.PATCH` trigger `.github/workflows/release.yml`.
 BigWigs Packager targets Forever (`-g forever`), replaces the TOC version
