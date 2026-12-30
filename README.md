@@ -28,7 +28,19 @@ When a player takes the sole lead, the celebration and chat replay show their si
 
 **The Cursed** goes to the most confirmed contested Need losses on Rare+ loot, with at least three losses to earn the spotlight. Equal loss totals share it, and wins don’t cancel losses.
 
-**Guild → Standings → This Week** compares weekly scores alongside Need, verified main-spec (MS), verified soft-reserve (SR), and Greed averages. Crown and curse icons mark the title holders, and row tints deepen toward each end of the score range. Verified uncontested main-spec or SR epics add 2 points in raids or 1.5 in endgame dungeons. They do not affect dice, streaks or contest counts. Each eligible contested die contributes −1.5 to +1.5 points, centered on 50.5. Consecutive wins boost loot points up to ×2.5 (Divine Favor). Consecutive losses increase the half-point loss cost up to ×8 (The Curse). Only the current contest gets its multiplier; past points stay earned. Streak shows the current run of wins (W) or losses (L). Click a character for the breakdown. A `*` marks a provisional score: positive crown candidates need a contested win; negative scores need at least five qualifying contests, even if they won some of them. Today and All Time show standings without the weekly score.
+**Guild → Standings → This Week** compares weekly scores alongside Need, verified main-spec (MS), verified soft-reserve (SR), and Greed averages. Crown and curse icons mark the title holders, and row tints deepen toward each end of the score range. All dungeons and raids count, including leveling dungeons. World loot, Greed, off-spec and ordinary /rolls are excluded.
+
+- **Item value:** item level ÷ 10. Halve it for rares and multiply by 1.5 for legendaries.
+- **Contests:** a win earns the item value; a loss costs 20%. Each roller beyond two in the same bracket adds 10% to the win multiplier and subtracts 5% from the loss multiplier, capped at ×2 and ×0.5 respectively.
+- **Streaks:** consecutive wins multiply that win by up to ×2 (Divine Favor). Consecutive losses multiply that loss by up to ×4 (The Curse). Only the current contest gets the multiplier.
+- **Dice:** each contested die adds −1.5 to +1.5 points, centered on 50.5. Streaks and competition don't multiply dice points.
+- **Solo:** verified uncontested main-spec or SR epics and legendaries earn 25% of item value without affecting dice, streaks or contest counts.
+
+For example, winning an item-level 80 epic against four others earns 8 × 1.3 = 10.4 points before streaks and dice. Losing costs 8 × 20% × 0.85 = 1.36 points before weekly rounding. Older clients still share averages but need to update to participate in weekly scoring.
+
+See the [weekly scoring guide](features/weekly-scoring.md) for multiplier tables, worked examples and simulation results.
+
+Streak shows the current run of wins (W) or losses (L). Click a character for the breakdown. A `*` marks a provisional score: positive crown candidates need a contested win; negative scores need at least five qualifying contests, even if they won some of them. Today and All Time show standings without the weekly score.
 
 **All Time** counts eligible results still in your history and preserves them going forward as history expires. Older archived totals can’t be filtered by rarity, so they don’t carry over. Guildmates on older versions can still share luck stats, but need to update to report results for either award.
 

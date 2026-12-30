@@ -1,4 +1,10 @@
-# Feature plans
+# Features
+
+## Implemented features
+
+- [Weekly scoring and balance](weekly-scoring.md) — rules, worked examples, simulation baseline and tuning history.
+
+## Feature plans
 
 Proposals for features that haven't shipped. These describe possible behavior, not current functionality.
 

@@ -21,7 +21,7 @@ local function client(index, db, account)
         IsInGuild = function() return true end,
         C_GuildInfo = { GuildRoster = function() end },
         C_Timer = { After = function(delay, fn) table.insert(c.queue, { delay, fn }) end },
-        C_Item = { GetItemInfo = function() end },
+        C_Item = { GetItemInfo = function() return nil, nil, nil, 60 end },
         ITEM_QUALITY_COLORS = {[4] = {hex = "|cffa335ee"}},
         Enum = { SendAddonMessageResult = { Success = 0 } },
         C_ChatInfo = {
@@ -52,7 +52,7 @@ local function client(index, db, account)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^P[1234]:") or self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V3:") do
+        while self.sent[last]:match("^P[12345]:") or self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V3:") do
             last = last - 1
         end
         return self.sent[last]
@@ -414,7 +414,7 @@ local function receiveTitles(receiver, sender)
     local snapshot = sender:lastPacket("S") or sender:lastPacket("H")
     deliver(receiver, (snapshot:gsub("^H:", "S:")), sender.name)
     deliver(receiver, sender:lastPacket("C2"), sender.name)
-    deliver(receiver, sender:lastPacket("P4"), sender.name)
+    deliver(receiver, sender:lastPacket("P5"), sender.name)
 end
 ruler:flush()
 challenger:flush()
@@ -530,7 +530,7 @@ assert(not deliver(spectator, rollOffClaim, roller.name))
 assert(deliver(spectator, rollOffPacket, roller.name))
 assert(not deliver(spectator, rollOffPacket, roller.name))
 assert(not deliver(spectator, rollOffClaim, roller.name))
-assert(deliver(spectator, roller:lastPacket("P4"), roller.name))
+assert(deliver(spectator, roller:lastPacket("P5"), roller.name))
 assert(deliver(spectator, rollOffClaim, roller.name))
 for _, c in ipairs({roller, spectator}) do
     local standings = c:rows("week")
@@ -831,7 +831,7 @@ do
         players={{source.name, 0, 70, 3}}})
     source:flush()
     local snapshot = source:lastPacket("H") or source:lastPacket("S")
-    local packet = source:lastPacket("P4")
+    local packet = source:lastPacket("P5")
     assert(packet and not deliver(viewer, packet, source.name)) -- companion cannot create a peer
     assert(deliver(viewer, snapshot, source.name))
     local function remote()

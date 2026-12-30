@@ -253,11 +253,12 @@ end
 local function scoreBreakdown(entry)
     local s, score = entry.components, entry.score
     if not s then return "No weekly score report. Older clients can still share Need and Greed averages." end
-    if not score then return "Older report: streak scoring unavailable." end
+    if not score then return "Older report: item-level scoring unavailable." end
     local dice = s.count > 0 and ("%.1f average across %d eligible rolls"):format(s.sum/s.count, s.count)
         or "No eligible dice"
-    return ("Contested: +%d (%d raid epic × 8, %d dungeon epic × 6, %d blue × 3)\nUncontested epics: %s\nDice: %s (%s)\nLosses: %d × −0.5\nDivine Favor: %s (best W%d)\nThe Curse: %s (worst L%d)"):format(
-        score.loot, s.raid, s.dungeon, s.blue, signed(score.bonus), signed(score.dice), dice, score.losses, signed(s.favor), s.bestWin, signed(-s.curse), s.drought)
+    return ("Contested incl. competition: %s (%d wins)\nUncontested epics: %s\nDice: %s (%s)\nLosses incl. competition: %s (%d losses)\nDivine Favor: %s (best W%d)\nThe Curse: %s (worst L%d)"):format(
+        signed(score.loot), score.wins, signed(score.bonus), signed(score.dice), dice,
+        signed(-s.penalty), score.losses, signed(s.favor), s.bestWin, signed(-s.curse), s.drought)
 end
 
 local columns = {
@@ -270,12 +271,18 @@ local columns = {
     {473, 82, "sr", "SR", "average", "Loot avg"},
     {555, 79, "streak", "Streak", "wins", "Wins"},
 }
+local rules = addon.weeklyRules
 local tips = {
-    score = "Weekly title score. Click to switch between highest and lowest. A * marks a provisional score. Positive scores need a contested win; negative scores need five eligible contests.",
+    score = ("Item level × %g rare, × %g epic, × %g legendary. Solo epic+: %g%%.\n"
+        .. "Wins earn full value; losses cost %g%%. Each roller beyond two adds %g%% to the win multiplier (max ×%g) "
+        .. "and subtracts %g%% from the loss multiplier (min ×%g).\n"
+        .. "Click to reverse sorting. * = provisional. Positive scores need a contested win; negative scores need %d contests."):format(
+            rules.quality[3]/rules.divisor, rules.quality[4]/rules.divisor, rules.quality[5]/rules.divisor,
+            100*rules.solo, 100*rules.loss, 100*rules.winStep, rules.winCap, 100*rules.lossStep, rules.lossFloor, rules.cursedMinimum),
     need = "Average of recorded Need dice, including rolls that don't count toward the score.",
     greed = "Average of recorded Greed dice. Greed does not affect the weekly score.",
-    ms = "Average on verified contested endgame Rare+ main-spec roll-offs.",
-    sr = "Average on verified contested endgame Rare+ soft-reserve roll-offs.",
+    ms = "Average on verified contested Rare+ main-spec roll-offs in dungeons and raids.",
+    sr = "Average on verified contested Rare+ soft-reserve roll-offs in dungeons and raids.",
     streak = "Current consecutive contested wins (W) or losses (L). Click to switch between longest winning and losing streaks.",
     wins = addon.crownRule,
 }
@@ -394,16 +401,16 @@ local function buildPlayerDetail(detail, body, panel, label, divider)
         unit:SetText(weekly and "Points" or "Rolls")
         favorNote:SetText(score and ("Divine Favor: |cffffd159%s|r   •   Best win streak: %d"):format(signed(s.favor), s.bestWin) or "")
         if weekly then
-            part(1, "Loot won", s and signed(10*score.loot + score.bonus + s.favor) or "—", s and
-                ("Raid %d × 8   •   Dungeon %d × 6   •   Blue %d × 3   •   Solo %s"):format(s.raid, s.dungeon, s.blue, signed(score.bonus)) or "")
+            part(1, "Loot won", s and signed(score.loot + score.bonus + s.favor) or "—", s and
+                ("%d wins incl. competition: %s   •   Solo: %s"):format(score.wins, signed(score.loot), signed(score.bonus)) or "")
             part(2, "Eligible dice", s and signed(score.dice) or "—", not s and "" or s.count == 0
-                and "No eligible rolls" or ("%.1f avg over %d roll%s   •   −1.5 to +1.5 per die"):format(s.sum/s.count, s.count, s.count == 1 and "" or "s"))
+                and "No eligible rolls" or ("%.1f avg over %d roll%s   •   ±%g per die"):format(s.sum/s.count, s.count, s.count == 1 and "" or "s", rules.diceMax))
             part(3, "Losses", s and signed(-score.cost) or "—", s and
-                ("%d × −0.5   •   The Curse: |cffd3a6ff%s|r   •   Worst streak: %d"):format(score.losses, signed(-s.curse), s.drought) or "")
-            status:SetText(not s and "Waiting for a streak-enabled weekly report."
-                or not score.ranked and "Roll God: positive with a contested win   •   The Cursed: negative with 5 contests"
+                ("%d: %s   •   The Curse: |cffd3a6ff%s|r   •   Worst streak: %d"):format(score.losses, signed(-s.penalty), signed(-s.curse), s.drought) or "")
+            status:SetText(not s and "Waiting for a current weekly report."
+                or not score.ranked and ("Roll God: positive with a contested win   •   The Cursed: negative with %d contests"):format(rules.cursedMinimum)
                 or "Equal qualifying scores share a title.")
-            eligibility:SetText(s and ("Current streak: %s   •   Solo epics: %d raid × 2 and %d dungeon × 1.5   •   Only contests affect streaks."):format(streakText(v.streak), s.soloRaid or 0, s.soloDungeon or 0) or "")
+            eligibility:SetText(s and ("Current streak: %s   •   Solo epics: %d   •   Only contests affect streaks."):format(streakText(v.streak), (s.soloRaid or 0)+(s.soloDungeon or 0)) or "")
         else
             part(1, "Total", r.count, "Recorded loot rolls")
             part(2, "Need", r.Need.count, "Includes rolls outside weekly scoring")

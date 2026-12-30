@@ -412,7 +412,7 @@ function addon.standings(db, key, player, roster, scope, now, alts)
         row.weekly = scope == "week"
         if row.weekly then
             local s = row.scorePreview
-            local score = s and s.favor and addon.weeklyScore(s)
+            local score = s and s.loot and addon.weeklyScore(s)
             row.weeklyScore = score
             row.scoreDetail = score and addon.scoreRecord(score)
             row.qualified = score and score.crown or false

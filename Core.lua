@@ -88,6 +88,7 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
         self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
         self:RegisterEvent("PLAYER_LOGOUT")
+        self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
         -- Wait for the server reset clock before expiring saved reports.
         addon.pruneEpicLoot(RollGodDB, now())
         local reset = addon.historySince("week", now())
@@ -111,6 +112,13 @@ frame:SetScript("OnEvent", function(self, event, message, ...)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
         addon.invalidateWindow()
         return addon.checkRun()
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        local success = ...
+        if addon.weeklyItemLoaded(message) and success then
+            addon.changed(addon.identity())
+            addon.invalidateWindow()
+        end
+        return
     elseif event == "PLAYER_LOGOUT" then
         local run = addon.currentRun(RollGodDB)
         if run and not run.outside then run.seen = now() end

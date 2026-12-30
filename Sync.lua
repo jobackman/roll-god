@@ -361,7 +361,7 @@ function addon.receive(channelPrefix, text, channel, sender)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
     end
-    if type(text) == "string" and text:match("^P[1234]:") then
+    if type(text) == "string" and text:match("^P[12345]:") then
         local peers = RollGodDB.peers[active.key]
         if addon.acceptWeeklyScore(peers and peers[name], text, now) then
             addon.observeWeeklyScore(active, name, peers[name], now)

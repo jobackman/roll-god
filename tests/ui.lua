@@ -436,9 +436,11 @@ test("overview distinguishes vacant, earned and shared crowns", function()
                 local outcome = ("C2:%d:%d"):format(day, count) .. ((":%d:%d"):format(wins, losses)):rep(3)
                 frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", outcome, "GUILD", sender)
                 local reset = math.floor((GetServerTime() + C_DateAndTime.GetSecondsUntilWeeklyReset() - 604800)/60)
-                local p = ("P4:%d:%d:%d:0:0:%d:%d:%d:%d:0:0:0:0:0:0:%d:%d:%d:0:0"):format(
+                local p = ("P5:%d:%d:%d:0:0:%d:%d:%d:%d:0:0:0:0:0:0:%d:%d:%d:0:0"):format(
                     day, count, reset, wins, wins+losses, 70*(wins+losses), losses, wins, losses == 0 and wins or 0, losses)
-                if losses == 5 then p = p:gsub(":0:0$", ":0:9") end
+                local cost = losses == 5 and 8 or 5
+                if losses == 5 then p = p:gsub(":0:0$", ":0:10") end
+                p = p .. (":%d:%d:0"):format(wins*25, losses*cost)
                 frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", p, "GUILD", sender)
             end
             openOverview()

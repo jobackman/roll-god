@@ -48,7 +48,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assert(first.tint:IsShown() and not second.tint:IsShown() and preview.entries[3].tint:IsShown())
         assert(not second.badge:IsShown())
         preview.entries[1]:Click()
-        assert(preview.detail:IsVisible() and preview.headline:GetText():find("-14.8 weekly points", 1, true))
+        assert(preview.detail:IsVisible() and preview.headline:GetText():find("-13.6 weekly points", 1, true))
         assert(preview.detail.subtitle:GetText():find("The Cursed", 1, true))
         local detail = preview.detail
         detail.scroll:SetVerticalScroll(detail.scroll:GetVerticalScrollRange())

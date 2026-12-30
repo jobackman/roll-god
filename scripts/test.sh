@@ -5,6 +5,7 @@ lua5.1 spec/storage.lua
 lua5.1 spec/fame.lua
 lua5.1 spec/stats.lua
 lua5.1 spec/weekly-score.lua
+lua5.1 scripts/simulate-scores.lua 20 42 > /dev/null
 lua5.1 spec/luck.lua
 lua5.1 spec/award-rules.lua
 lua5.1 spec/contests.lua

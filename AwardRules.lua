@@ -45,7 +45,8 @@ catalog.titles = {
         end},
     {id = "lootCursed", title = "The Cursed", icon = art .. "WeeklyCurse", minimum = 3,
         weeklyDescription = "Lowest qualifying weekly score",
-        weeklyTip = "Lowest negative score with at least 5 scored contests. Equal scores share the curse.",
+        weeklyTip = ("Lowest negative score with at least %d scored contests. Equal scores share the curse."):format(
+            addon and addon.weeklyRules and addon.weeklyRules.cursedMinimum or 5),
         description = "Most contested Need losses on Rare+ loot",
         requirement = "Lose at least %d confirmed contested Need rolls on Rare or better loot. Most losses wins; equal loss totals share it. Wins don't cancel losses.",
         measure = function(row)

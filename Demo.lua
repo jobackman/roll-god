@@ -71,7 +71,7 @@ local function build(mode)
                 if period == "week" then
                     -- Synthetic score reports let the standings show a spread, even offline.
                     local drought = i == 6 and 8 or i == 8 and 5 or i % 4
-                    local raidWins = not small and contender and 2 or 0
+                    local raidWins = not small and contender and (mode == "tie" and 5 or 2) or 0
                     local dungeonWins = not small and not contender and i % 2 or 0
                     local blueWins = not small and i ~= 6 and i ~= 14 and i % 4 or 0
                     if i ~= 15 then
@@ -87,11 +87,11 @@ local function build(mode)
                         local contests, remaining = {}, sample-wins
                         for n = 1, wins+1 do
                             local batch = math.min(remaining, drought)
-                            for k = 1, batch do contests[#contests+1] = {} end
+                            for k = 1, batch do contests[#contests+1] = {base=3, field=3} end
                             remaining = remaining-batch
                             if n <= wins then
-                                contests[#contests+1] = {win=n <= raidWins and "raid"
-                                    or n <= raidWins+dungeonWins and "dungeon" or "blue"}
+                                contests[#contests+1] = {win=true, field=mode == "tie" and contender and 12 or 4,
+                                    base=n <= raidWins and 8 or n <= raidWins+dungeonWins and 6 or 3}
                             end
                         end
                         addon.weeklyStreaks(peer.scorePreview, contests)
@@ -158,7 +158,7 @@ local function build(mode)
                 instance = run.name, instanceType = instanceType, instanceID = map,
                 players = players, handle = i*100+k, outcome = won and "win" or "loss", competitors = field,
                 winning = won and v or v+gap, runner = won and v-gap or 0, tied = gap == 0,
-                at = start + k*60, item = link})
+                at = start + k*60, item = link, itemLevel=raid and 75 or 55})
         end
         if i == 1 then
             addon.record(db, key, {kind = "Greed", value = 85, at = finish-8, handle = 190,
@@ -177,7 +177,7 @@ local function build(mode)
                 local win = k == 4
                 if k == 3 then roll.value = 95 end
                 if win then roll.value = 84 end
-                roll.rollOff = {source="Gargul", item=items[k], field=4+k*2, best=win and 73 or 96,
+                roll.rollOff = {source="Gargul", item=items[k], field=4+k*2, scoreField=4+k*2, itemLevel=75, best=win and 73 or 96,
                     contested=true, contestedWin=win, crown=win and 1 or 2, winner=win and player or names[5], scorePool=k == 3 and "SR" or "MS"}
             end
             addon.record(db,key,roll)

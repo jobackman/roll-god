@@ -79,7 +79,7 @@ function addon.seedWeeklyCelebrations(state, now)
     end
 end
 
--- Keep the previous score across the gap between a base snapshot and P4.
+-- Keep the previous score across the gap between a base snapshot and P5.
 -- Scores can fall as well as rise, so a high-water mark cannot deduplicate them.
 local function changedScore(state, name, score, now)
     titleWeek(state, now)
@@ -92,7 +92,7 @@ end
 
 function addon.observeWeeklyScore(state, name, peer, now)
     local s = peer.scorePreview
-    if not s.favor then return end
+    if not s.loot then return end
     local change = changedScore(state, name, addon.weeklyScore(s), now)
     if change then
         change.revision = peer.revision
@@ -151,7 +151,7 @@ function addon.receiveWeeklyCelebration(state, sender, text, now)
     local peer = (RollGodDB.peers[state.key] or {})[sender]
     if not change or change.at < now-lifetime or change.revision ~= tonumber(rev)
         or change.score.total ~= tonumber(total) or not peer or peer.revision ~= change.revision
-        or not addon.currentLockout(peer, state.titleWeek) or not peer.scorePreview or not peer.scorePreview.favor
+        or not addon.currentLockout(peer, state.titleWeek) or not peer.scorePreview or not peer.scorePreview.loot
         or (RollGodAccountDB[state.key] or {})[sender] then return end
     if handoffs(sender, change, now, {tonumber(crown), tonumber(curse)}) then
         state.pendingTitles[sender] = nil
