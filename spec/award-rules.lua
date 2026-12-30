@@ -34,7 +34,10 @@ local peasant = rules.byID.lootCursed
 row.crown, row.wins, row.losses = {}, 10, 2
 assert(not rules.score(peasant, "week", row))
 row.losses = 3
-assert(rules.score(peasant, "week", row) == 3)
-assert(rules.tip(peasant, "week"):find("at least 3", 1, true))
+assert(rules.score(peasant, "all", row) == 3)
+assert(not rules.score(peasant, "week", row))
+row.weeklyScore = {peasant=true, total=-51}
+assert(rules.score(peasant, "week", row) == 51)
+assert(rules.tip(peasant, "week"):find("at least 5", 1, true))
 
 print("Standalone guild award catalog checks passed")

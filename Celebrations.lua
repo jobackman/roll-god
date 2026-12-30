@@ -13,8 +13,8 @@ local media = "Interface\\AddOns\\RollGod\\media\\"
 local feather = media .. "CelebrationFeather"
 local weeklyReveal = .76
 local weekly = {
-    rollGod = {texture = "WeeklyCrown", intro = "is crowned", announcement = "The crown belongs to %s.", result = "win", plural = "wins"},
-    rollPeasant = {texture = "WeeklyCurse", intro = "is now", announcement = "The curse has claimed %s.", result = "loss", plural = "losses"},
+    rollGod = {texture = "WeeklyCrown", intro = "is crowned", announcement = "The crown belongs to %s."},
+    rollPeasant = {texture = "WeeklyCurse", intro = "is now", announcement = "The curse has claimed %s."},
 }
 local needDice = "Interface\\Buttons\\UI-GroupLoot-Dice-Up"
 local styles = {
@@ -406,10 +406,6 @@ local function animate(f, elapsed)
     end
 end
 
-local function weeklyDetail(data, award)
-    return ("%d %s this week"):format(data.count, data.count == 1 and award.result or award.plural)
-end
-
 show = function(data)
     local kind, item = data.kind, data.item
     local style, award = styles[kind], weekly[kind]
@@ -488,7 +484,7 @@ show = function(data)
             ("Tied at %d %s for "):format(value, method)
         f.subtitle:SetText(intro .. item)
     elseif award then
-        f.subtitle:SetText(weeklyDetail(data, award))
+        f.subtitle:SetText(addon.scoreRecord(data.score))
     elseif guildOne then
         f.subtitle:SetText(("%s %s  •  rolled 1"):format(data.rollOff and "Roll-off for" or "Needed on", item))
     else
@@ -537,7 +533,7 @@ function addon.announceCelebration(data)
     local subject, summary, award = data.roller, nil, weekly[kind]
     if award then
         subject = award.announcement:format(data.roller)
-        summary = weeklyDetail(data, award)
+        summary = addon.scoreRecord(data.score)
     elseif kind == "one" or kind == "guildOne" or kind == "hundred" then
         if kind == "one" then subject = styles.one[1] .. " — " .. subject end
         if kind == "guildOne" then subject = pressF .. " for " .. subject .. " —" end

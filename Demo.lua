@@ -67,7 +67,7 @@ local function build(mode)
                 peer[period] = {Need = {count = needs, sum = needs*avg},
                     Greed = {count = count-needs, sum = (count-needs)*greed}}
                 if period == "week" then
-                    -- Synthetic score reports let the preview show a spread, even offline.
+                    -- Synthetic score reports let the standings show a spread, even offline.
                     local drought = i == 6 and 8 or i == 8 and 5 or i % 4
                     local raidWins = not small and contender and 2 or 0
                     local dungeonWins = not small and not contender and i % 2 or 0
@@ -93,6 +93,7 @@ local function build(mode)
                             end
                         end
                         addon.weeklyStreaks(peer.scorePreview, contests)
+                        if mode == "tie" and i == 2 then peer.scorePreview = db.peers[key][names[1]].scorePreview end
                     end
                     local tied = losses > 0 and i == 3
                     local low = i == 2 and wins > 0
@@ -203,9 +204,9 @@ local function build(mode)
         for i=12,1,-1 do
             local at = now-i*7*86400
             local winner = ({1, 2, 1, 1, 1, 5, 2, 3, 5, 5, 1, 3})[i]
-            local rows = {{name=names[winner], crown=true, wins=5+i%4, losses=0},
-                {name=names[6+i%4], crown=true, losses=4, wins=0}}
-            if i == 2 then rows[3] = {name=names[3], crown=true, wins=7, losses=0} end
+            local rows = {{name=names[winner], weeklyScore={crown=true, total=70}},
+                {name=names[6+i%4], weeklyScore={peasant=true, total=-40}}}
+            if i == 2 then rows[3] = {name=names[3], weeklyScore={crown=true, total=70}} end
             addon.noteChampions(db, key, at, rows)
         end
     end

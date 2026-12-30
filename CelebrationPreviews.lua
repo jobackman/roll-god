@@ -20,11 +20,12 @@ function addon.buildCelebrationPreviews(f, content, label, button, divider, y)
         end)
         x = x + width + 6
     end
-    local titles = {{"rollGod", "Roll God", "Johan", 7}, {"rollPeasant", "The Cursed", "Mira Stormhand", 12}}
+    local titles = {{"rollGod", "Roll God", "Johan", {total=246, wins=5, losses=2}},
+        {"rollPeasant", "The Cursed", "Mira Stormhand", {total=-123, wins=1, losses=8}}}
     for i, preview in ipairs(titles) do
-        local kind, text, player, count = unpack(preview)
+        local kind, text, player, score = unpack(preview)
         f.previews[kind] = button(content, text, 24 + (i-1)*131, y+102, 125, function()
-            addon.announceCelebration({kind = kind, roller = player, count = count, preview = true})
+            addon.announceCelebration({kind = kind, roller = player, score = score, preview = true})
         end)
     end
     f:HookScript("OnHide", function()

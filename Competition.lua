@@ -274,6 +274,7 @@ local crown = awardRules.byID.rollGod
 addon.crownRule = awardRules.tip(crown)
 
 function addon.crownStatus(row)
+    if row.weekly then return row.scoreDetail or "No weekly score report" end
     if not row.crown then return "No crown report" end
     if row.wins + row.losses == 0 then return "No confirmed eligible contests" end
     return ("%d %s  •  %d %s"):format(row.wins, row.wins == 1 and "win" or "wins",
@@ -318,7 +319,7 @@ function addon.guildAwards(rows, localQuality, scope)
             table.sort(best.winners, function(a, b) return a.name < b.name end)
             earned[#earned+1] = {
                 id = id, title = award.title, icon = award.icon, category = award.category,
-                description = award.description, tip = awardRules.tip(award, scope), winners = best.winners,
+                description = scope == "week" and award.weeklyDescription or award.description, tip = awardRules.tip(award, scope), winners = best.winners,
             }
         end
     end
@@ -407,9 +408,20 @@ function addon.standings(db, key, player, roster, scope, now, alts)
         if not (alts and alts[name]) then addReport(name, peer) end
     end
     for name, peer in pairs(alts or {}) do addReport(name, peer) end
+    for _, row in ipairs(rows) do
+        row.weekly = scope == "week"
+        if row.weekly then
+            local s = row.scorePreview
+            local score = s and s.favor and addon.weeklyScore(s)
+            row.weeklyScore = score
+            row.scoreDetail = score and addon.scoreRecord(score)
+            row.qualified = score and score.crown or false
+        end
+        row.rankValue = row.weekly and (row.weeklyScore and row.weeklyScore.total or 0) or row.wins
+    end
     table.sort(rows, function(a, b)
         if a.qualified ~= b.qualified then return a.qualified end
-        if a.wins ~= b.wins then return a.wins > b.wins end
+        if a.rankValue ~= b.rankValue then return a.rankValue > b.rankValue end
         if a.count ~= b.count then return a.count > b.count end
         return a.name < b.name
     end)
@@ -417,7 +429,7 @@ function addon.standings(db, key, player, roster, scope, now, alts)
     for i, row in ipairs(rows) do
         if not row.qualified then break end
         local previous = rows[i-1]
-        if previous and previous.wins == row.wins then
+        if previous and previous.rankValue == row.rankValue then
             row.rank = previous.rank
             row.tied, previous.tied = true, true
         else

@@ -79,14 +79,16 @@ assert(seen.crowd.field == 5 and seen.landslide.score == 1 and seen.hair.field =
 witnessed(now+3, 10, '9220', 2)
 assert(seen.landslide.score == 72 and seen.landslide.previous.score == 1)
 
-local rows = {{name='Bob', crown=true, wins=1, losses=2}, {name='Ada', crown=true, wins=1, losses=3}}
+local rows = {{name='Bob', weeklyScore={crown=true,total=40}},
+    {name='Ada', weeklyScore={crown=true,total=40}},
+    {name='Cy', weeklyScore={peasant=true,total=-30}}}
 local function week(n) addon.noteChampions(db, 'g', now-n*7*day, rows) end
 week(4); week(2); week(2)
 local weeks = db.champions.g
 assert(#weeks == 2 and table.concat(weeks[1].rollGod, ',') == 'Ada,Bob' and #weeks[1].lootCursed == 1)
 local crowns, reign = addon.championLeaders(weeks, now)
 assert(crowns.score == 2 and crowns.tip == 'Ada, Bob' and reign.score == 1)
-rows[1].wins = 2
+rows[1].weeklyScore.total = 41
 week(1); week(0)
 crowns, reign = addon.championLeaders(weeks, now)
 assert(crowns.name == 'Bob' and crowns.score == 3 and reign.score == 2)

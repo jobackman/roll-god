@@ -264,7 +264,7 @@ local columns = {
     {555, 79, "streak", "Streak", "wins", "Wins"},
 }
 local tips = {
-    score = "Experimental weekly score. Click to switch between highest and lowest. A * marks a provisional score. Positive scores need a contested win; negative scores need five eligible contests.",
+    score = "Weekly title score. Click to switch between highest and lowest. A * marks a provisional score. Positive scores need a contested win; negative scores need five eligible contests.",
     need = "Average of recorded Need dice, including rolls that don't count toward the score.",
     greed = "Average of recorded Greed dice. Greed does not affect the weekly score.",
     ms = "Average on verified contested endgame Rare+ main-spec roll-offs.",
@@ -273,7 +273,7 @@ local tips = {
     wins = addon.crownRule,
 }
 
-local function previewTitle(entry)
+local function weeklyTitle(entry)
     local id = entry.crown and "rollGod" or entry.peasant and "lootCursed"
     if id then return addon.awardRules.byID[id] end
 end
@@ -381,7 +381,7 @@ local function buildPlayerDetail(detail, panel, label, divider)
         name:SetText(className(key, r.name))
         source:SetText(report(r))
         if not score then s = nil end
-        local award = previewTitle(entry)
+        local award = weeklyTitle(entry)
         local cold = v.score and v.score < 0
         if cold then
             sheen:SetVertexColor(.17, .10, .29)
@@ -393,8 +393,8 @@ local function buildPlayerDetail(detail, panel, label, divider)
         headline:SetText(not weekly and "Loot average" or not s and "No score report"
             or not v.score and "Unranked this week" or signed(v.score) .. " weekly points")
         subtitle:SetText(not weekly and averageText(v.average)
-            or award and ("|T%s:18:18|t %s (preview)"):format(award.icon, award.title)
-            or v.score and not score.ranked and "Provisional" or "Weekly preview")
+            or award and ("|T%s:18:18|t %s"):format(award.icon, award.title)
+            or v.score and not score.ranked and "Provisional" or "Weekly score")
         heading:SetText(weekly and "Score breakdown" or "Loot rolls")
         unit:SetText(weekly and "Points" or "Rolls")
         favorNote:SetText(score and ("Divine Favor: |cffffd159%s|r   •   Best win streak: %d"):format(signed(s.favor), s.bestWin) or "")
@@ -407,7 +407,7 @@ local function buildPlayerDetail(detail, panel, label, divider)
                 ("%d × −0.5   •   The Curse: |cffd3a6ff%s|r   •   Worst streak: %d"):format(score.losses, signed(-s.curse), s.drought) or "")
             status:SetText(not s and "Waiting for a streak-enabled weekly report."
                 or not score.ranked and "Roll God: positive with a contested win   •   The Cursed: negative with 5 contests"
-                or "Weekly preview only  •  Live titles and Hall of Fame are unchanged.")
+                or "Equal qualifying scores share a title.")
             eligibility:SetText(s and ("Current streak: %s   •   Solo epics: %d raid × 2 and %d dungeon × 1.5   •   Only contests affect streaks."):format(streakText(v.streak), s.soloRaid or 0, s.soloDungeon or 0) or "")
         else
             part(1, "Total", r.count, "Recorded loot rolls")
@@ -497,11 +497,11 @@ local function buildStandings(view, panel, label, button, divider, refresh)
         local r, score, info = e.row, e.score, e.values
         b.player, b.tip = r.name, r.name .. "\n" .. report(r)
         b.playerMark:SetShown(r.isPlayer)
-        local award = previewTitle(e)
+        local award = weeklyTitle(e)
         b.badge:SetShown(award ~= nil)
         if award then
             b.badge:SetTexture(award.icon)
-            b.tip = b.tip .. "\n" .. award.title .. " (preview)"
+            b.tip = b.tip .. "\n" .. award.title
         end
         local glow = e.glow
         b.tint:SetShown(glow ~= nil)
@@ -558,7 +558,7 @@ local function buildStandings(view, panel, label, button, divider, refresh)
         coverage:SetText(weekly and ("%d / %d score reports  •  %s"):format(reports, #rows,
             low and (signed(low) .. " to " .. signed(high) .. " ranked") or "No ranked scores") or #rows .. " reporting")
         hint:SetText(#rows == 0 and "Join a guild or wait for the guild roster."
-            or weekly and "Weekly score preview  •  * Provisional  •  Click a player for the math"
+            or weekly and "Weekly score  •  * Provisional  •  Click a player for the math"
             or "Weekly scores are under This Week  •  Click a player for details")
         if #rows > 0 and not sharing then hint:SetText(hint:GetText() .. "  •  Sync off") end
         for i, c in ipairs(columns) do

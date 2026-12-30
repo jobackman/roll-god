@@ -167,8 +167,8 @@ test("settings previews add local replays without recording or sharing", functio
         RollGodDB.records = records
         window:Show()
         RollGodDB.records = trap
-        for _, title in ipairs({{"rollGod", "ROLL GOD", "The crown belongs to Johan.", "7 wins", "WeeklyCrown", "Johan", "is crowned"},
-            {"rollPeasant", "THE CURSED", "The curse has claimed Mira Stormhand.", "12 losses", "WeeklyCurse", "Mira Stormhand", "is now"}}) do
+        for _, title in ipairs({{"rollGod", "ROLL GOD", "The crown belongs to Johan.", "+24.6 points • 5 wins, 2 losses", "WeeklyCrown", "Johan", "is crowned"},
+            {"rollPeasant", "THE CURSED", "The curse has claimed Mira Stormhand.", "-12.3 points • 1 win, 8 losses", "WeeklyCurse", "Mira Stormhand", "is now"}}) do
             settings.previews[title[1]]:Click()
             assert(f:IsShown() and f.preview and f.emblem:IsShown())
             assertEquals(title[6], f.title:GetText())
@@ -184,11 +184,11 @@ test("settings previews add local replays without recording or sharing", functio
             tick(f, 1.4)
             assertEquals(1, f.headline:GetAlpha())
             assertEquals(1, f.titleRole:GetAlpha())
-            assertEquals(title[4] .. " this week", f.subtitle:GetText())
+            assertEquals(title[4], f.subtitle:GetText())
             assert(not f.itemButton:IsShown())
             count = count + 1
             assertEquals(count, #messages)
-            assert(messages[count]:find(title[3], 1, true) and not messages[count]:find("|Hitem:"))
+            assert(messages[count]:find(title[3] .. " " .. title[4], 1, true) and not messages[count]:find("|Hitem:"))
             local replayText, token = messages[count]:match("(|H(addon:RollGod:celebration:%d+)|h%[Replay%]|h)")
             f:Hide()
             SetItemRef(token, replayText, "LeftButton", DEFAULT_CHAT_FRAME)

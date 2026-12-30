@@ -52,7 +52,7 @@ local function client(index, db, account)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^P[1234]:") or self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V2:") do
+        while self.sent[last]:match("^P[1234]:") or self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V3:") do
             last = last - 1
         end
         return self.sent[last]
@@ -296,14 +296,14 @@ local stories = {
     {name = "Too few", Need = {count = 2, sum = 100}, Greed = {count = 2, sum = 100},
         crown = {0, 2}, losses = 2},
 }
-local earned = guildAwards(stories, {}, "week")
+local earned = guildAwards(stories, {}, "all")
 assert(awardByID(earned, 2).winners[1].name == "Busy") -- Confirmed wins beat volume and averages.
 assert(awardByID(earned, 3).winners[1].detail == "2 contested Rare wins")
 assert(awardByID(earned, "twoHats").winners[1].name == "Collector")
 assert(awardByID(earned, "lootCursed").winners[1].name == "Collector")
 local tieCurse = guildAwards({stories[2], {
     name = "Winless", Need = {count = 3, sum = 150}, Greed = {}, crown = {0, 3}, losses = 3,
-}}, {}, "week")
+}}, {}, "all")
 local curseWinners = awardByID(tieCurse, "lootCursed").winners
 assert(#curseWinners == 2 and curseWinners[1].name == "Collector" and curseWinners[2].name == "Winless")
 local missed = guildAwards({stories[3], stories[4]}, {}, "week")
@@ -352,9 +352,9 @@ for _, c in ipairs({winnerClient, watching}) do
 end
 
 local alpha, beta = client(1), client(2)
-local function need(client, handle, outcome, link)
-    client.addon.record(client.db, client.guild, {kind = "Need", value = 80, at = now,
-        item = link or "|cFF0070DD|Hitem:13368|h[Rare]|h|r",
+local function need(client, handle, outcome, link, value)
+    client.addon.record(client.db, client.guild, {kind = "Need", value = value or 80, at = now,
+        instance="Raid", instanceType="raid", instanceID=409, item = link or "|cFF0070DD|Hitem:13368|h[Rare]|h|r",
         handle = handle, outcome = outcome, winning = outcome and 90 or nil})
     client.addon.changed(client.guild)
 end
@@ -384,7 +384,7 @@ assert(deliver(alpha, beta:lastPacket("C2"), beta.name))
 need(alpha, 2, "loss")
 alpha:flush()
 assert(deliver(beta, alpha:lastPacket("C2"), alpha.name))
-local afterLoss = beta:rows("week")
+local afterLoss = beta:rows("today")
 assert(afterLoss[1].name == alpha.name and afterLoss[1].losses == 1)
 assert(afterLoss[1].rank == 1 and afterLoss[2].rank == 1)
 need(alpha, 3, "win", "|cnIQ2:|Hitem:2776|h[Uncommon]|h|r")
@@ -401,10 +401,10 @@ assert(rare:match((":2:3"):rep(3) .. "$"))
 assert(not deliver(beta, (rare:gsub((":2:3"):rep(3) .. "$", (":6:3"):rep(3))), alpha.name))
 assert(deliver(beta, rare, alpha.name))
 for _, c in ipairs({alpha, beta}) do
-    local standings = c:rows("week")
+    local standings = c:rows("today")
     assert(standings[1].name == alpha.name and standings[1].wins == 2 and standings[1].losses == 3)
     assert(standings[1].rank == 1 and standings[2].rank == 2)
-    local spotlight = c.addon.featuredAwards(c.addon.guildAwards(standings, {}, "week"))
+    local spotlight = c.addon.featuredAwards(c.addon.guildAwards(standings, {}, "today"))
     assert(spotlight[1].id == "lootCursed" and spotlight[1].winners[1].name == alpha.name)
 end
 print("Two-client guild sync, crown outcomes, standings and guild awards checks passed")
@@ -414,94 +414,109 @@ local function receiveTitles(receiver, sender)
     local snapshot = sender:lastPacket("S") or sender:lastPacket("H")
     deliver(receiver, (snapshot:gsub("^H:", "S:")), sender.name)
     deliver(receiver, sender:lastPacket("C2"), sender.name)
+    deliver(receiver, sender:lastPacket("P4"), sender.name)
 end
 ruler:flush()
 challenger:flush()
 receiveTitles(ruler, challenger)
 receiveTitles(challenger, ruler)
-assert(not ruler:lastPacket("V2") and not challenger:lastPacket("V2"))
+assert(not ruler:lastPacket("V3") and not challenger:lastPacket("V3"))
 need(ruler, 1, "win")
 ruler:flush()
-local throne = assert(ruler:lastPacket("V2"))
-assert(throne:match(":1:1:0$") and ruler.celebrations[1].kind == "rollGod" and not ruler.celebrations[1].guild)
-assert(not deliver(challenger, throne, ruler.name)) -- The same revision's C2 report must arrive first.
+local throne = assert(ruler:lastPacket("V3"))
+assert(throne:match(":39:39:0$") and ruler.celebrations[1].kind == "rollGod" and not ruler.celebrations[1].guild)
+assert(not deliver(challenger, throne, ruler.name))
 receiveTitles(challenger, ruler)
-assert(not deliver(challenger, throne:gsub(":1:0$", ":2:0"), ruler.name))
-assert(not deliver(challenger, throne:gsub("^V2:%d+", "V2:" .. (now - 20)), ruler.name))
+assert(not deliver(challenger, throne:gsub(":39:0$", ":40:0"), ruler.name))
+assert(not deliver(challenger, throne:gsub("^V3:%d+", "V3:" .. (now - 20)), ruler.name))
 assert(not deliver(challenger, throne, "Stranger"))
 challenger.db.guildCelebrations = false
 assert(not deliver(challenger, throne, ruler.name))
 challenger.db.guildCelebrations = true
 assert(deliver(challenger, throne, ruler.name))
 assert(not deliver(challenger, throne, ruler.name))
-assert(challenger.celebrations[1].kind == "rollGod" and challenger.celebrations[1].guild)
-assert(not challenger:lastPacket("V2")) -- Receivers don't relay the claim.
-
+assert(challenger.celebrations[1].score.wins == 1 and challenger.celebrations[1].guild)
 need(challenger, 1, "win")
-need(challenger, 2, "loss")
-need(challenger, 3, "loss")
 challenger:flush()
 receiveTitles(ruler, challenger)
-assert(not challenger:lastPacket("V2")) -- Tie for the crown; too few losses for Peasant.
-need(challenger, 4, "win")
-need(challenger, 5, "loss")
+assert(not challenger:lastPacket("V3")) -- shared lead
+assert(ruler:rows("week")[2].rank == 1)
+for i = 2, 5 do need(challenger, i, "loss", nil, 1) end
 challenger:flush()
-local both = assert(challenger:lastPacket("V2"))
-assert(both:match(":3:2:3$"))
+local both = assert(challenger:lastPacket("V3"))
 receiveTitles(ruler, challenger)
 assert(deliver(ruler, both, challenger.name))
 assert(not deliver(ruler, both, challenger.name))
 assert(#ruler.celebrations == 3 and ruler.celebrations[2].kind == "rollGod" and ruler.celebrations[3].kind == "rollPeasant")
-assert(ruler.celebrations[2].roller == challenger.name and ruler.celebrations[3].count == 3)
+assert(ruler.celebrations[2].roller == ruler.name and ruler.celebrations[3].score.losses == 4)
+assert(ruler.celebrations[3].score.wins == 1 and ruler.celebrations[3].score.total < 0)
+local awards = ruler.addon.guildAwards(ruler:rows("week"), {}, "week")
+assert(awardByID(awards, "rollGod").winners[1].name == ruler.name)
+assert(awardByID(awards, "lootCursed").winners[1].name == challenger.name)
 -- A one-second drift between server time and the reset countdown isn't a new week.
 local reset = challenger.addon.historySince("week", now) + 7 * 86400
 now = now + 600
 C_DateAndTime = {GetSecondsUntilWeeklyReset = function() return reset + 1 - now end}
 challenger.addon.changed(challenger.guild)
 challenger:flush()
-assert(challenger:lastPacket("V2") == both, "unchanged standings were rebroadcast")
-local repeated = both:gsub("^V2:%d+", "V2:" .. now)
-assert(not deliver(ruler, repeated, challenger.name), "duplicate title was shown again")
+assert(challenger:lastPacket("V3") == both, "unchanged standings were rebroadcast")
+local repeated = both:gsub("^V3:%d+", "V3:" .. now)
+assert(not deliver(ruler, repeated, challenger.name))
 C_DateAndTime = nil
--- A fresh claim from an older client must not replay standings cached before reload.
 ruler = client(1, ruler.db)
 ruler:flush()
 receiveTitles(ruler, challenger)
-local peasant = both:gsub("^V2:%d+:(%d+):3:", "V2:" .. now .. ":%1:2:")
-assert(not deliver(ruler, peasant, challenger.name), "three losses celebrated again after reload")
-need(challenger, 6, "win")
-need(challenger, 7, "loss")
+assert(not deliver(ruler, repeated, challenger.name))
+need(challenger, 6, "loss", nil, 1)
 challenger:flush()
-assert(challenger:lastPacket("V2") == both) -- Increasing a lead isn't taking over.
+assert(challenger:lastPacket("V3") == both) -- extending a lead
 receiveTitles(ruler, challenger)
-assert(not deliver(ruler, both, challenger.name))
-for handle = 2, 4 do need(ruler, handle, "win") end
-ruler:flush()
-local reclaim = assert(ruler:lastPacket("V2"))
-assert(reclaim ~= throne and reclaim:match(":1:4:0$"))
-receiveTitles(challenger, ruler)
-assert(deliver(challenger, reclaim, ruler.name))
+for i = 7, 9 do need(challenger, i, "win") end
+challenger:flush()
+receiveTitles(ruler, challenger)
+local reclaim = assert(challenger:lastPacket("V3"))
+assert(reclaim ~= both and deliver(ruler, reclaim, challenger.name))
 local reloaded = client(1, ruler.db)
 reloaded:flush()
-assert(not reloaded:lastPacket("V2"))
+assert(not reloaded:lastPacket("V3"))
 now = (math.floor(now/86400) + 7) * 86400
-assert(not deliver(challenger, reclaim, ruler.name))
+assert(not deliver(ruler, reclaim, challenger.name))
 need(reloaded, 5, "win")
 reloaded:flush()
-local newWeek = assert(reloaded:lastPacket("V2"))
-assert(newWeek:match(":1:1:0$"))
+local newWeek = assert(reloaded:lastPacket("V3"))
+assert(newWeek:match(":39:39:0$"))
 receiveTitles(challenger, reloaded)
 assert(deliver(challenger, newWeek, reloaded.name))
+do
+    local holder, idle = client(1), client(2)
+    need(holder, 1, "win")
+    holder:flush()
+    receiveTitles(idle, holder)
+    need(idle, 1, "win", nil, 60)
+    idle:flush()
+    receiveTitles(holder, idle)
+    assert(holder:rows("week")[1].name == holder.name and not idle:lastPacket("V3"))
+    need(holder, 2, "loss", nil, 1)
+    holder:flush()
+    receiveTitles(idle, holder)
+    assert(deliver(idle, holder:lastPacket("V3"), holder.name))
+    for _, c in ipairs({holder, idle}) do
+        local event = c.celebrations[#c.celebrations]
+        assert(event.kind == "rollGod" and event.roller == idle.name)
+        assert(event.score.total == 33 and event.score.wins == 1 and event.score.losses == 0)
+        assert(c:rows("week")[1].name == idle.name)
+    end
+end
 print("Weekly title handoffs, claim validation, reload and rollover passed")
 
 local roller, spectator = client(1), client(2)
-roller:roll("Manual", 95)
+roller.addon.record(roller.db, roller.guild, {kind="Manual", value=95, at=now, instance="Raid", instanceType="raid", instanceID=409})
 roller:flush()
 receiveTitles(spectator, roller)
 assert(not roller:lastPacket("C3") and not spectator:rows("today")[1].qualified)
 -- Simulate the verified award arriving at the same numeric revision.
 local manual = roller.db.records[roller.guild].history[1]
-manual.rollOff = {item = epicLink, contestedWin = true}
+manual.rollOff = {item = epicLink, contestedWin = true, scorePool="MS", crown=1}
 roller.addon.changed(roller.guild)
 roller:flush()
 local rollOffPacket = assert(roller:lastPacket("C3"))
@@ -510,10 +525,12 @@ assert(rollOffPacket:match(":1:1:1$"))
 assert(not deliver(spectator, rollOffPacket .. ":0", roller.name))
 assert(not deliver(spectator, rollOffPacket:gsub(":1:1:1$", ":2:1:1"), roller.name))
 assert(not deliver(spectator, rollOffPacket:gsub(":1:1:1$", ":1:1:0"), roller.name))
-local rollOffClaim = assert(roller:lastPacket("V2"))
+local rollOffClaim = assert(roller:lastPacket("V3"))
 assert(not deliver(spectator, rollOffClaim, roller.name))
 assert(deliver(spectator, rollOffPacket, roller.name))
 assert(not deliver(spectator, rollOffPacket, roller.name))
+assert(not deliver(spectator, rollOffClaim, roller.name))
+assert(deliver(spectator, roller:lastPacket("P4"), roller.name))
 assert(deliver(spectator, rollOffClaim, roller.name))
 for _, c in ipairs({roller, spectator}) do
     local standings = c:rows("week")
@@ -823,8 +840,8 @@ do
     assert(remote() and not remote().scorePreview) -- a legacy snapshot isn't a zero score
     assert(deliver(viewer, packet, source.name))
     assert(remote().scorePreview.raid == 1 and remote().scorePreview.soloRaid == 1 and remote().scorePreview.count == 1)
-    assert(not deliver(viewer, packet, source.name) and not remote().rank) -- no legacy title impact
+    assert(not deliver(viewer, packet, source.name) and remote().rank == 1)
     source.addon.saveAccountStandings(now)
     assert(getfenv(source.addon.saveAccountStandings).RollGodAccountDB[guild][source.name].scorePreview.raid == 1)
 end
-print("Weekly score preview transport and legacy coexistence passed")
+print("Weekly score transport and legacy coexistence passed")

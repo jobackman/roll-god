@@ -63,91 +63,98 @@ function addon.receiveCelebration(recent, sender, text, now)
 end
 
 local titleKinds = {"rollGod", "rollPeasant"}
-local titles = addon.awardRules.byID
-local titleMinima = {titles.rollGod.minimum, titles.lootCursed.minimum}
-local titleBits = {1, 2}
-
 local function titleWeek(state, now)
     local start = addon.historySince("week", now)
-    -- Server time and the reset countdown are sampled separately. Keep both
-    -- send and receive history across small clock shifts or a backward jump.
     if not state.titleWeek or start > state.titleWeek + 60 then
-        state.titleWeek, state.publishedTitles, state.seenTitles = start, {0, 0}, {}
+        state.titleWeek, state.titleScores, state.pendingTitles = start, {}, {}
     end
     return start
 end
 
 function addon.seedWeeklyCelebrations(state, now)
     titleWeek(state, now)
-    -- Login, guild changes and re-enabling sharing are not new outcomes.
-    state.publishedTitles = addon.crownStats(RollGodDB.records[state.key], now, "week")
-    -- A reconnect loses the live deduplication cache. A fresh claim for a
-    -- score already in our saved standings isn't a new title handoff.
-    for name, peer in pairs(RollGodDB.peers[state.key] or {}) do
-        local counts = addon.currentLockout(peer, state.titleWeek) and addon.peerCrown(peer, "week")
-        if counts then
-            local seen = state.seenTitles[name] or {}
-            for i in ipairs(titleKinds) do seen[i] = math.max(seen[i] or 0, counts[i]) end
-            state.seenTitles[name] = seen
-        end
+    state.pendingTitles = {}
+    for _, row in ipairs(addon.guildRows("week", now)) do
+        state.titleScores[row.name] = row.weeklyScore
     end
 end
 
-local function weeklyRivals(state, except, now)
-    local best = except == state.player and {0, 0} or addon.crownStats(RollGodDB.records[state.key], now, "week")
-    for name, peer in pairs(RollGodDB.peers[state.key] or {}) do
-        if name ~= except and name ~= state.player and state.roster[name] and addon.currentLockout(peer, state.titleWeek) then
-            local counts = addon.peerCrown(peer, "week")
-            if counts then best[1], best[2] = math.max(best[1], counts[1]), math.max(best[2], counts[2]) end
-        end
-    end
-    return best
-end
-
-local function announceTitle(kind, player, count, guild)
-    addon.announceCelebration({kind = kind, roller = player, count = count, guild = guild})
-end
-
--- Only the character whose own result just took the sole lead can publish.
--- Other clients may see different standings until their guild cache catches up.
-function addon.weeklyCelebrationClaim(state, now, revision, counts)
+-- Keep the previous score across the gap between a base snapshot and P4.
+-- Scores can fall as well as rise, so a high-water mark cannot deduplicate them.
+local function changedScore(state, name, score, now)
     titleWeek(state, now)
-    local previous = state.publishedTitles
-    state.publishedTitles = counts
-    local rivals, mask = nil, 0
-    for i, kind in ipairs(titleKinds) do
-        if counts[i] >= titleMinima[i] and counts[i] > previous[i] then
-            rivals = rivals or weeklyRivals(state, state.player, now)
-            if counts[i] > rivals[i] and (previous[i] < titleMinima[i] or previous[i] <= rivals[i]) then
-                announceTitle(kind, state.player, counts[i], false)
-                mask = mask + titleBits[i]
-            end
+    local old = state.titleScores[name]
+    state.titleScores[name] = score
+    if not old or old.total ~= score.total or old.crown ~= score.crown or old.peasant ~= score.peasant then
+        return {old=old, score=score, at=now}
+    end
+end
+
+function addon.observeWeeklyScore(state, name, peer, now)
+    local s = peer.scorePreview
+    if not s.favor then return end
+    local change = changedScore(state, name, addon.weeklyScore(s), now)
+    if change then
+        change.revision = peer.revision
+        state.pendingTitles[name] = change
+    end
+end
+
+-- Compare the same roster before and after just the sender's change. A
+-- declining leader can hand the title to a guildmate who didn't roll.
+local function soleLeader(rows, rule, sender, score)
+    local best, leader
+    for _, row in ipairs(rows) do
+        local candidate = row
+        if row.name == sender then candidate = {weeklyScore=score} end
+        local value = addon.awardRules.score(rule, "week", candidate)
+        if value and (not best or value > best) then
+            best, leader = value, row
+        elseif value and value == best then
+            leader = nil
         end
     end
-    if mask > 0 then return ("V2:%d:%d:%d:%d:%d"):format(now, revision, mask, counts[1], counts[2]) end
+    return leader
+end
+
+local function handoffs(sender, change, now, expected)
+    local rows = addon.guildRows("week", now)
+    local totals = {0, 0}
+    local shown
+    for i, rule in ipairs(addon.guildTitles) do
+        local leader = soleLeader(rows, rule, sender, change.score)
+        if leader and leader ~= soleLeader(rows, rule, sender, change.old)
+            and (not expected or leader.weeklyScore.total == expected[i]) then
+            totals[i], shown = leader.weeklyScore.total, true
+            addon.announceCelebration({kind=titleKinds[i], roller=leader.name,
+                score=leader.weeklyScore, guild=expected ~= nil})
+        end
+    end
+    if shown then return totals end
+end
+
+function addon.weeklyCelebrationClaim(state, now, revision, components)
+    local change = changedScore(state, state.player, addon.weeklyScore(components), now)
+    if not change then return end
+    local totals = handoffs(state.player, change, now)
+    if totals then
+        return ("V3:%d:%d:%d:%d:%d"):format(now, revision, change.score.total, totals[1], totals[2])
+    end
 end
 
 function addon.receiveWeeklyCelebration(state, sender, text, now)
-    if RollGodDB.guildCelebrations == false or #text > 64 or sender:find("[|%c]") then return end
-    local at, revision, mask, wins, losses = text:match("^V2:(%d+):(%d+):([123]):(%d+):(%d+)$")
-    if not at then return end
-    at, revision, mask = tonumber(at), tonumber(revision), tonumber(mask)
-    if at < now - lifetime or at > now + 3 or at < titleWeek(state, now) then return end
+    if RollGodDB.guildCelebrations == false or #text > 80 or sender:find("[|%c]") then return end
+    local at, rev, total, crown, curse = text:match("^V3:(%d+):(%d+):(%-?%d+):(%d+):(%-?%d+)$")
+    at = tonumber(at)
+    if not at or at < now-lifetime or at > now+3 or at < titleWeek(state, now) then return end
+    local change = state.pendingTitles[sender]
     local peer = (RollGodDB.peers[state.key] or {})[sender]
-    local counts = addon.peerCrown(peer, "week")
-    if not counts or not addon.currentLockout(peer, state.titleWeek) or peer.revision ~= revision or peer.day ~= math.floor(now / 86400)
-        or counts[1] ~= tonumber(wins) or counts[2] ~= tonumber(losses) then return end
-
-    local rivals = weeklyRivals(state, sender, now)
-    local seen = state.seenTitles[sender] or {}
-    local shown
-    for i, kind in ipairs(titleKinds) do
-        if (mask == 3 or mask == titleBits[i]) and counts[i] >= titleMinima[i]
-            and counts[i] > rivals[i] and counts[i] > (seen[i] or 0) then
-            seen[i], shown = counts[i], true
-            announceTitle(kind, sender, counts[i], true)
-        end
+    if not change or change.at < now-lifetime or change.revision ~= tonumber(rev)
+        or change.score.total ~= tonumber(total) or not peer or peer.revision ~= change.revision
+        or not addon.currentLockout(peer, state.titleWeek) or not peer.scorePreview or not peer.scorePreview.favor
+        or (RollGodAccountDB[state.key] or {})[sender] then return end
+    if handoffs(sender, change, now, {tonumber(crown), tonumber(curse)}) then
+        state.pendingTitles[sender] = nil
+        return true
     end
-    if shown then state.seenTitles[sender] = seen end
-    return shown
 end

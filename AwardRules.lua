@@ -35,6 +35,8 @@ end
 
 catalog.titles = {
     {id = "rollGod", title = "Roll God", icon = art .. "WeeklyCrown", minimum = 1,
+        weeklyDescription = "Highest qualifying weekly score",
+        weeklyTip = "Highest positive score with at least one scored contested win. Equal scores share the crown.",
         description = "Most Rare+ Need or roll-off wins",
         requirement = "Most confirmed, contested wins on Rare or better loot, from Need or verified 1–100 roll-offs. At least %d win required; equal win totals share the crown. Losses, Greed, solo rolls and ordinary /rolls do not count.",
         measure = function(row)
@@ -42,6 +44,8 @@ catalog.titles = {
             if row.crown then return wins, wins .. (wins == 1 and " confirmed win" or " confirmed wins") end
         end},
     {id = "lootCursed", title = "The Cursed", icon = art .. "WeeklyCurse", minimum = 3,
+        weeklyDescription = "Lowest qualifying weekly score",
+        weeklyTip = "Lowest negative score with at least 5 scored contests. Equal scores share the curse.",
         description = "Most contested Need losses on Rare+ loot",
         requirement = "Lose at least %d confirmed contested Need rolls on Rare or better loot. Most losses wins; equal loss totals share it. Wins don't cancel losses.",
         measure = function(row)
@@ -151,6 +155,7 @@ function catalog.minimum(rule, scope)
 end
 
 function catalog.tip(rule, scope)
+    if scope == "week" and rule.weeklyTip then return rule.weeklyTip end
     if rule.flag then
         local tip = rule.requirement:format(rule.target)
         return "Earned by everyone who " .. tip
@@ -159,6 +164,12 @@ function catalog.tip(rule, scope)
 end
 
 function catalog.score(rule, scope, row, green, blue)
+    if scope == "week" and rule.weeklyTip then
+        local s = row.weeklyScore
+        if s and rule.id == "rollGod" and s.crown then return s.total, row.scoreDetail end
+        if s and rule.id == "lootCursed" and s.peasant then return -s.total, row.scoreDetail end
+        return
+    end
     local score, detail, count = rule.measure(row, green, blue)
     if score and (count or score) >= catalog.minimum(rule, scope) then return score, detail end
 end

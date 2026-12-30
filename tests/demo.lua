@@ -44,7 +44,7 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("56.0", preview.entries[3].cells[6]:GetText())
         assert(second.cells[2]:GetText():find("*", 1, true))
         assert(first.badge:IsShown() and first.badge:GetTexture():find("WeeklyCurse", 1, true))
-        assert(first.tip:find("The Cursed (preview)", 1, true))
+        assert(first.tip:find("The Cursed", 1, true))
         assert(first.tint:IsShown() and not second.tint:IsShown() and preview.entries[3].tint:IsShown())
         assert(not second.badge:IsShown())
         preview.entries[1]:Click()

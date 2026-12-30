@@ -137,10 +137,12 @@ doesn't remove summaries already cached by other players.
 
 ## Design for the data we actually have
 
-- **Crown:** Most confirmed contested Need or verified roll-off wins on Rare or
+- **This Week:** Highest positive score with a contested win earns Roll God.
+  Lowest negative score after five eligible contests earns The Cursed. Ties share titles.
+- **Today and All Time — Crown:** Most confirmed contested Need or verified roll-off wins on Rare or
   better loot. One win qualifies; equal win totals share the crown, and losses
   don't affect rank.
-- **The Cursed:** Most confirmed losses on the same rolls (at least three).
+- **Today and All Time — The Cursed:** Most confirmed contested Rare+ Need losses (at least three).
   Equal loss totals share the spotlight.
 - **Small or empty guild:** show personal highlights and distinguish no guild,
   sync off, no crown report, and no confirmed contests. Use “—” for unknown values.

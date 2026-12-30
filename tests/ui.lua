@@ -255,7 +255,7 @@ test("Guild sorting keeps crown ranks, records, selection and cached reports", f
         v.entries[1]:Click()
         assert(v.detail:IsVisible())
         assertEquals(mage, v.playerName:GetText())
-        assert(v.legacy:GetText():find("Shared live crown rank #1", 1, true))
+        assert(v.legacy:GetText():find("No weekly score report", 1, true))
         v.back:Click()
         v.headers[3]:Click() -- Need average descending
         assertEquals("Cora", v.entries[1].player)
@@ -433,6 +433,11 @@ test("overview distinguishes vacant, earned and shared crowns", function()
             if wins then
                 local outcome = ("C2:%d:%d"):format(day, count) .. ((":%d:%d"):format(wins, losses)):rep(3)
                 frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", outcome, "GUILD", sender)
+                local reset = math.floor((GetServerTime() + C_DateAndTime.GetSecondsUntilWeeklyReset() - 604800)/60)
+                local p = ("P4:%d:%d:%d:0:0:%d:%d:%d:%d:0:0:0:0:0:0:%d:%d:%d:0:0"):format(
+                    day, count, reset, wins, wins+losses, 70*(wins+losses), losses, wins, losses == 0 and wins or 0, losses)
+                if losses == 5 then p = p:gsub(":0:0$", ":0:9") end
+                frame:GetScript("OnEvent")(frame, "CHAT_MSG_ADDON", "RollGod2", p, "GUILD", sender)
             end
             openOverview()
         end
@@ -448,8 +453,9 @@ test("overview distinguishes vacant, earned and shared crowns", function()
         assert(crown.detail:GetText():find("Shared by 2", 1, true))
         assert(crown.tip:find(GetGuildRosterInfo(4), 1, true))
         report(2, 19, 1, 1)
-        assert(crown.detail:GetText():find("Shared by 2", 1, true))
+        assertEquals(GetGuildRosterInfo(2), crown.name:GetText())
         report(2, 19, 2, 3)
+        report(4, 5, 0, 5)
         assertEquals(GetGuildRosterInfo(2), crown.name:GetText())
         assertEquals("The Cursed", f.overview.featured[1].title:GetText())
 

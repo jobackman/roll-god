@@ -79,6 +79,8 @@ assert(not addon.acceptWeeklyScore(peer, packet:gsub(":395:3:", ":395:5:"), now)
 assert(not addon.acceptWeeklyScore(peer, packet:gsub(":1:50:", ":1:1:"), now)) -- impossible Need share
 assert(not addon.acceptWeeklyScore(peer, packet:gsub(":8:1$", ":999:1"), now))
 local p2 = packet:gsub("^P4:", "P2:"):gsub(":0:0:2:2:0:8:1$", "")
+assert(not addon.acceptWeeklyScore(peer, p2, now) and peer.scorePreview.favor)
+peer.scorePreview = nil -- a legacy reporter
 assert(addon.acceptWeeklyScore(peer, p2, now))
 local old = addon.weeklyScoreRows({{scorePreview=peer.scorePreview}})
 assert(not old[1].score and old[1].components.srCount == 1)
@@ -109,6 +111,7 @@ assert(withSolo.count == 2 and withSolo.drought == 2 and withSolo.srCount == 0)
 assert(addon.weeklyScore(withSolo).bonus == 55)
 local p4 = addon.encodeWeeklyScore(record, now, 10)
 assert(addon.acceptWeeklyScore(peer, p4, now) and addon.weeklyScore(peer.scorePreview).bonus == 55)
+peer.scorePreview = nil
 local p3 = p4:gsub("^P4:", "P3:"):gsub(":0:0:2:0:0$", "")
 assert(p3:match("^P3:") and addon.acceptWeeklyScore(peer, p3, now))
 assert(peer.scorePreview.soloRaid == 2)

@@ -23,7 +23,9 @@ Start with a load smoke test and deterministic Lua fixtures for two simulated gu
 
 ## 1. Decide the crown
 
-Base the crown on confirmed contested Need or verified roll-off wins on Rare or better items, not on the die value. Losses don’t affect crown rank; the most wins takes it and equal win totals share it. Leave it vacant if nobody has an eligible win. The Cursed uses only contested Need losses (minimum three). Keep raw Need and Greed averages as separate luck stats.
+Use the weekly standings score for both weekly titles: highest positive score with a contested win and lowest negative score with five eligible contests. Share ties.
+
+For Today and All Time, base the crown on confirmed contested Need or verified roll-off wins on Rare or better items, not on the die value. Losses don’t affect crown rank; the most wins takes it and equal win totals share it. Leave it vacant if nobody has an eligible win. The Cursed uses only contested Need losses (minimum three). Keep raw Need and Greed averages as separate luck stats.
 
 ## 2. Design direction: a guild night recap
 

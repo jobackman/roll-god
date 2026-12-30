@@ -1,6 +1,6 @@
 local _, addon = ...
 
--- Preview v1: deliberately exclude mixed-level dungeons, world loot and
+-- Deliberately exclude mixed-level dungeons, world loot and
 -- unknown locations. These are instance map IDs, not localized names.
 local endgameDungeon = {[229]=true, [289]=true, [329]=true, [429]=true}
 local qualities = {ff0070dd=3, ffa335ee=4, ffff8000=5}
@@ -113,8 +113,14 @@ function addon.weeklyScore(s)
     local crown = wins > 0 and total > 0
     local peasant = s.count >= 5 and total < 0
     local ranked = crown or peasant or (total == 0 and (wins > 0 or s.count >= 5))
-    return {loot=loot, bonus=bonus, dice=dice, losses=losses, cost=cost, total=total,
+    return {wins=wins, loot=loot, bonus=bonus, dice=dice, losses=losses, cost=cost, total=total,
         ranked=ranked, crown=crown, peasant=peasant}
+end
+
+function addon.scoreRecord(score)
+    return ("%+.1f points • %d %s, %d %s"):format(score.total/10,
+        score.wins, score.wins == 1 and "win" or "wins",
+        score.losses, score.losses == 1 and "loss" or "losses")
 end
 
 function addon.weeklyScoreRows(rows)
@@ -122,7 +128,7 @@ function addon.weeklyScoreRows(rows)
     for _, row in ipairs(rows) do
         local s = row.scorePreview
         -- Earlier reports retain averages but cannot reconstruct ordered streaks.
-        local score = s and s.favor and addon.weeklyScore(s)
+        local score = row.weeklyScore or (s and s.favor and addon.weeklyScore(s))
         entries[#entries+1] = {row=row, components=s, score=score}
         if score then
             reports = reports+1
@@ -153,7 +159,7 @@ function addon.encodeWeeklyScore(record, now, revision)
     local s = addon.weeklyScoreComponents(record, now)
     local packet = {"P4", math.floor(now/86400), revision, resetMinute(now)}
     for _, field in ipairs(fields) do packet[#packet+1] = s[field] end
-    return table.concat(packet, ":")
+    return table.concat(packet, ":"), s
 end
 
 local function possibleDice(count, sum)
@@ -196,6 +202,8 @@ function addon.acceptWeeklyScore(peer, text, now)
             then return end
     end
     local old = peer.scorePreview
+    -- A legacy companion cannot supersede a complete report for this snapshot.
+    if old and old.favor and version < 4 then return end
     if old and old.reset == s.reset then
         local same = true
         for _, field in ipairs(fields) do if old[field] ~= s[field] then same = false; break end end

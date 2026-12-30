@@ -363,13 +363,16 @@ local function overview(o, rows, stats, db, key, now)
     end
     local fallback = key == "solo" and "Join a guild to compete" or (#rows == 0 and "Waiting for guild roster" or "The crown awaits")
     o.crown.name:SetText(#leaders > 1 and (leaders[1] .. " + " .. (#leaders-1) .. " tied") or leaders[1] or fallback)
-    local detail = leader and addon.crownStatus(leader) or "One eligible win to qualify"
+    local detail = leader and addon.crownStatus(leader) or (scope == "week" and "Positive score and a contested win required" or "One eligible win to qualify")
     if #leaders > 1 then
-        detail = ("%d %s each  •  Shared by %d"):format(leader.wins, leader.wins == 1 and "win" or "wins", #leaders)
+        detail = scope == "week" and ("%+.1f points each  •  Shared by %d"):format(leader.rankValue/10, #leaders)
+            or ("%d %s each  •  Shared by %d"):format(leader.wins, leader.wins == 1 and "win" or "wins", #leaders)
     end
     if not leader and player then detail = "You: " .. addon.crownStatus(player) end
     o.crown.detail:SetText(detail)
-    o.crown.tip = addon.crownRule .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
+    local rule = addon.awardRules.byID.rollGod
+    o.crown.description:SetText(scope == "week" and rule.weeklyDescription or rule.description)
+    o.crown.tip = addon.awardRules.tip(rule, scope) .. (#entries > 0 and "\n\n" .. table.concat(entries, "\n") or "")
 
     local awards = addon.featuredAwards(addon.periodAwards(rows, db, key, scope, now))
     o.spotlight:SetText(awards[1] and "Guild Spotlight" or "Personal Spotlight")
