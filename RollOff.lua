@@ -168,6 +168,28 @@ local function recap(contest, winner)
     end
 end
 
+-- A recipient's SR flag is not proof that the other rollers were eligible.
+-- Require explicit same-bracket evidence and a top-die award for the preview.
+local function scorePool(found, award)
+    local dice = award.id == nil and award.dice or found.dice
+    local mine = dice[found.links[1].index]
+    local bracket = award.sr and "SR" or "MS"
+    if mine.classification ~= bracket then return end
+    local best, winning, field = 0, nil, 0
+    for _, die in ipairs(dice) do
+        if die.low == 1 and die.high == 100 then
+            local class = die.classification
+            if class ~= "MS" and class ~= "SR" and class ~= "OS" then return end
+            if class == bracket then
+                field = field + 1
+                best = math.max(best, die.value)
+                if die.player == award.winner then winning = die.value end
+            end
+        end
+    end
+    if winning == best then return bracket, field end
+end
+
 function Source:award(award)
     if type(award.winner) ~= "string" or award.winner == "" then return end
     local now, found = GetTime()
@@ -191,6 +213,9 @@ function Source:award(award)
         first.crown = won and 1 or 2 -- Existing award marker used by Epic Loot.
         local result = recap(found, award.winner)
         if result then
+            local bracket, field = scorePool(found, award)
+            if field == 1 and result.won then first.soloPool = bracket
+            elseif field and field >= 2 then first.scorePool, first.scoreField = bracket, field end
             if result.won and #result.values > 0 then first.contestedWin = true end
             -- Only model equal odds for a single, comparable pool with a top-die award.
             if #result.values > 0 then

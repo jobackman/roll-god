@@ -35,7 +35,8 @@ local function snapshot(roll)
     local player, value = text(roll.player), number(roll.amount)
     local low, high = number(roll.min), number(roll.max)
     if player and low and high and value and value >= low and value <= high then
-        return {player = player, value = value, low = low, high = high, time = number(roll.time)}
+        return {player = player, value = value, low = low, high = high, time = number(roll.time),
+            classification = text(roll.classification)}
     end
 end
 

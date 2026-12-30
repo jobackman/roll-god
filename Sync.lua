@@ -269,6 +269,10 @@ local function schedule(state, delay)
             if claim then C_ChatInfo.SendAddonMessage(prefix, claim, "GUILD") end
         end
         if result == Enum.SendAddonMessageResult.Success then
+            local packet = addon.encodeWeeklyScore(RollGodDB.records[state.key], now, revision)
+            result = C_ChatInfo.SendAddonMessage(prefix, packet, "GUILD")
+        end
+        if result == Enum.SendAddonMessageResult.Success then
             state.failed = false
         elseif not state.failed then
             state.failed = true
@@ -332,6 +336,7 @@ function addon.saveAccountStandings(now)
     addon.acceptCrown(peer, crown, now)
     if rollOffs then addon.acceptCrownRollOffs(peer, rollOffs, now) end
     addon.acceptStories(peer, addon.encodeStories(RollGodDB.records[key], now, revision), now)
+    addon.acceptWeeklyScore(peer, addon.encodeWeeklyScore(RollGodDB.records[key], now, revision), now)
 
     RollGodAccountDB[key] = RollGodAccountDB[key] or {}
     RollGodAccountDB[key][player] = peer
@@ -393,6 +398,10 @@ function addon.receive(channelPrefix, text, channel, sender)
         local request, changed = addon.receiveRun(active.key, name, text, now)
         if request then schedule(active, 1 + math.random() * 4) end
         return changed
+    end
+    if type(text) == "string" and text:match("^P[1234]:") then
+        local peers = RollGodDB.peers[active.key]
+        return addon.acceptWeeklyScore(peers and peers[name], text, now)
     end
     if type(text) == "string" and text:match("^T[1234]:") then
         local peers = RollGodDB.peers[active.key]

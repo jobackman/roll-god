@@ -37,7 +37,7 @@ local function client(name, db)
     }, {__index = _G})
     addon.identity = function() return c.guild or guild end
     addon.invalidateWindow = function() end
-    for _, file in ipairs({"Storage", "Stats", "Runs", "RunSync", "RollOff", "Contests", "AwardRules", "StoryAwards", "Competition", "EpicLoot", "GuildCelebrations", "Sync"}) do
+    for _, file in ipairs({"Storage", "Stats", "WeeklyScore", "Runs", "RunSync", "RollOff", "Contests", "AwardRules", "StoryAwards", "Competition", "EpicLoot", "GuildCelebrations", "Sync"}) do
         setfenv(assert(loadfile(file .. ".lua")), env)("RollGod", addon)
     end
     c.addon, c.env = addon, env

@@ -35,7 +35,7 @@ local function client(index, db, account)
     }, { __index = _G })
     local addon = { identity = function() return c.guild end,
         announceCelebration = function(data) c.celebrations[#c.celebrations+1] = data end }
-    for _, file in ipairs({ "Storage.lua", "Stats.lua", "Runs.lua", "RunSync.lua", "AwardRules.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua", "LiveCelebrations.lua" }) do
+    for _, file in ipairs({ "Storage.lua", "Stats.lua", "WeeklyScore.lua", "Runs.lua", "RunSync.lua", "AwardRules.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua", "LiveCelebrations.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
     c.addon = addon
@@ -52,7 +52,7 @@ local function client(index, db, account)
         now = now + math.ceil(timer[1])
         timer[2]()
         local last = #self.sent
-        while self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V2:") do
+        while self.sent[last]:match("^P[1234]:") or self.sent[last]:match("^C[23]:") or self.sent[last]:match("^T[1234]:") or self.sent[last]:match("^V2:") do
             last = last - 1
         end
         return self.sent[last]
@@ -800,3 +800,28 @@ do
     C_DateAndTime = nil
 end
 print("Midday weekly reset, guild snapshot refresh and nested periods passed")
+
+do
+    local source, viewer = client(1), client(2)
+    local addon, db, guild = source.addon, source.db, source.guild
+    addon.record(db, guild, {at=now, handle=999, kind="Need", value=90, outcome="win",
+        item="|cnIQ4:|Hitem:30000|h[Raid item]|h|r", instance="Raid", instanceType="raid", instanceID=409})
+    addon.record(db, guild, {at=now, handle=1000, kind="Need", value=70, outcome="solo",
+        item="|cnIQ4:|Hitem:30001|h[Uncontested]|h|r", instance="Raid", instanceType="raid", instanceID=409,
+        players={{source.name, 0, 70, 3}}})
+    source:flush()
+    local snapshot = source:lastPacket("H") or source:lastPacket("S")
+    local packet = source:lastPacket("P4")
+    assert(packet and not deliver(viewer, packet, source.name)) -- companion cannot create a peer
+    assert(deliver(viewer, snapshot, source.name))
+    local function remote()
+        for _, row in ipairs(viewer:rows("week")) do if row.name == source.name then return row end end
+    end
+    assert(remote() and not remote().scorePreview) -- a legacy snapshot isn't a zero score
+    assert(deliver(viewer, packet, source.name))
+    assert(remote().scorePreview.raid == 1 and remote().scorePreview.soloRaid == 1 and remote().scorePreview.count == 1)
+    assert(not deliver(viewer, packet, source.name) and not remote().rank) -- no legacy title impact
+    source.addon.saveAccountStandings(now)
+    assert(getfenv(source.addon.saveAccountStandings).RollGodAccountDB[guild][source.name].scorePreview.raid == 1)
+end
+print("Weekly score preview transport and legacy coexistence passed")

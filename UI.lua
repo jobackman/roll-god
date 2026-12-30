@@ -433,7 +433,8 @@ end
 
 local function refresh()
     local f = window
-    local db, key, guild, now, rows = addon.windowData(page == 3 and f.hall.section == "Champions" and "week" or scope, page)
+    local weeklyView = page == 3 and f.hall.section == "Champions"
+    local db, key, guild, now, rows = addon.windowData(weeklyView and "week" or scope, page)
     local stats = addon.stats(db, key, scope, now)
     f.heading:SetText(page == 1 and guild or pages[page][1])
     for i, tab in ipairs(f.tabs) do tab:SetChecked(i == page) end
@@ -455,7 +456,8 @@ local function refresh()
         detail = found
     end
     if f.list.origin and not detail then f.list.origin, f.list.group, f.list.selected = nil, nil, nil end
-    f.period:SetShown((page <= 2 or page == 4 or page == 3 and f.hall.section == "Awards") and not detail and not (page == 2 and f.guild.section == "Epic Loot"))
+    f.period:SetShown((page <= 2 or page == 4 or page == 3 and f.hall.section == "Awards") and not detail
+        and not (page == 2 and f.guild.section ~= "Standings"))
     f.overview:SetShown(page == 1)
     f.luck:SetShown(page == 4 and not detail)
     f.hall:SetShown(page == 3 and not detail)

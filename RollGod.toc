@@ -19,6 +19,7 @@ Integrations/Gargul.lua
 Integrations/RaidChat.lua
 Stats.lua
 LuckStats.lua
+WeeklyScore.lua
 Runs.lua
 RunSync.lua
 AwardRules.lua

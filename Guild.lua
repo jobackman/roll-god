@@ -1,14 +1,4 @@
 local _, addon = ...
-local columns = {
-    {"rank", "Rank", 0, 45}, {"name", "Player", 45, 118},
-    {"count", "Rolls", 163, 43}, {"average", "Avg", 206, 43},
-    {"Need", "Need", 249, 43, "Sort by average Need roll"},
-    {"Greed", "Greed", 292, 43, "Sort by average Greed roll"},
-    {"wins", "Won", 335, 50},
-}
-local medals = {"ffffd159", "ffd2dfed", "ffdf9d67"}
-local rule = addon.crownRule
-
 local function className(key, name)
     local class = addon.guildClass(key, name)
     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -21,24 +11,6 @@ end
 
 local function averageText(value)
     return value and ("%.1f"):format(value) or "—"
-end
-
-local function sortRows(rows, field, ascending)
-    local split = field == "Need" or field == "Greed"
-    table.sort(rows, function(a, b)
-        if a.qualified ~= b.qualified then return a.qualified end
-        local key = field == "rank" and not a.qualified and "wins" or field
-        local av, bv = a[key], b[key]
-        if split then av, bv = rollAverage(av), rollAverage(bv) end
-        if av == bv then
-            if a.count ~= b.count then return a.count > b.count end
-            return a.name < b.name
-        end
-        -- Keep players with no rolls of this type last in either direction.
-        if not av or not bv then return av ~= nil end
-        if ascending then return av < bv end
-        return av > bv
-    end)
 end
 
 local function report(row)
@@ -59,76 +31,6 @@ local function selectable(parent, x, y, width, height)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
-end
-
-local function meter(parent, y)
-    local track = parent:CreateTexture(nil, "ARTWORK")
-    track:SetPoint("TOPLEFT", 19, -y)
-    track:SetSize(202, 7)
-    track:SetColorTexture(.06, .04, .025, 1)
-    local fill = parent:CreateTexture(nil, "OVERLAY")
-    fill:SetPoint("LEFT", track)
-    fill:SetHeight(7)
-    fill:SetColorTexture(1, 1, 1)
-    fill:SetGradient("VERTICAL", CreateColor(.39, .25, .12), CreateColor(.81, .63, .34))
-    return function(fraction)
-        track:SetShown(fraction ~= nil)
-        fill:SetShown(fraction ~= nil and fraction > 0)
-        if fraction then fill:SetWidth(202 * fraction) end
-    end
-end
-
-local function details(view, panel, label, divider)
-    local summary = panel(view, 438, 93, 240, 176)
-    summary.tip = rule
-    local name = label(summary, "GameFontNormalLarge", 10, 17, 220, "CENTER")
-    view.playerName = name
-    local source = label(summary, "GameFontHighlightSmall", 10, 42, 220, "CENTER")
-    divider(summary, 62, 220)
-    local status = label(summary, "GameFontNormal", 10, 79, 220, "CENTER")
-    local value = label(summary, "GameFontHighlightHuge", 10, 101, 220, "CENTER")
-    local note = label(summary, "GameFontHighlightSmall", 10, 135, 220, "CENTER")
-    view.status, view.note = status, note
-    local split = panel(view, 438, 273, 240, 226)
-    split.tip = "Bars show the raw average for each roll type on a scale of 0 to 100."
-    local average = label(split, "GameFontNormal", 10, 15, 220, "CENTER")
-    divider(split, 37, 220)
-    local function category(kind, y)
-        local art = split:CreateTexture(nil, "ARTWORK")
-        art:SetTexture(addon.lootRollIcons[kind])
-        art:SetSize(35, 35)
-        art:SetPoint("TOPLEFT", 19, -y)
-        label(split, "GameFontNormal", 64, y, 80):SetText(kind)
-        local count = label(split, "GameFontHighlightSmall", 64, y+21, 100)
-        local avg = label(split, "GameFontHighlightLarge", 143, y+7, 78, "RIGHT")
-        local bar = meter(split, y+49)
-        return function(s)
-            local n = s.count or 0
-            local raw = rollAverage(s)
-            count:SetText(n .. (n == 1 and " roll" or " rolls"))
-            avg:SetText(averageText(raw))
-            bar((raw or 0)/100)
-        end
-    end
-    local need = category("Need", 58)
-    local greed = category("Greed", 143)
-    return function(row, key)
-        summary:SetShown(row ~= nil)
-        split:SetShown(row ~= nil)
-        if not row then return end
-        name:SetText(className(key, row.name))
-        source:SetText(report(row))
-        if row.qualified then
-            status:SetText((row.tied and "Shared crown rank #" or "Crown rank #") .. row.rank)
-        else
-            status:SetText("Unranked for the crown")
-        end
-        value:SetText(row.crown and (row.wins .. " / " .. (row.wins + row.losses)) or "—")
-        note:SetText(addon.crownStatus(row))
-        average:SetText(row.count > 0 and ("Loot average: %.1f"):format(row.average) or "No loot rolls yet")
-        need(row.Need)
-        greed(row.Greed)
-    end
 end
 
 local function buildEpicLoot(view, panel, label, divider, refresh)
@@ -326,6 +228,362 @@ local function buildEpicLoot(view, panel, label, divider, refresh)
     return f
 end
 
+local function signed(value)
+    return value == 0 and "0.0" or ("%+.1f"):format(value/10)
+end
+
+local function streakText(run)
+    if not run or run == 0 then return "—" end
+    return run > 0 and ("|cffffd159W%d|r"):format(run) or ("|cffd3a6ffL%d|r"):format(-run)
+end
+
+local function scoreBreakdown(entry)
+    local s, score = entry.components, entry.score
+    if not s then return "No weekly score report. Older clients can still share Need and Greed averages." end
+    if not score then return "Older report: streak scoring unavailable." end
+    local dice = s.count > 0 and ("%.1f average across %d eligible rolls"):format(s.sum/s.count, s.count)
+        or "No eligible dice"
+    return ("Contested: +%d (%d raid epic × 8, %d dungeon epic × 6, %d blue × 3)\nUncontested epics: %s\nDice: %s (%s)\nLosses: %d × −0.5\nDivine Favor: %s (best W%d)\nThe Curse: %s (worst L%d)"):format(
+        score.loot, s.raid, s.dungeon, s.blue, signed(score.bonus), signed(score.dice), dice, score.losses, signed(s.favor), s.bestWin, signed(-s.curse), s.drought)
+end
+
+local columns = {
+    -- Shared layout; the weekly-only columns become legacy stats in other periods.
+    {10, 174, "name", "Player"},
+    {184, 77, "score", "Score", "rank", "Rank"},
+    {261, 65, "need", "Need"},
+    {326, 65, "greed", "Greed"},
+    {391, 82, "ms", "MS", "count", "Rolls"},
+    {473, 82, "sr", "SR", "average", "Loot avg"},
+    {555, 79, "streak", "Streak", "wins", "Wins"},
+}
+local tips = {
+    score = "Experimental weekly score. Click to switch between highest and lowest. A * marks a provisional score. Positive scores need a contested win; negative scores need five eligible contests.",
+    need = "Average of recorded Need dice, including rolls that don't count toward the score.",
+    greed = "Average of recorded Greed dice. Greed does not affect the weekly score.",
+    ms = "Average on verified contested endgame Rare+ main-spec roll-offs.",
+    sr = "Average on verified contested endgame Rare+ soft-reserve roll-offs.",
+    streak = "Current consecutive contested wins (W) or losses (L). Click to switch between longest winning and losing streaks.",
+    wins = addon.crownRule,
+}
+
+local function previewTitle(entry)
+    local id = entry.crown and "rollGod" or entry.peasant and "lootCursed"
+    if id then return addon.awardRules.byID[id] end
+end
+
+local function avg(count, sum)
+    if count and count > 0 then return sum/count end
+end
+
+local function weeklyTotal(entry)
+    local s = entry.score
+    if s and (s.ranked or s.bonus > 0 or entry.components.count > 0) then return s.total end
+end
+
+local function values(entry)
+    local r, s = entry.row, entry.components
+    return {
+        name=r.name, need=rollAverage(r.Need), greed=rollAverage(r.Greed),
+        score=weeklyTotal(entry), ms=s and avg(s.msCount, s.msSum), sr=s and avg(s.srCount, s.srSum),
+        streak=entry.score and s.winRun-s.lossRun, rank=r.rank, count=r.count, average=r.count > 0 and r.average or nil,
+        wins=r.crown and r.wins or nil,
+    }
+end
+
+local scoreSheen = "loottoast-sheen"
+local function scoreGlow(entry, low, high)
+    local score = entry.score
+    if not score or not score.ranked or score.total == 0 then return end
+    -- Normalize each side separately so the purple peak isn't washed out by
+    -- a larger positive score. Strength follows score, not visible row.
+    return score.total / (score.total > 0 and high or -low)
+end
+
+local function scoreTexture(parent)
+    local t = parent:CreateTexture(nil, "BACKGROUND")
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(scoreSheen) then
+        t:SetAtlas(scoreSheen)
+    else
+        t:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
+    end
+    t:SetBlendMode("ADD")
+    return t
+end
+
+local function buildPlayerDetail(detail, panel, label, divider)
+    local name = label(detail, "GameFontNormalLarge", 20, 19, 255)
+    local source = label(detail, "GameFontHighlightSmall", 20, 44, 255)
+    local sheen = scoreTexture(detail)
+    -- Panel artwork occupies BORDER; keep the glow above it and below the labels.
+    sheen:SetDrawLayer("ARTWORK")
+    sheen:SetSize(410, 65)
+    sheen:SetPoint("TOP", 66, -5)
+    local headline = label(detail, "GameFontNormalLarge", 267, 16, 262, "CENTER")
+    local subtitle = label(detail, "GameFontHighlight", 267, 43, 262, "CENTER")
+    detail.subtitle = subtitle
+    local mathPanel = panel(detail, 15, 77, 345, 221)
+    local rolls = panel(detail, 368, 77, 281, 221)
+    local heading = label(mathPanel, "GameFontNormal", 16, 14, 220)
+    local unit = label(mathPanel, "GameFontNormal", 247, 14, 82, "RIGHT")
+    divider(mathPanel, 35, 319)
+    local favorNote = label(mathPanel, "GameFontHighlightSmall", 17, 84, 312)
+    local parts = {}
+    for i = 1, 3 do
+        local y = 49 + (i-1)*56
+        parts[i] = {
+            title = label(mathPanel, "GameFontHighlight", 17, y, 215),
+            value = label(mathPanel, "GameFontNormalLarge", 239, y, 89, "RIGHT"),
+            note = label(mathPanel, "GameFontHighlightSmall", 17, y+21, 312),
+        }
+    end
+    label(rolls, "GameFontNormal", 15, 14, 99):SetText("Roll type")
+    label(rolls, "GameFontNormal", 116, 14, 77, "RIGHT"):SetText("Average")
+    label(rolls, "GameFontNormal", 198, 14, 65, "RIGHT"):SetText("Rolls")
+    divider(rolls, 35, 255)
+    local dice = {}
+    for i, kind in ipairs({"Need", "Greed", "MS", "SR"}) do
+        local row = selectable(rolls, 9, 44+(i-1)*41, 263, 38)
+        row.tip = tips[kind:lower()]
+        local icon = addon.lootRollIcons[kind]
+        if icon then
+            local t = row:CreateTexture(nil, "ARTWORK")
+            t:SetTexture(icon)
+            t:SetSize(24, 24)
+            t:SetPoint("LEFT", 4, 0)
+        end
+        label(row, "GameFontHighlight", 34, 12, 72):SetText(kind)
+        row.average = label(row, "GameFontHighlightLarge", 108, 10, 76, "RIGHT")
+        row.count = label(row, "GameFontHighlight", 190, 12, 64, "RIGHT")
+        dice[i] = row
+    end
+    local status = label(detail, "GameFontNormal", 19, 312, 626, "CENTER")
+    local eligibility = label(detail, "GameFontHighlightSmall", 19, 335, 626, "CENTER")
+    divider(detail, 355, 622)
+    local legacy = label(detail, "GameFontHighlight", 19, 372, 626, "CENTER")
+
+    local function part(i, title, value, note)
+        local p = parts[i]
+        p.title:SetText(title)
+        p.value:SetText(value)
+        if tostring(value):sub(1, 1) == "-" then p.value:SetTextColor(.83, .65, 1)
+        else p.value:SetTextColor(1, .82, 0) end
+        p.note:SetText(note)
+    end
+    function detail:render(entry, key, weekly)
+        local r, s, score, v = entry.row, entry.components, entry.score, entry.values
+        name:SetText(className(key, r.name))
+        source:SetText(report(r))
+        if not score then s = nil end
+        local award = previewTitle(entry)
+        local cold = v.score and v.score < 0
+        if cold then
+            sheen:SetVertexColor(.17, .10, .29)
+            headline:SetTextColor(.83, .65, 1)
+        else
+            sheen:SetVertexColor(.29, .20, .08)
+            headline:SetTextColor(1, .82, 0)
+        end
+        headline:SetText(not weekly and "Loot average" or not s and "No score report"
+            or not v.score and "Unranked this week" or signed(v.score) .. " weekly points")
+        subtitle:SetText(not weekly and averageText(v.average)
+            or award and ("|T%s:18:18|t %s (preview)"):format(award.icon, award.title)
+            or v.score and not score.ranked and "Provisional" or "Weekly preview")
+        heading:SetText(weekly and "Score breakdown" or "Loot rolls")
+        unit:SetText(weekly and "Points" or "Rolls")
+        favorNote:SetText(score and ("Divine Favor: |cffffd159%s|r   •   Best win streak: %d"):format(signed(s.favor), s.bestWin) or "")
+        if weekly then
+            part(1, "Loot won", s and signed(10*score.loot + score.bonus + s.favor) or "—", s and
+                ("Raid %d × 8   •   Dungeon %d × 6   •   Blue %d × 3   •   Solo %s"):format(s.raid, s.dungeon, s.blue, signed(score.bonus)) or "")
+            part(2, "Eligible dice", s and signed(score.dice) or "—", not s and "" or s.count == 0
+                and "No eligible rolls" or ("%.1f avg over %d roll%s   •   −1.5 to +1.5 per die"):format(s.sum/s.count, s.count, s.count == 1 and "" or "s"))
+            part(3, "Losses", s and signed(-score.cost) or "—", s and
+                ("%d × −0.5   •   The Curse: |cffd3a6ff%s|r   •   Worst streak: %d"):format(score.losses, signed(-s.curse), s.drought) or "")
+            status:SetText(not s and "Waiting for a streak-enabled weekly report."
+                or not score.ranked and "Roll God: positive with a contested win   •   Roll Peasant: negative with 5 contests"
+                or "Weekly preview only  •  Live titles and Hall of Fame are unchanged.")
+            eligibility:SetText(s and ("Current streak: %s   •   Solo epics: %d raid × 2 and %d dungeon × 1.5   •   Only contests affect streaks."):format(streakText(v.streak), s.soloRaid or 0, s.soloDungeon or 0) or "")
+        else
+            part(1, "Total", r.count, "Recorded loot rolls")
+            part(2, "Need", r.Need.count, "Includes rolls outside weekly scoring")
+            part(3, "Greed", r.Greed.count, "Does not affect weekly scoring")
+            status:SetText("Select This Week to see the weekly score breakdown.")
+            eligibility:SetText("Verified MS and SR averages are available in weekly reports.")
+        end
+        local report = entry.components
+        local counts = {r.Need.count, r.Greed.count, report and report.msCount, report and report.srCount}
+        for i, field in ipairs({"need", "greed", "ms", "sr"}) do
+            dice[i].average:SetText(averageText(v[field]))
+            dice[i].count:SetText(counts[i] or "—")
+        end
+        local rank = r.rank and ((r.tied and "Shared live crown rank #" or "Live crown rank #") .. r.rank)
+            or "Unranked for the live crown"
+        legacy:SetText(rank .. "  •  " .. addon.crownStatus(r))
+    end
+    return name, headline, legacy
+end
+
+local function buildStandings(view, panel, label, button, divider, refresh)
+    local f = CreateFrame("Frame", nil, view)
+    f:SetAllPoints()
+    local list = panel(f, 14, 93, 664, 406)
+    local title = label(list, "GameFontNormalLarge", 16, 15, 285)
+    local coverage = label(list, "GameFontHighlightSmall", 283, 19, 364, "RIGHT")
+    divider(list, 69, 632)
+    local hint = label(list, "GameFontHighlightSmall", 16, 373, 632, "CENTER")
+
+    local detail = panel(f, 14, 93, 664, 406)
+    local back = button(detail, "Back", 547, 13, 98, function() f.selected = nil; refresh() end)
+    local name, headline, legacy = buildPlayerDetail(detail, panel, label, divider)
+
+    local headers, scroll = {}, nil
+    local badgeSpace = 23
+    for i, c in ipairs(columns) do
+        local x, width = c[1], c[2]
+        local b = selectable(list, 13+x, 39, width, 29)
+        local offset = i == 1 and badgeSpace or 0
+        local icon = addon.lootRollIcons[c[4]]
+        if icon then
+            b.icon = b:CreateTexture(nil, "ARTWORK")
+            b.icon:SetTexture(icon)
+            b.icon:SetSize(22, 22)
+            b.icon:SetPoint("CENTER")
+        else
+            b.label = label(b, "GameFontNormal", offset, 8, width-offset-16, i == 1 and "LEFT" or "CENTER")
+        end
+        b.arrow = b:CreateTexture(nil, "ARTWORK")
+        b.arrow:SetAtlas("auctionhouse-ui-sortarrow")
+        b.arrow:SetSize(9, 9)
+        b.arrow:SetPoint("RIGHT", -6, 0)
+        b:SetScript("OnClick", function(self)
+            if f.field == self.field then f.ascending = not f.ascending
+            else f.ascending = self.field == "name" or self.field == "rank" end
+            f.field = self.field
+            scroll:SetVerticalScroll(0)
+            refresh()
+        end)
+        headers[i] = b
+    end
+
+    local function makeRow(parent, width)
+        local b = selectable(parent, 0, 0, width, 30)
+        b.tint = scoreTexture(b)
+        -- Center the soft streak under Player and Score, leaving the dice legible.
+        b.tint:SetPoint("TOPLEFT", -111, 0)
+        b.tint:SetPoint("BOTTOMRIGHT", -209, 0)
+        b.playerMark = b:CreateTexture(nil, "ARTWORK")
+        b.playerMark:SetPoint("LEFT", 1, 0)
+        b.playerMark:SetSize(2, 20)
+        b.playerMark:SetColorTexture(.9, .88, .83, .8)
+        b.badge = b:CreateTexture(nil, "ARTWORK")
+        b.badge:SetSize(19, 19)
+        b.badge:SetPoint("LEFT", columns[1][1], 0)
+        b.cells = {}
+        for i, c in ipairs(columns) do
+            local offset = i == 1 and badgeSpace or 0
+            b.cells[i] = label(b, "GameFontHighlight", c[1]+offset, 8, c[2]-offset, i == 1 and "LEFT" or "CENTER")
+        end
+        b:SetScript("OnClick", function(self) f.selected = self.player; refresh() end)
+        return b
+    end
+
+    local function updateRow(b, e)
+        local r, score, info = e.row, e.score, e.values
+        b.player, b.tip = r.name, r.name .. "\n" .. report(r)
+        b.playerMark:SetShown(r.isPlayer)
+        local award = previewTitle(e)
+        b.badge:SetShown(award ~= nil)
+        if award then
+            b.badge:SetTexture(award.icon)
+            b.tip = b.tip .. "\n" .. award.title .. " (preview)"
+        end
+        local glow = e.glow
+        b.tint:SetShown(glow ~= nil)
+        if glow then
+            local light = .025 + .26 * math.abs(glow)^1.2
+            if glow > 0 then b.tint:SetVertexColor(light, .72*light, .34*light)
+            else b.tint:SetVertexColor(.71*light, .48*light, light) end
+        end
+        b.cells[1]:SetText(className(f.key, r.name) .. (r.isPlayer and " (you)" or ""))
+        b.cells[3]:SetText(averageText(info.need))
+        b.cells[4]:SetText(averageText(info.greed))
+        if f.scope == "week" then
+            b.tip = b.tip .. "\n" .. scoreBreakdown(e)
+            local number = info.score
+            local color = score and not score.ranked and "|cff9f9a91"
+                or number and number < 0 and "|cffd3a6ff" or number and number > 0 and "|cffffd159" or "|cffffffff"
+            local mark = score and not score.ranked and "*" or ""
+            b.cells[2]:SetText(number and color .. signed(number) .. mark .. "|r" or "—")
+            b.cells[5]:SetText(averageText(info.ms))
+            b.cells[6]:SetText(averageText(info.sr))
+            b.cells[7]:SetText(streakText(info.streak))
+        else
+            b.cells[2]:SetText(r.rank or "—")
+            b.cells[5]:SetText(r.count)
+            b.cells[6]:SetText(averageText(info.average))
+            b.cells[7]:SetText(r.crown and (r.wins .. " / " .. (r.wins + r.losses)) or "—")
+        end
+    end
+
+    scroll, f.entries, f.scrollBar = addon.scrollRows(list, 13, 76, 634, 279, 31, makeRow, updateRow)
+    function f:render(rows, key, guild, scope, sharing)
+        local weekly = scope == "week"
+        if self.key ~= key or self.scope ~= scope then
+            self.key, self.scope, self.selected = key, scope, nil
+            self.field, self.ascending = weekly and "score" or "rank", not weekly
+            scroll:SetVerticalScroll(0)
+        end
+        local entries, reports, low, high
+        if weekly then entries, reports, low, high = addon.weeklyScoreRows(rows)
+        else
+            entries = {}
+            for _, r in ipairs(rows) do entries[#entries+1] = {row=r} end
+        end
+        local selected
+        for _, entry in ipairs(entries) do
+            entry.values = values(entry)
+            if entry.row.name == self.selected then selected = entry end
+        end
+        if not selected then self.selected = nil end
+        detail:SetShown(selected ~= nil)
+        list:SetShown(not selected)
+        if selected then return detail:render(selected, key, weekly) end
+        title:SetText(guild)
+        coverage:SetText(weekly and ("%d / %d score reports  •  %s"):format(reports, #rows,
+            low and (signed(low) .. " to " .. signed(high) .. " ranked") or "No ranked scores") or #rows .. " reporting")
+        hint:SetText(#rows == 0 and "Join a guild or wait for the guild roster."
+            or weekly and "Weekly score preview  •  * Provisional  •  Click a player for the math"
+            or "Weekly scores are under This Week  •  Click a player for details")
+        if #rows > 0 and not sharing then hint:SetText(hint:GetText() .. "  •  Sync off") end
+        for i, c in ipairs(columns) do
+            local b, field, labelText = headers[i], c[3], c[4]
+            if not weekly and c[5] then field, labelText = c[5], c[6] end
+            b.field = field
+            if b.label then b.label:SetText(labelText) end
+            b.tip = tips[field] or "Sort by " .. labelText:lower()
+            b.arrow:SetShown(field == self.field)
+            if self.ascending then b.arrow:SetTexCoord(0, 1, 1, 0) else b.arrow:SetTexCoord(0, 1, 0, 1) end
+        end
+        table.sort(entries, function(a, b)
+            local av, bv = a.values[self.field], b.values[self.field]
+            if av == bv then
+                if av == nil and self.field == "score" and a.row.wins ~= b.row.wins then return a.row.wins > b.row.wins end
+                return a.row.name < b.row.name
+            end
+            if av == nil or bv == nil then return av ~= nil end
+            if self.ascending then return av < bv end
+            return av > bv
+        end)
+        if weekly then
+            for _, entry in ipairs(entries) do entry.glow = scoreGlow(entry, low, high) end
+        end
+        scroll:render(entries)
+    end
+    f.coverage, f.detail, f.back, f.headline, f.scoreHeader = coverage, detail, back, headline, headers[2]
+    f.scroll, f.headers, f.playerName, f.legacy = scroll, headers, name, legacy
+    return f
+end
+
 function addon.buildGuild(parent, panel, label, button, divider, refresh)
     local view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints()
@@ -334,109 +592,15 @@ function addon.buildGuild(parent, panel, label, button, divider, refresh)
     view.standingsTab = tab("Standings", 115, 98)
     view.epicTab = tab("Epic Loot", 215, 91)
     view.epic = buildEpicLoot(view, panel, label, divider, refresh)
-    local list = panel(view, 14, 93, 420, 406)
-    local title = label(list, "GameFontNormalLarge", 16, 15, 257)
-    local qualified = label(list, "GameFontHighlightSmall", 275, 19, 127, "RIGHT")
-    divider(list, 69, 400)
-    local showDetails = details(view, panel, label, divider)
-    view.field, view.ascending = "wins", false
-    view.headers = {}
-    for _, column in ipairs(columns) do
-        local field, text, x, width, tip = unpack(column)
-        local b = selectable(list, 13+x, 39, width, 29)
-        local icon = addon.lootRollIcons[field]
-        if icon then
-            local art = b:CreateTexture(nil, "ARTWORK")
-            art:SetTexture(icon)
-            art:SetSize(22, 22)
-            art:SetPoint("CENTER", -5, 0)
-        else
-            label(b, "GameFontNormal", 0, 8, width-10, field == "name" and "LEFT" or "CENTER"):SetText(text)
-        end
-        b.arrow = b:CreateTexture(nil, "ARTWORK")
-        b.arrow:SetAtlas("auctionhouse-ui-sortarrow")
-        b.arrow:SetSize(9, 9)
-        b.arrow:SetPoint("RIGHT", -1, 0)
-        b.tip = tip or (field == "wins" and rule or "Sort by " .. text:lower())
-        b:SetScript("OnClick", function()
-            if view.field == field then view.ascending = not view.ascending
-            else view.ascending = field == "name" or field == "rank" end
-            view.field = field
-            view.scroll:SetVerticalScroll(0)
-            refresh()
-        end)
-        view.headers[field] = b
-    end
-    local function makeRow(parent, width)
-        local b = selectable(parent, 0, 0, width, 30)
-        b.glow = b:CreateTexture(nil, "BACKGROUND")
-        b.glow:SetTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
-        b.glow:SetAllPoints()
-        b.glow:SetVertexColor(.81, .63, .34, .6)
-        for _, column in ipairs(columns) do
-            local field, _, x, width = unpack(column)
-            b[field] = label(b, "GameFontHighlight", x, 8, width-10, field == "name" and "LEFT" or "CENTER")
-        end
-        b:SetScript("OnClick", function(self) view.selected = self.player; refresh() end)
-        return b
-    end
-    local function updateRow(b, r)
-        b.player, b.tip = r.name, r.name .. "\n" .. report(r)
-        b.glow:SetShown(r.name == view.selected)
-        b.rank:SetText(r.rank and ("|c" .. (medals[r.rank] or "ffffffff") .. r.rank .. "|r") or "—")
-        b.name:SetText(className(view.key, r.name) .. (r.isPlayer and " (you)" or ""))
-        b.count:SetText(r.count)
-        b.average:SetText(averageText(r.count > 0 and r.average))
-        b.Need:SetText(averageText(rollAverage(r.Need)))
-        b.Greed:SetText(averageText(rollAverage(r.Greed)))
-        b.wins:SetText(r.crown and (r.wins .. " / " .. (r.wins + r.losses)) or "—")
-    end
-    view.scroll, view.entries, view.scrollBar = addon.scrollRows(list, 13, 76, 385, 279, 31, makeRow, updateRow)
-    local hint = label(list, "GameFontHighlightSmall", 15, 371, 390, "CENTER")
-    local empty = panel(view, 14, 93, 664, 406)
-    local message = label(empty, "GameFontNormalLarge", 10, 174, 644, "CENTER")
-    local help = label(empty, "GameFontHighlight", 10, 207, 644, "CENTER")
+    view.standings = buildStandings(view, panel, label, button, divider, refresh)
     function view:render(rows, key, guild, scope, db, now)
         self.standingsTab:update()
         self.epicTab:update()
-        if key ~= self.key or scope ~= self.scope then
-            self.key, self.scope, self.selected = key, scope, nil
-            self.scroll:SetVerticalScroll(0)
-        end
-        self.total = #rows
         local epic = self.section == "Epic Loot"
-        empty:SetShown(#rows == 0 and self.section == "Standings")
         self.epic:SetShown(epic)
-        list:SetShown(#rows > 0 and self.section == "Standings")
-        if epic then
-            showDetails(nil)
-            return self.epic:render(db, key, now)
-        end
-        if #rows == 0 then
-            showDetails(nil)
-            message:SetText(key == "solo" and "Join a guild to compete" or "Waiting for the guild roster")
-            help:SetText("You can still explore your personal rolls in My Luck.")
-            return
-        end
-        title:SetText(guild)
-        local n = 0
-        for _, r in ipairs(rows) do if r.qualified then n = n+1 end end
-        qualified:SetText(n .. " qualified")
-        for field, b in pairs(self.headers) do
-            b.arrow:SetShown(field == self.field)
-            if self.ascending then b.arrow:SetTexCoord(0, 1, 1, 0) else b.arrow:SetTexCoord(0, 1, 0, 1) end
-        end
-        sortRows(rows, self.field, self.ascending)
-        local selected = rows[1]
-        for _, row in ipairs(rows) do
-            if row.name == self.selected then selected = row; break end
-        end
-        self.selected = selected.name
-        showDetails(selected, key)
-        self.scroll:render(rows)
-        if db.sharing == false then hint:SetText("Sharing off  •  Saved reports only")
-        elseif #rows == 1 then hint:SetText("No guildmate reports this period")
-        else hint:SetText("Crown: most contested Need or roll-off wins on Rare+ loot") end
+        self.standings:SetShown(not epic)
+        if epic then return self.epic:render(db, key, now) end
+        self.standings:render(rows, key, guild, scope, db.sharing ~= false)
     end
     return view
 end

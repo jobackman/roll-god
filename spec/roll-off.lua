@@ -157,6 +157,25 @@ a:stop()
 a:award({item = item, winner = "Me", dice = {later}})
 assert(not unresolved.rollOff.winner)
 
+local function classified(id, mineClass, winnerClass, sr, lowerWinner, won)
+    a:start({item = item, id = id})
+    local mine, other = die(id, true), die(id, false)
+    mine.classification, other.classification = mineClass, winnerClass
+    other.value = lowerWinner and 41 or 90
+    a:accept(mine)
+    local roll = manual()
+    a:accept(other)
+    a:award({item=item, id=id, winner=won and "Me" or "Bob", sr=sr})
+    return roll.rollOff
+end
+local ms = classified(101, "MS", "MS")
+assert(ms.scorePool == "MS" and ms.scoreField == 2)
+assert(classified(102, "SR", "SR", true).scorePool == "SR")
+assert(not classified(103, "MS", "MS", true).scorePool) -- winner's reserve is a different bracket
+assert(not classified(104, nil, "SR", true).scorePool) -- no proof of the local roller's reserve
+assert(not classified(105, "OS", "MS").scorePool)
+assert(not classified(106, "MS", "MS", false, true).scorePool) -- not decided by the top die
+
 local rare = item
 local function contest(id, winner, opponents, link)
     item = link or rare
@@ -233,4 +252,13 @@ assert(mixed.rollOff.contestedWin and not mixed.rollOff.field)
 local override = natural(45, rare)
 a:award({item=item, id=45, winner="Bob"})
 assert(override.rollOff.contested and not override.rollOff.field)
+local soloMS = classified(107, "MS", "OS", false, true, true)
+assert(soloMS.contestedWin and soloMS.soloPool == "MS" and not soloMS.scorePool) -- legacy result, but no MS opponent
+a:start({item=item, id=108})
+local only = die(108, true)
+only.classification = "SR"
+a:accept(only)
+local reservedSolo = manual()
+a:award({item=item, id=108, winner="Me", sr=true})
+assert(reservedSolo.rollOff.soloPool == "SR" and not reservedSolo.rollOff.contestedWin)
 print("Roll-off source isolation, association, expiry and delayed awards passed")

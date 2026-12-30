@@ -389,6 +389,7 @@ function addon.standings(db, key, player, roster, scope, now, alts)
     local record = db.records[key]
     add(player, addon.stats(db, key, scope, now, true), nil, nil, addon.crownStats(record, now, scope),
         addon.epicLossStats(record, now, scope))
+    if scope == "week" then rows[1].scorePreview = addon.weeklyScoreComponents(record, now) end
     local function addReport(name, peer)
         if roster[name] and name ~= player and (scope == "all"
             or (scope == "today" and peer.day == day)
@@ -396,7 +397,10 @@ function addon.standings(db, key, player, roster, scope, now, alts)
             add(name, addon.peerStats(peer[scope]), peer.received, peer.quality and peer.quality[scope],
                 addon.peerCrown(peer, scope), peer.epicLosses and peer.epicLosses[scope],
                 peer.qualityWins and peer.qualityWins[scope])
-            if scope == "week" then rows[#rows].stories = peer.stories end
+            if scope == "week" then
+                rows[#rows].stories = peer.stories
+                rows[#rows].scorePreview = addon.peerWeeklyScore(peer, now)
+            end
         end
     end
     for name, peer in pairs(db.peers[key] or {}) do
