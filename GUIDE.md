@@ -56,7 +56,7 @@ Multiply **only the current result** by the number below. A win ends a losing st
 
 ### 4. Add your die
 
-Even if Fenn beats your 95, you still get credit for rolling high. Dice points are `(roll − 50.5) ÷ 33`. Nothing multiplies them.
+Even if Femtio Cent beats your 95, you still get credit for rolling high. Dice points are `(roll − 50.5) ÷ 33`. Nothing multiplies them.
 
 | Roll | 1 | 34 | 50 or 51 | 67 | 100 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -66,7 +66,7 @@ Even if Fenn beats your 95, you still get credit for rolling high. Dice points a
 
 Same item level 80 epics. Very different guild chat.
 
-| | You’re on fire | Fenn is on fire |
+| | You’re on fire | Femtio Cent is on fire |
 | --- | ---: | ---: |
 | Results | 2 wins, 5 rollers each | 3 losses, 2 rollers each |
 | Your rolls | 90, 76 | 10, 30, 50 |

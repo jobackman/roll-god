@@ -4,7 +4,7 @@ local _, addon = ...
 local liveData, command = addon.windowData, addon.command
 local scenarios = {"full", "tie", "close", "empty", "off"}
 local labels = {full = "Full guild", tie = "Tied crown", close = "Crown vacant", empty = "Empty", off = "Return to live data"}
-local names = {"Aldric Ashford", "Mira Goldleaf", "Thorin", "Sable", "Fenn", "Bramble", "Elara Wren",
+local names = {"Aldric Ashford", "Mira Goldleaf", "Thorin", "Sable", "Femtio Cent", "Bramble", "Elara Wren",
     "Gromm", "Rowan", "Evangeline Silverbrook", "Pippin", "Iona", "Silas", "Vera", "Old Tom"}
 local instances = {"Molten Core", "Stratholme", "Stratholme", "Blackrock Depths", "Zul'Farrak",
     "Scholomance", "Blackwing Lair", "Dire Maul", "The Deadmines"}

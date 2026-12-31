@@ -2,7 +2,7 @@
 
 Every weekly reset, you make the same promise in guild chat: **this is the week I ascend to Roll God.**
 
-Then you roll a 95. Fenn rolls a 96. And suddenly you’re defending your title as **The Cursed**. Again.
+Then you roll a 95. Femtio Cent rolls a 96. And suddenly you’re defending your title as **The Cursed**. Again.
 
 **Roll God is a weekly loot competition for your WoW Forever guild.** Get your guildmates in on it, run dungeons and raids, and watch the crown change hands. Every reset gives everyone a fresh shot at glory.
 
@@ -17,13 +17,15 @@ Beat half the raid to a shiny new sword? That’s worth more points than beating
 | Guild standings | Epic Loot |
 | --- | --- |
 | [![Weekly scores, roll averages and streaks](screenshots/guild.png)](screenshots/guild.png) | [![Brutality Blade went to Mitra Goldleaf with a 94](screenshots/epic-loot.png)](screenshots/epic-loot.png) |
-| Follow the race for the crown. Click a name to see how the points add up. | Pick a reported epic to see who took it home and the rolls that decided it. |
+| Follow the race for the crown. Click a name to see how the points add up. | **Missed raid night?** Catch up on which epics dropped, who took them home and whether Femtio Cent won by one. Again. |
+
+Roll God shares results **peer-to-peer within your guild**. Guildmates can pass along recent Epic Loot reports even after the original raider logs off. The more guildmates use Roll God, the more loot everyone gets to see.
 
 ## About that 95…
 
-Fenn leads 24–17. Pick a rival to see your head-to-head record, closest defeat and recent encounters. If you both lost to someone else, it doesn’t count.
+Femtio Cent leads 24–17. Pick a rival to see your head-to-head record, closest defeat and recent encounters. If you both lost to someone else, it doesn’t count.
 
-![Rivalries: Fenn beat you 96 to 95 for Shadowcraft Pants](screenshots/hall-rivalries.png)
+![Rivalries: Femtio Cent beat you 96 to 95 for Shadowcraft Pants](screenshots/hall-rivalries.png)
 
 *All screenshots use demo data. Click any image for a closer look.*
 
@@ -53,7 +55,7 @@ Fenn leads 24–17. Pick a rival to see your head-to-head record, closest defeat
 
 Have each guildmate install Roll God to join the standings.
 
-Flying solo? You can still track your Need, Greed and 1–100 `/roll` results, check your luck and keep tabs on Fenn.
+Flying solo? You can still track your Need, Greed and 1–100 `/roll` results, check your luck and keep tabs on Femtio Cent.
 
 ## Development
 
