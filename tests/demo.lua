@@ -40,9 +40,21 @@ test("demo scenarios change only the window and real rolls still reach the live 
         assertEquals("+15.9", guide.total:GetText())
         guide.loss:Click()
         assertEquals("-0.4", guide.total:GetText())
-        for i = 1, 4 do guide.field.minus:Click() end
+        local function scroll(target, delta)
+            target:GetScript("OnMouseWheel")(target, delta)
+        end
+        scroll(guide.level.plus, 1)
+        assertEquals(81, guide.level.value)
+        scroll(guide.level.minus, -1)
+        assertEquals(80, guide.level.value)
+        for i = 1, 5 do scroll(guide.field.row, -1) end
+        assertEquals(1, guide.field.value)
         assertEquals("+2.0", guide.total:GetText())
         assert(not guide.die.plus:IsEnabled() and not guide.loss:IsEnabled())
+        scroll(guide.die.row, 1)
+        scroll(guide.run.plus, 1)
+        assertEquals(95, guide.die.value)
+        assertEquals(3, guide.run.value)
         guide.quality.minus:Click()
         assertEquals("0.0", guide.total:GetText())
         guide.field.plus:Click()

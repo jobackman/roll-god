@@ -13,24 +13,38 @@ function addon.buildScoreGuide(parent, panel, label, button, divider, signed, cl
     local inputs = panel(f, 13, 65, 295, 261)
     local points = panel(f, 316, 65, 335, 261)
     label(inputs, "GameFontNormal", 14, 13, 255):SetText("Try a roll")
-    label(inputs, "GameFontHighlightSmall", 92, 15, 188, "RIGHT"):SetText("Shift-click for steps of 10")
+    label(inputs, "GameFontHighlightSmall", 92, 15, 188, "RIGHT"):SetText("Scroll or click  •  Shift ×10")
     divider(inputs, 34, 269)
     local update
     local win = true
     local function stepper(i, title, initial, low, high)
         local y = 44 + (i-1)*35
-        local control = {value=initial}
-        control.title = label(inputs, "GameFontHighlight", 14, y+5, 120)
+        local row = CreateFrame("Frame", nil, inputs)
+        row:SetPoint("TOPLEFT", 14, -(y-5))
+        row:SetSize(267, 35)
+        local control = {value=initial, row=row}
+        control.title = label(row, "GameFontHighlight", 0, 10, 120)
         control.title:SetText(title)
-        control.text = label(inputs, "GameFontHighlight", 168, y+5, 75, "CENTER")
+        control.text = label(row, "GameFontHighlight", 154, 10, 75, "CENTER")
         local function change(delta)
+            if control.disabled then return end
             if IsShiftKeyDown() and high-low >= 10 then delta = delta*10 end
-            control.value = math.max(low, math.min(high, control.value+delta))
+            local value = math.max(low, math.min(high, control.value+delta))
+            if value == control.value then return end
+            control.value = value
             update(control)
         end
-        control.minus = button(inputs, "-", 130, y, 38, function() change(-1) end)
-        control.plus = button(inputs, "+", 243, y, 38, function() change(1) end)
+        control.minus = button(row, "-", 116, 5, 38, function() change(-1) end)
+        control.plus = button(row, "+", 229, 5, 38, function() change(1) end)
+        local function wheel(_, delta)
+            if delta ~= 0 then change(delta > 0 and 1 or -1) end
+        end
+        for _, target in ipairs({row, control.minus, control.plus}) do
+            target:EnableMouseWheel(true)
+            target:SetScript("OnMouseWheel", wheel)
+        end
         function control:showValue(text, disabled)
+            self.disabled = disabled
             self.text:SetText(text or self.value)
             self.minus:SetEnabled(not disabled and self.value > low)
             self.plus:SetEnabled(not disabled and self.value < high)
