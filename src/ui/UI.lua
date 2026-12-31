@@ -19,7 +19,7 @@ local function label(parent, font, x, y, width, align)
 end
 
 local function button(parent, title, x, y, width, click)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, parent, "SharedButtonTemplate")
     b:SetSize(width, 24)
     b:SetPoint("TOPLEFT", x, -y)
     b:SetText(title)
