@@ -1,6 +1,6 @@
 local addon = {}
-assert(loadfile("Storage.lua"))("RollGod", addon)
-assert(loadfile("Stats.lua"))("RollGod", addon)
+assert(loadfile("src/data/Storage.lua"))("RollGod", addon)
+assert(loadfile("src/data/Stats.lua"))("RollGod", addon)
 local day = 86400
 local monday = 4 * day + 3000 * 7 * day
 local db = { schemaVersion = 1 }

@@ -1,6 +1,6 @@
 -- Run from the repository root: lua5.1 scripts/simulate-scores.lua [weeks] [seed] [loss percent]
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "WeeklyScore.lua"}) do
+for _, file in ipairs({"src/data/Storage.lua", "src/data/Stats.lua", "src/guild/WeeklyScore.lua"}) do
     assert(loadfile(file))("RollGod", addon)
 end
 local weeks, seed = tonumber(arg[1] or 10000), tonumber(arg[2] or 42)

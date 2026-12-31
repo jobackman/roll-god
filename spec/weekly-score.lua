@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "WeeklyScore.lua"}) do
+for _, file in ipairs({"src/data/Storage.lua", "src/data/Stats.lua", "src/guild/WeeklyScore.lua"}) do
     assert(loadfile(file))("RollGod", addon)
 end
 local cachedLevel = 60

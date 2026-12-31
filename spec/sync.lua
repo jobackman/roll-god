@@ -35,7 +35,7 @@ local function client(index, db, account)
     }, { __index = _G })
     local addon = { identity = function() return c.guild end,
         announceCelebration = function(data) c.celebrations[#c.celebrations+1] = data end }
-    for _, file in ipairs({ "Storage.lua", "Stats.lua", "WeeklyScore.lua", "Runs.lua", "RunSync.lua", "AwardRules.lua", "StoryAwards.lua", "Competition.lua", "GuildCelebrations.lua", "Sync.lua", "LiveCelebrations.lua" }) do
+    for _, file in ipairs({ "src/data/Storage.lua", "src/data/Stats.lua", "src/guild/WeeklyScore.lua", "src/visits/Runs.lua", "src/visits/RunSync.lua", "src/guild/AwardRules.lua", "src/guild/StoryAwards.lua", "src/guild/Competition.lua", "src/celebrations/GuildCelebrations.lua", "src/guild/Sync.lua", "src/celebrations/LiveCelebrations.lua" }) do
         setfenv(assert(loadfile(file)), env)("RollGod", addon)
     end
     c.addon = addon

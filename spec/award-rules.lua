@@ -1,6 +1,6 @@
 -- The rules can be read and used without even a test addon namespace.
 assert(not CreateFrame and not RollGodDB)
-local rules = dofile("AwardRules.lua")
+local rules = dofile("src/guild/AwardRules.lua")
 assert(#rules.titles == 2 and #rules.regular == 14 and #rules.stories == 11)
 
 local seen = {}

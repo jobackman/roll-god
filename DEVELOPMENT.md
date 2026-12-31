@@ -11,7 +11,15 @@ From the repository root:
 
 Each launch links this checkout into temporary AddOns and WTF directories with
 saved-variable loading disabled. Keep tests outside `RollGod.toc`. Load runtime
-files in dependency order; `Core.lua` initializes storage on `ADDON_LOADED`.
+files in dependency order; `src/Core.lua` initializes storage on `ADDON_LOADED`.
+
+Runtime Lua lives in `src/`: `data/` stores and summarizes roll history,
+`rolls/` captures and resolves rolls, `integrations/` adapts external sources,
+`visits/` tracks runs, and `guild/` handles competition, records and sharing.
+`celebrations/` handles announcements and banners; `ui/` builds the windows,
+views and launchers. `debug/` is loaded only in development checkouts and is
+excluded from releases. These folders organize the shared addon namespace;
+`RollGod.toc` still determines load order.
 
 ## Window and simulator previews
 
@@ -87,7 +95,7 @@ die proves who received an item.
 
 ## Roll-off adapter API
 
-Add a file under `Integrations/` and list it after `RollOff.lua` in the TOC. Register a connector at file load with `addon.registerRollOffSource("Name", function(sink) ... end)`. At player login the connector subscribes to its addon's notifications and returns true if connected. Missing addons should return without subscribing. Each connector gets its own sink. No external globals are exported.
+Add a file under `src/integrations/` and list it after `src/rolls/RollOff.lua` in the TOC. Register a connector at file load with `addon.registerRollOffSource("Name", function(sink) ... end)`. At player login the connector subscribes to its addon's notifications and returns true if connected. Missing addons should return without subscribing. Each connector gets its own sink. No external globals are exported.
 
 | Input | Meaning |
 | --- | --- |

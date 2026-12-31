@@ -1,4 +1,4 @@
--- The guild award catalog. Load with dofile("AwardRules.lua") in plain Lua;
+-- The guild award catalog. Load with dofile("src/guild/AwardRules.lua") in plain Lua;
 -- WoW supplies the addon namespace as the second chunk argument.
 local _, addon = ...
 local catalog = {}

@@ -1,5 +1,5 @@
 local addon = {}
-for _,file in ipairs({'Storage', 'Stats', 'AwardRules', 'Competition', 'EpicLoot', 'RollOff', 'Fame'}) do
+for _,file in ipairs({'src/data/Storage', 'src/data/Stats', 'src/guild/AwardRules', 'src/guild/Competition', 'src/guild/EpicLoot', 'src/rolls/RollOff', 'src/guild/Fame'}) do
     assert(loadfile(file .. '.lua'))('RollGod', addon)
 end
 local day, now = 86400, 21004*86400+4000

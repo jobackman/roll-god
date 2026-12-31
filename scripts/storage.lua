@@ -1,6 +1,6 @@
 -- Run with lua5.1 scripts/storage.lua. No game files or SavedVariables are read.
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "WeeklyScore.lua", "AwardRules.lua", "Competition.lua"}) do assert(loadfile(file))("RollGod", addon) end
+for _, file in ipairs({"src/data/Storage.lua", "src/data/Stats.lua", "src/guild/WeeklyScore.lua", "src/guild/AwardRules.lua", "src/guild/Competition.lua"}) do assert(loadfile(file))("RollGod", addon) end
 local now = 21004*86400 + 3600
 local record = {revision = 0, totals = {}, history = {}}
 local db = {schemaVersion = 1, records = {guild = record}, peers = {guild = {}}, runs = {}}

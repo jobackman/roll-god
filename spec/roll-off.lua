@@ -1,6 +1,6 @@
 -- Exercise the adapter contract without loading Gargul, WoW or the tracer.
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "RollOff.lua", "AwardRules.lua", "StoryAwards.lua"}) do
+for _, file in ipairs({"src/data/Storage.lua", "src/data/Stats.lua", "src/rolls/RollOff.lua", "src/guild/AwardRules.lua", "src/guild/StoryAwards.lua"}) do
     assert(loadfile(file))("RollGod", addon)
 end
 local now, pending = 0, {}

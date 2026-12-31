@@ -37,7 +37,21 @@ local function client(name, db)
     }, {__index = _G})
     addon.identity = function() return c.guild or guild end
     addon.invalidateWindow = function() end
-    for _, file in ipairs({"Storage", "Stats", "WeeklyScore", "Runs", "RunSync", "RollOff", "Contests", "AwardRules", "StoryAwards", "Competition", "EpicLoot", "GuildCelebrations", "Sync"}) do
+    for _, file in ipairs({
+        "src/data/Storage",
+        "src/data/Stats",
+        "src/guild/WeeklyScore",
+        "src/visits/Runs",
+        "src/visits/RunSync",
+        "src/rolls/RollOff",
+        "src/rolls/Contests",
+        "src/guild/AwardRules",
+        "src/guild/StoryAwards",
+        "src/guild/Competition",
+        "src/guild/EpicLoot",
+        "src/celebrations/GuildCelebrations",
+        "src/guild/Sync",
+    }) do
         setfenv(assert(loadfile(file .. ".lua")), env)("RollGod", addon)
     end
     c.addon, c.env = addon, env
@@ -398,7 +412,7 @@ for _, client in ipairs({witness, peer}) do
     client.addon.visit(client.db, guild, start, zone)
     client.addon.visit(client.db, guild, start + 60, nil, "end")
     client.env.Gargul = gl
-    setfenv(assert(loadfile("Integrations/Gargul.lua")), client.env)("RollGod", client.addon)
+    setfenv(assert(loadfile("src/integrations/Gargul.lua")), client.env)("RollGod", client.addon)
 end
 wait(30)
 local outsider = client("Cleo")
@@ -474,7 +488,7 @@ local source, viewer = client("Ana"), client("Bryn")
 source.addon.visit(source.db, guild, start, zone)
 source.addon.visit(source.db, guild, start + 60, nil, "end")
 source.env.Gargul = gl
-setfenv(assert(loadfile("Integrations/Gargul.lua")), source.env)("RollGod", source.addon)
+setfenv(assert(loadfile("src/integrations/Gargul.lua")), source.env)("RollGod", source.addon)
 local mixed = entry(11, start + 10, "Outside Guild")
 mixed.Rolls = {{player = "Outside Guild", amount = 90, min = 1, max = 100},
     {player = "Ana", amount = 37, min = 1, max = 100}}
@@ -496,7 +510,7 @@ gl.DB.AwardHistory = {mixed, os, gift}
 source.db.epicBackfilled[guild] = 4
 source = client("Ana", source.db)
 source.env.Gargul = gl
-setfenv(assert(loadfile("Integrations/Gargul.lua")), source.env)("RollGod", source.addon)
+setfenv(assert(loadfile("src/integrations/Gargul.lua")), source.env)("RollGod", source.addon)
 wait(30)
 assert(source.db.epicBackfilled[guild] ~= 4)
 for _, who in ipairs({source, viewer}) do

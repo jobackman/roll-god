@@ -1,5 +1,5 @@
 -- Run from the repository root with lua5.1 scripts/award-requirements.lua.
-local rules = dofile("AwardRules.lua")
+local rules = dofile("src/guild/AwardRules.lua")
 local titles = {}
 for _, rule in ipairs(rules.titles) do titles[rule.id] = true end
 

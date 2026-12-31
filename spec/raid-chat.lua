@@ -11,8 +11,8 @@ function CreateFrame()
 end
 C_Timer = {After=function() end}
 function addon.itemID(link) return link:match('item:(%d+)') end
-assert(loadfile('RollOff.lua'))('RollGod', addon)
-assert(loadfile('Integrations/RaidChat.lua'))('RollGod', addon)
+assert(loadfile('src/rolls/RollOff.lua'))('RollGod', addon)
+assert(loadfile('src/integrations/RaidChat.lua'))('RollGod', addon)
 addon.registerRollOffSource('Native', function(source) native=source; return true end)
 addon.initRollOffs()
 addon.initRaidChat()

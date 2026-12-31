@@ -1,6 +1,6 @@
 -- Offline experiment. Run with Lua 5.1 on your own trusted SavedVariables only.
 local addon = {}
-assert(loadfile("Integrations/RaidChat.lua"))("RollGod", addon)
+assert(loadfile("src/integrations/RaidChat.lua"))("RollGod", addon)
 local function item(text)
     return text and text:match('|Hitem:(%d+)')
 end

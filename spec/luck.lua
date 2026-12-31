@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({"Storage.lua", "Stats.lua", "LuckStats.lua"}) do
+for _, file in ipairs({"src/data/Storage.lua", "src/data/Stats.lua", "src/data/LuckStats.lua"}) do
     assert(loadfile(file))("RollGod", addon)
 end
 local function near(a,b) assert(math.abs(a-b) < .00001) end

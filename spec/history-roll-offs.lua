@@ -1,6 +1,6 @@
 local addon = {isPlayer = function(name) return name == "Me" end}
 function issecretvalue() return false end
-for _, file in ipairs({"Storage", "Stats", "RollOff", "Integrations/Gargul", "EpicLoot"}) do
+for _, file in ipairs({"src/data/Storage", "src/data/Stats", "src/rolls/RollOff", "src/integrations/Gargul", "src/guild/EpicLoot"}) do
     assert(loadfile(file .. ".lua"))("RollGod", addon)
 end
 
