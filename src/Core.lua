@@ -3,6 +3,12 @@ local frame = CreateFrame("Frame", "RollGodEventFrame")
 local count, last = 0, nil
 local prefix = "|cffffd100Roll God|r "
 
+function addon.versionLabel()
+    local version = C_AddOns.GetAddOnMetadata(addonName, "Version")
+    if not version or version == "" or version:sub(1, 1) == "@" then return "Development build" end
+    return "Version " .. version
+end
+
 local function now()
     return math.floor(GetServerTime())
 end

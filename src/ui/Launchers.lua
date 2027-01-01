@@ -1,4 +1,4 @@
-local addonName, addon = ...
+local _, addon = ...
 local button
 local defaultAngle = -math.pi / 4 -- opposite Better PallyPower's lower-left position
 
@@ -88,9 +88,8 @@ function addon.initLaunchers()
         label:SetPoint("CENTER", 0, y)
         label:SetText(text)
     end
-    local version = C_AddOns.GetAddOnMetadata(addonName, "Version")
     line("GameFontNormalHuge", 60, "Roll God")
-    line("GameFontHighlight", 27, version and version:sub(1,1) ~= "@" and "Version " .. version or "Development build")
+    line("GameFontHighlight", 27, addon.versionLabel())
     line("GameFontHighlightLarge", -6, "Open settings with /rollgod settings")
     local open = CreateFrame("Button", nil, panel, "SharedButtonTemplate")
     open:SetSize(240, 36)

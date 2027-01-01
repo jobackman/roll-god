@@ -15,9 +15,15 @@ test("minimap and AddOns launch the same window and settings", function()
     assert(frame:IsShown())
     assertEquals("Settings", frame.heading:GetText())
     frame.tabs[1]:OnMouseUp("LeftButton", true)
+    assert(not frame.list.settings.version:IsVisible())
     SlashCmdList.ROLLGOD("settings")
     assert(frame:IsShown() and frame.list:IsShown())
     assertEquals("Settings", frame.heading:GetText())
+    local version = C_AddOns.GetAddOnMetadata("RollGod", "Version")
+    local expected = version and version ~= "" and version:sub(1, 1) ~= "@"
+        and "Version " .. version or "Development build"
+    assert(frame.list.settings.version:IsVisible())
+    assertEquals(expected, frame.list.settings.version:GetText())
     frame:Hide()
 end)
 

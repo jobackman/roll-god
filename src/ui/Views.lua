@@ -145,6 +145,8 @@ local function buildSettings(list, label, button, divider, refresh)
         return box
     end
     title(12, "Minimap")
+    f.version = label(content, "GameFontHighlightSmall", 317, 15, 300, "RIGHT")
+    f.version:SetText(addon.versionLabel())
     f.icon = check(38, "Show minimap icon", addon.minimapCommand)
     f.reset = button(content, "Reset icon", 470, 42, 147, function() addon.minimapCommand("reset"); refresh() end)
     note(77, "Drag to move the die. Left-click to open Roll God or right-click for settings.")
