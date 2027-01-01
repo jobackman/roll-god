@@ -317,12 +317,56 @@ function addon.changed(key)
     if registered and active and key == active.key then schedule(active, 3) end
 end
 
+-- Only explicitly public, single-packet diagnostics belong here. Any guild
+-- member can send a request, regardless of which build they run.
+local automatic = {
+    version = function() return addon.versionLabel() end,
+}
+
+function addon.sharingSession()
+    if registered and active and RollGodDB.sharing ~= false and active.key == guildKey() then
+        return active
+    end
+end
+
+function addon.sendDiagnostic(text, target)
+    local channel = target and "WHISPER" or "GUILD"
+    return C_ChatInfo.SendAddonMessage(prefix, text, channel, target) == Enum.SendAddonMessageResult.Success
+end
+
+local function diagnostic(state, name, text, channel)
+    local id, kind = text:match("^D1:Q:(%d+):(%l+)$")
+    if not id then
+        if channel == "WHISPER" and addon.diagnosticReply then
+            local request, key, value = text:match("^D1:R:(%d+):(%l+):([^|%c]+)$")
+            if request then addon.diagnosticReply(state, name, request, key, value) end
+        end
+        return
+    end
+    local handler = automatic[kind]
+    if not handler or #id > 12 then return end
+    local now = GetTime()
+    if now < (state.nextDiagnosticReply or 0) then return end
+    state.nextDiagnosticReply = now + 15
+    local epoch = state.diagnosticEpoch
+    C_Timer.After(.2 + math.random() * 2, function()
+        if addon.sharingSession() ~= state or not state.roster[name] or epoch ~= state.diagnosticEpoch then return end
+        local reply = "D1:R:" .. id .. ":" .. kind .. ":" .. handler()
+        if #reply <= 220 then addon.sendDiagnostic(reply, name) end
+    end)
+end
+
 function addon.receive(channelPrefix, text, channel, sender)
     if issecretvalue(channelPrefix) or issecretvalue(text) or issecretvalue(channel) or issecretvalue(sender) then return end
-    if not registered or channelPrefix ~= prefix or channel ~= "GUILD" or not active
-        or RollGodDB.sharing == false or active.key ~= guildKey() then return end
+    if channelPrefix ~= prefix or (channel ~= "GUILD" and channel ~= "WHISPER") then return end
+    if not addon.sharingSession() then return end
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
+    if type(text) == "string" and text:sub(1, 3) == "D1:" then
+        if #text <= 220 then diagnostic(active, name, text, channel) end
+        return
+    end
+    if channel ~= "GUILD" then return end
     local now = math.floor(GetServerTime())
     if type(text) == "string" and text:match("^V3:") then
         return addon.receiveWeeklyCelebration(active, name, text, now)
@@ -418,6 +462,7 @@ end
 function addon.syncCommand(arg)
     if arg == "off" then
         RollGodDB.sharing = false
+        if active then active.diagnosticEpoch = (active.diagnosticEpoch or 0) + 1 end
     elseif arg == "on" then
         local wasOff = RollGodDB.sharing == false
         RollGodDB.sharing = true

@@ -176,6 +176,21 @@ uses in its tooltips. Update thresholds in the catalog rather than in tooltip
 strings. `Competition.lua` ranks the resulting scores; `Stats.lua` and
 `StoryAwards.lua` turn recorded outcomes into the inputs those rules consume.
 
+### Guild version check (development checkout only)
+
+In Settings, scroll past Celebration previews. Leave the name blank for a
+guild-wide check or enter a guildmate's roster name for a private check.
+Click **Request versions**. Results are in memory only, sorted after ten
+seconds and replaced on the next successful request. No reply is inconclusive:
+older builds, offline players and players with guild sharing off won't respond.
+
+Both builds handle `RollGod2` requests `D1:Q:<id>:version` from guildmates
+on GUILD or WHISPER. Replies `D1:R:<id>:version:<label>` are WHISPER only.
+Requests and replies are each limited to one per 15 seconds per client.
+The requester lives in `src/debug` and is excluded from releases. Treat the responder as public to the
+guild: never add private data (e.g. SR records or logs) to automatic handlers.
+That requires a separate explicit consent flow.
+
 ### Standings protocol
 
 RollGod2 snapshots replace earlier revisions; never add them. Login requests

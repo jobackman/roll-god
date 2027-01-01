@@ -41,6 +41,7 @@ src/celebrations/Celebrations.lua
 src/celebrations/LiveCelebrations.lua
 #@debug@
 src/debug/CelebrationPreviews.lua
+src/debug/Diagnostics.lua
 src/debug/Demo.lua
 src/debug/Trace.lua
 #@end-debug@

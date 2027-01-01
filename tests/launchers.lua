@@ -27,6 +27,40 @@ test("minimap and AddOns launch the same window and settings", function()
     frame:Hide()
 end)
 
+test("development settings request and display guild versions on demand", function()
+    local send, after = C_ChatInfo.SendAddonMessage, C_Timer.After
+    local sender = GetGuildRosterInfo(2)
+    local question, finish
+    local ok, err = pcall(function()
+        C_ChatInfo.SendAddonMessage = function(prefix, text, channel, target)
+            if text:match("^D1:") then
+                assert(prefix == "RollGod2" and channel == "WHISPER" and target == sender)
+                question = text
+            end
+            return Enum.SendAddonMessageResult.Success
+        end
+        C_Timer.After = function(delay, fn)
+            if delay == 10 then finish = fn else after(delay, fn) end
+        end
+        SlashCmdList.ROLLGOD("settings")
+        local f = RollGodFrame.list.settings
+        assert(f.versionCheck and not question)
+        f.versionTarget:SetText(sender)
+        f.versionCheck:Click()
+        assert(question and finish, f.versionStatus:GetText())
+        local reply = question:gsub(":Q:", ":R:") .. ":Version v1.2.3"
+        A_Admin.FireEvent("CHAT_MSG_ADDON", "RollGod2", reply, "WHISPER", sender)
+        finish()
+        assertEquals("Check complete.  Replies: 1", f.versionStatus:GetText())
+        assertEquals(sender, f.versionRows[1].name:GetText())
+        assertEquals("Version v1.2.3", f.versionRows[1].value:GetText())
+        f.versionTarget:SetText("")
+    end)
+    C_ChatInfo.SendAddonMessage, C_Timer.After = send, after
+    RollGodFrame:Hide()
+    assert(ok, err)
+end)
+
 test("settings control the live minimap and sharing", function()
     local saved = RollGodDB
     RollGodDB = {records = {}, peers = {}, runs = {}}

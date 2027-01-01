@@ -21,6 +21,8 @@ Beat half the raid to a shiny new sword? That’s worth more points than beating
 
 Roll God shares results **peer-to-peer within your guild**. Guildmates can pass along recent Epic Loot reports even after the original raider logs off. The more guildmates use Roll God, the more loot everyone gets to see.
 
+With guild sharing enabled, Roll God also replies to guildmates’ version checks with your Roll God version via a private addon message.
+
 ## About that 95…
 
 Femtio Cent leads 24–17. Pick a rival to see your head-to-head record, closest defeat and recent encounters. If you both lost to someone else, it doesn’t count.

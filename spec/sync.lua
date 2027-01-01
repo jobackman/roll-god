@@ -845,3 +845,81 @@ do
     assert(getfenv(source.addon.saveAccountStandings).RollGodAccountDB[guild][source.name].scorePreview.raid == 1)
 end
 print("Weekly score transport and legacy coexistence passed")
+
+-- Only the requester has the debug module; both clients have normal guild sync.
+do
+    local dev, release = client(1), client(2)
+    local function transport(c)
+        local env = getfenv(c.addon.receive)
+        env.C_ChatInfo.SendAddonMessage = function(prefix, text, channel, target)
+            assert(prefix == "RollGod2" and #text <= 220)
+            c.packet = {text, channel, target}
+            return 0
+        end
+        c.queue = {} -- discard pending login snapshots
+        return env
+    end
+    transport(release)
+    setfenv(assert(loadfile("src/debug/Diagnostics.lua")), transport(dev))("RollGod", dev.addon)
+    release.addon.versionLabel = function() return "Version 1.2.3" end
+    local replies, finished = {}, false
+    local function request(target)
+        return dev.addon.requestDiagnostic("version", target, function(name, value)
+            replies[#replies+1] = {name, value}
+        end, function() finished = true end)
+    end
+    assert(not dev.packet and not release.packet and not release.addon.requestDiagnostic)
+    assert(request("Stranger") and not dev.packet)
+    assert(not request())
+    local question = dev.packet[1]
+    assert(dev.packet[2] == "GUILD" and not dev.packet[3] and request())
+    local function ask(text, channel, name)
+        release.addon.receive("RollGod2", text, channel or "GUILD", name or dev.name)
+    end
+    ask(question, "PARTY")
+    ask(question, "WHISPER", "Outsider")
+    ask(question .. ":extra")
+    ask("D1:Q:123:unknown")
+    assert(#release.queue == 0)
+    ask(question)
+    ask(question)
+    assert(#release.queue == 1 and not release.packet)
+    table.remove(release.queue, 1)[2]()
+    local reply = release.packet[1]
+    assert(release.packet[2] == "WHISPER" and release.packet[3] == dev.name)
+    local function answer(text, channel, name)
+        dev.addon.receive("RollGod2", text, channel or "WHISPER", name or release.name)
+    end
+    answer(reply, "GUILD")
+    answer(reply, "WHISPER", "Outsider")
+    answer(reply:gsub(":%d+:", ":0:"), "WHISPER")
+    answer(reply .. "|Ttexture|t")
+    assert(#replies == 0)
+    answer(reply)
+    answer(reply)
+    assert(#replies == 1 and replies[1][1] == release.name and replies[1][2] == "Version 1.2.3")
+    table.remove(dev.queue, 1)[2]()
+    assert(finished)
+    now = now + 16
+    dev.roster = {dev.name, release.name, "Third"}
+    dev.addon.refreshGuild()
+    assert(not request(release.name:lower()))
+    assert(dev.packet[2] == "WHISPER" and dev.packet[3] == release.name)
+    local targeted = dev.packet[1]:gsub(":Q:", ":R:") .. ":Development build"
+    answer(targeted, "WHISPER", "Third")
+    answer(reply)
+    assert(#replies == 1)
+    release.packet = nil
+    ask(dev.packet[1], "WHISPER")
+    release.addon.syncCommand("off")
+    table.remove(release.queue, 1)[2]()
+    assert(not release.packet)
+    now = now + 16
+    answer(targeted)
+    assert(#replies == 1) -- timed out, even before the timer callback runs
+    ask(question)
+    assert(#release.queue == 0)
+    dev.addon.syncCommand("off")
+    assert(request())
+end
+print("On-demand guild diagnostics passed")

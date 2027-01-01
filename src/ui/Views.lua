@@ -153,7 +153,7 @@ local function buildSettings(list, label, button, divider, refresh)
     divider(content, 104, 598)
 
     title(122, "Guild sharing")
-    f.sharing = check(148, "Enable guild sharing", function(value)
+    f.sharing = check(148, "Enable guild sharing (includes version replies)", function(value)
         f.epicFeedback = nil
         addon.syncCommand(value)
     end)
@@ -201,8 +201,12 @@ local function buildSettings(list, label, button, divider, refresh)
     if addon.buildCelebrationPreviews then
         height = addon.buildCelebrationPreviews(f, content, label, button, divider, height)
     end
+    if addon.buildDiagnostics then
+        height = addon.buildDiagnostics(f, content, label, button, divider, height)
+    end
     scroll:setContentHeight(height)
     function f:update()
+        if self.updateDiagnostics then self:updateDiagnostics() end
         self.icon:SetChecked(not RollGodDB.hideMinimap)
         self.sharing:SetChecked(RollGodDB.sharing ~= false)
         self.epicSharing:SetChecked(RollGodDB.shareEpicLoot ~= false)
