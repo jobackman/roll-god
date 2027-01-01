@@ -1,6 +1,13 @@
 local _, addon = ...
 local pending, nextRequest = nil, 0
 
+function addon.diagnosticTarget(state, target)
+    local wanted = target:lower()
+    for name in pairs(state.roster) do
+        if name ~= state.player and name:lower() == wanted then return name end
+    end
+end
+
 -- One live request at a time. Bind replies to the guild session, not just the ID.
 function addon.requestDiagnostic(kind, target, onReply, onFinish)
     local state = addon.sharingSession()
@@ -8,13 +15,8 @@ function addon.requestDiagnostic(kind, target, onReply, onFinish)
     local now = GetTime()
     if now < nextRequest then return ("Try again in %d seconds."):format(math.ceil(nextRequest - now)) end
     if target then
-        local match
-        local wanted = target:lower()
-        for name in pairs(state.roster) do
-            if name:lower() == wanted then match = name; break end
-        end
-        if not match or match == state.player then return "Enter another guild member's name." end
-        target = match
+        target = addon.diagnosticTarget(state, target)
+        if not target then return "Enter another guild member's name." end
     end
     local id = tostring(math.random(10000000, 99999999))
     if not addon.sendDiagnostic("D1:Q:" .. id .. ":" .. kind, target) then return "Request failed to send." end
@@ -39,19 +41,30 @@ end
 
 function addon.buildDiagnostics(f, content, label, button, divider, y)
     divider(content, y, 598)
+    label(content, "GameFontNormalLarge", 20, y+18, 430):SetText("Remote diagnostics")
+    label(content, "GameFontHighlightSmall", 25, y+46, 370):SetText("Request a snapshot of a guildmate's Roll God data.")
+    label(content, "GameFontHighlightSmall", 25, y+64, 370):SetText("They must approve each request.")
+    f.openDiagnostics = button(content, "Open Diagnostics", 407, y+47, 210, function()
+        addon.openSnapshotWindow(f.versionTarget:GetText(), label, button)
+    end)
+
+    y = y + 96
+    divider(content, y, 598)
     label(content, "GameFontNormalLarge", 20, y+18, 430):SetText("Guild version check")
-    label(content, "GameFontHighlightSmall", 25, y+44, 594):SetText("Enter a guildmate's name or leave blank for the whole guild. Older builds may not reply.")
+    label(content, "GameFontHighlightSmall", 25, y+46, 594):SetText("Enter a guildmate's name or leave blank to check the whole guild.")
+    label(content, "GameFontNormal", 25, y+75, 65):SetText("Player")
     local target = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-    target:SetPoint("TOPLEFT", 30, -y-68)
-    target:SetSize(298, 24)
+    target:SetPoint("TOPLEFT", 94, -y-70)
+    target:SetSize(292, 24)
     target:SetAutoFocus(false)
     target:SetMaxLetters(64)
     target:SetScript("OnEscapePressed", target.ClearFocus)
     target:SetScript("OnEnterPressed", target.ClearFocus)
     target:SetScript("OnHide", target.ClearFocus)
-    local status = label(content, "GameFontHighlightSmall", 25, y+104, 594)
+    local status = label(content, "GameFontHighlightSmall", 25, y+108, 594)
+    status:SetTextColor(.88, .75, .53)
     local rows, results, session, epoch = {}, {}
-    local height = y+132
+    local height = y+138
     local function reset()
         for i = 1, #results do rows[i].name:Hide(); rows[i].value:Hide() end
         results = {}
@@ -92,14 +105,14 @@ function addon.buildDiagnostics(f, content, label, button, divider, y)
         reset()
         status:SetText("Collecting replies for 10 seconds…")
     end
-    f.versionCheck = button(content, "Request versions", 347, y+68, 210, check)
+    f.versionCheck = button(content, "Request versions", 407, y+70, 210, check)
     f.versionTarget, f.versionStatus, f.versionRows = target, status, rows
     function f:updateDiagnostics()
         if session and (session ~= addon.sharingSession() or session.diagnosticEpoch ~= epoch) then
             session = nil
             reset()
         end
-        if not session then status:SetText("Only guildmates with guild sharing enabled can respond.") end
+        if not session then status:SetText("Requires guild sharing. Older builds may not reply.") end
     end
     return height
 end

@@ -191,6 +191,30 @@ The requester lives in `src/debug` and is excluded from releases. Treat the resp
 guild: never add private data (e.g. SR records or logs) to automatic handlers.
 That requires a separate explicit consent flow.
 
+### Remote snapshots (development requester)
+
+In **Settings → Open Diagnostics**, enter one guildmate's roster name and
+a path such as `RollGodDB.runs.1` or `RollGodDB.records.Realm:Guild Name.history`.
+Only `RollGodDB` and `RollGodAccountDB` are available. Dot-separated keys are
+literal strings, with a fallback to numeric indices. No Lua expressions.
+Request the smallest useful section. Once received, click **Select all** and
+press Ctrl+C. Redact identifying details before sharing. Clear or close the
+window to discard the result. Never execute copied snapshots as Lua.
+
+Both players need guild sharing enabled and builds supporting snapshots.
+The recipient sees who requested which path and the display size. Approval
+expires after 30 seconds and applies only to that frozen snapshot. There is
+no reply for declines, combat, missing paths, oversize data or older builds.
+The sender gets a local notice for unusable data. Try a narrower path.
+
+`RollGod2` uses WHISPER only: `D2:Q:<id>:<path>` and
+`D2:R:<id>:<index>:<total>:<body>`. Limit requests and prompts to one per
+30 seconds. The compact format omits indentation and reuses keys. Limits:
+128 × 180 payload bytes at 0.3-second intervals, 64 KiB formatted text, 20
+table levels. The requester waits 40 seconds for the first chunk, then 10
+seconds per new chunk. Ignore duplicates; never display incomplete output.
+Test consent and copy/paste between two live clients before release.
+
 ### Standings protocol
 
 RollGod2 snapshots replace earlier revisions; never add them. Login requests

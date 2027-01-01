@@ -28,6 +28,7 @@ src/guild/Competition.lua
 src/guild/EpicLoot.lua
 src/celebrations/GuildCelebrations.lua
 src/guild/Sync.lua
+src/guild/Snapshots.lua
 src/Core.lua
 src/ui/Launchers.lua
 src/ui/ScoreGuide.lua
@@ -42,6 +43,7 @@ src/celebrations/LiveCelebrations.lua
 #@debug@
 src/debug/CelebrationPreviews.lua
 src/debug/Diagnostics.lua
+src/debug/SnapshotWindow.lua
 src/debug/Demo.lua
 src/debug/Trace.lua
 #@end-debug@

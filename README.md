@@ -21,7 +21,7 @@ Beat half the raid to a shiny new sword? That’s worth more points than beating
 
 Roll God shares results **peer-to-peer within your guild**. Guildmates can pass along recent Epic Loot reports even after the original raider logs off. The more guildmates use Roll God, the more loot everyone gets to see.
 
-With guild sharing enabled, Roll God also replies to guildmates’ version checks with your Roll God version via a private addon message.
+With guild sharing enabled, Roll God also replies to guildmates’ version checks with your Roll God version via a private addon message. A guildmate helping you troubleshoot can request a snapshot of Roll God data. **Nothing from that snapshot is sent unless you click Share snapshot.** Check the player and requested data first: it can include alts, guildmates and loot history.
 
 ## About that 95…
 

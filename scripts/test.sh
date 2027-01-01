@@ -14,5 +14,6 @@ lua5.1 spec/history-roll-offs.lua
 lua5.1 spec/raid-chat.lua
 lua5.1 spec/runs.lua
 lua5.1 spec/sync.lua
+lua5.1 spec/snapshots.lua
 lua5.1 spec/epic-loot.lua
 exec ./scripts/simulate.sh run-tests RollGod

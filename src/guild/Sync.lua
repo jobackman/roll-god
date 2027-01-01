@@ -362,6 +362,10 @@ function addon.receive(channelPrefix, text, channel, sender)
     if not addon.sharingSession() then return end
     local name = canonical(sender)
     if not active.roster[name] or name == active.player then return end
+    if channel == "WHISPER" and type(text) == "string" and text:sub(1, 3) == "D2:" then
+        if #text <= 220 then addon.receiveSnapshot(active, name, text) end
+        return
+    end
     if type(text) == "string" and text:sub(1, 3) == "D1:" then
         if #text <= 220 then diagnostic(active, name, text, channel) end
         return
