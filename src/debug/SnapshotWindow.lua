@@ -49,7 +49,7 @@ local function request()
     local id = tostring(math.random(10000000, 99999999))
     if not addon.sendDiagnostic("D2:Q:" .. id .. ":" .. path, name) then finish("Request failed to send."); return end
     nextRequest = now + 30
-    finish("Waiting for approval from " .. name .. "…")
+    finish("Request sent to " .. name .. ". Waiting for a reply…")
     window.request:SetEnabled(false)
     local r = {state = state, epoch = state.diagnosticEpoch, name = name, id = id, path = path,
         parts = {}, count = 0, expires = now+40}
@@ -88,7 +88,7 @@ local function build(label, button)
     end
     f.player = input("Player", 52, 255, 64)
     f.path = input("Variable", 84, 470, 140)
-    f.path:SetText("RollGodDB.records")
+    f.path:SetText("RollGodDB.schemaVersion")
     f.request = button(f, "Request snapshot", 417, 52, 195, request)
     f.status = label(f, "GameFontHighlightSmall", 36, 119, 580)
     f.Inset:ClearAllPoints()

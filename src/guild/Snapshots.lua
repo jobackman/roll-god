@@ -1,7 +1,7 @@
 local _, addon = ...
 local chunkSize, maxChunks, maxText = 180, 128, 65536
 local popup = "ROLLGOD_SHARE_SNAPSHOT"
-local busy, nextPrompt = nil, 0
+local busy, nextPrompt, nextNotice = nil, 0, 0
 
 -- Never resolve user input through _G, metatables or a Lua evaluator.
 local roots = {
@@ -32,7 +32,8 @@ local function literal(value)
     if issecretvalue(value) then error("private") end
     local kind = type(value)
     if kind == "number" or kind == "boolean" then return tostring(value) end
-    if kind ~= "string" or #value > maxText then error("unsupported") end
+    if kind ~= "string" then error("unsupported") end
+    if #value > maxText then error("too large", 0) end
     return '"' .. value:gsub('[%c"\\~^|]', function(c) return ("\\%03d"):format(c:byte()) end) .. '"'
 end
 
@@ -41,7 +42,7 @@ local function pack(value)
     local size, count = 0, 0
     local function emit(text)
         size = size + #text + 1
-        if size > chunkSize * maxChunks then error("too large") end
+        if size > chunkSize * maxChunks then error("too large", 0) end
         lines[#lines+1] = text
     end
     local function walk(v, prefix, depth)
@@ -112,15 +113,18 @@ function addon.snapshotText(data)
 end
 
 local function prepare(path)
-    local data = pack(lookup(path))
+    local value = lookup(path)
+    if issecretvalue(value) then error("private") end
+    if value == nil then error("missing", 0) end
+    local data = pack(value)
     local text = addon.snapshotText(data)
-    if not text then return end
+    if not text then error("too large", 0) end
     local chunks, pos = {}, 1
     while pos <= #data do
         local stop = math.min(pos + chunkSize, #data + 1)
         -- Keep a UTF-8 character in one addon message.
         while stop > pos and (data:byte(stop) or 0) >= 128 and data:byte(stop) < 192 do stop = stop - 1 end
-        if stop == pos or #chunks == maxChunks then return end
+        if stop == pos or #chunks == maxChunks then error("too large", 0) end
         chunks[#chunks+1] = data:sub(pos, stop-1)
         pos = stop
     end
@@ -173,17 +177,36 @@ function addon.receiveSnapshot(state, name, text)
         end
         return
     end
-    if busy or #id ~= 8 or not addon.snapshotPath(path) or GetTime() < nextPrompt or InCombatLockdown() then return end
-    nextPrompt = GetTime() + 30
+    if #id ~= 8 or not addon.snapshotPath(path) then return end
+    local now = GetTime()
+    local notice = "Roll God: " .. name .. " requested " .. path .. ". "
+    if busy or now < nextPrompt or InCombatLockdown() then
+        if now >= nextNotice then
+            nextNotice = now + 15
+            local reason = busy and "Another snapshot is pending." or InCombatLockdown() and "Try again out of combat."
+                or ("Try again in %d seconds."):format(math.ceil(nextPrompt - now))
+            print(notice .. reason .. " Nothing sent.")
+        end
+        return
+    end
+    nextPrompt = now + 30
     -- Freeze exactly what the player is asked to approve. No reply on failure, decline or timeout.
     local ok, chunks, bytes = pcall(prepare, path)
     if not ok or not chunks then
-        print("Roll God: " .. name .. " requested " .. path .. ". Missing, unsupported or too large. Nothing sent.")
+        local reason = chunks == "missing" and "Path not found." or chunks == "too large" and "Too large. Request a smaller section."
+            or "Could not read this data."
+        print(notice .. reason .. " Nothing sent.")
         return
     end
     local r = {state = state, epoch = state.diagnosticEpoch, name = name, id = id, chunks = chunks, expires = GetTime()+30}
     local message = ("%s requests a Roll God snapshot:\n%s (%d bytes)\n\nMay include character and guild names, alts and loot history. Share privately with this player once?"):format(name, path, bytes)
+    -- A failed popup must not leave the responder locked until /reload.
+    local shown, dialog = pcall(StaticPopup_Show, popup, message, nil, r)
+    if not shown or not dialog then
+        print(notice .. "Could not open the approval dialog. Nothing sent.")
+        return
+    end
     busy = r
-    if not StaticPopup_Show(popup, message, nil, r) then busy = nil; return end
     C_Timer.After(30, function() decline(nil, r) end)
+    print(notice .. "Waiting for your approval. Nothing sent yet.")
 end
