@@ -240,7 +240,7 @@ local function buildRivalries(parent, panel, label, divider, refresh, openContes
         b.glow:SetAllPoints()
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.player)
+            GameTooltip:SetText(addon.className(parent.key, self.player))
             GameTooltip:AddLine("Only awards won by you or this opponent count.", 1, 1, 1, true)
             GameTooltip:Show()
         end)
@@ -251,7 +251,7 @@ local function buildRivalries(parent, panel, label, divider, refresh, openContes
     local function update(b, r)
         b.player = r.name
         b.glow:SetShown(r.name == f.selected)
-        b.name:SetText(r.name)
+        b.name:SetText(addon.className(parent.key, r.name))
         b.score:SetText(r.wins .. " – " .. r.losses)
         b.rate:SetText(("%s%.0f%%|r"):format(r.wins >= r.losses and green or red, 100*r.wins/r.total))
     end
@@ -303,7 +303,7 @@ local function buildRivalries(parent, panel, label, divider, refresh, openContes
                 if entry == r and i > 9 then self.scroll:SetVerticalScroll((i-9)*34) end
             end
         end
-        name:SetText((r == nemesis and "Nemesis  •  " or "") .. r.name)
+        name:SetText((r == nemesis and "Nemesis  •  " or "") .. addon.className(parent.key, r.name))
         score:SetText("You  " .. green .. r.wins .. "|r    :    " .. red .. r.losses .. "|r  Rival")
         streak:SetText(r.total .. (r.total == 1 and " encounter  •  " or " encounters  •  ") .. math.abs(r.streak) .. (r.streak > 0 and " won" or " lost") .. " in a row")
         biggest:SetText(versus(r.biggest))

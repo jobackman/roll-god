@@ -4,6 +4,7 @@ local function className(key, name)
     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     return color and color.colorStr and "|c" .. color.colorStr .. name .. "|r" or name
 end
+addon.className = className
 
 local function rollAverage(stats)
     if (stats.count or 0) > 0 then return stats.sum / stats.count end
